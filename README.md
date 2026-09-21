@@ -25,6 +25,22 @@ Build the production bundle with:
 npm run build
 ```
 
+## Deploy to Cloudflare Pages
+
+This is a Vite project, so Cloudflare Pages must publish the generated
+`dist` directory instead of the repository root.
+
+Use these build settings in **Workers & Pages → filmn → Settings → Builds**:
+
+- Framework preset: `Vite`
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Root directory: leave empty
+- Node.js version: `20.19` or newer
+
+The included `wrangler.toml` also declares `dist` as the Pages output directory.
+After changing the settings, retry the latest deployment or push a new commit.
+
 ## Stack
 
 Vite, vanilla JavaScript, GSAP + ScrollTrigger, Barba.js, Instrument Sans, and IBM Plex Mono.
