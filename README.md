@@ -8,9 +8,16 @@ A tactile, editorial Lightroom preset generator concept built around controlled 
 - GSAP intro, shutter, scroll, preset, and contact-sheet motion
 - Controlled film-look families with nearby “More like this” mutations
 - Parameter locks, custom controls, original-image hold, and darkroom/light modes
-- Six-frame contact sheet selection
+- Eight-frame contact sheet selection
 - Client-side Lightroom-compatible XMP export
 - Responsive layouts and reduced-motion support
+
+The preset lab includes eight creative profiles inspired by Kodak Portra 400,
+Gold 200, Ektar 100, UltraMax 400, VISION3 500T, TRI-X 400, Fujichrome Velvia
+50, and Provia 100F. The color, grain, contrast, highlight, and exposure
+behavior is based on the manufacturers' published product characteristics.
+These are independent creative interpretations, not official manufacturer
+profiles or measured film-scanner transforms.
 
 ## Run locally
 
@@ -30,7 +37,7 @@ npm run build
 This is a Vite project, so Cloudflare Pages must publish the generated
 `dist` directory instead of the repository root.
 
-Use these build settings in **Workers & Pages → filmn → Settings → Builds**:
+Use these build settings in **Workers & Pages → filmm → Settings → Builds**:
 
 - Framework preset: `Vite`
 - Build command: `npm run build`
