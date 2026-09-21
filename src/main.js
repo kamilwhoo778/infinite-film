@@ -11,13 +11,88 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 const samplePhoto = '/assets/editorial-film.png';
 
 const looks = [
-  { name: 'Sunday in Lisbon', family: 'WARM NEGATIVE', recipe: 'Warm negative · lifted black · fine grain', filter: 'contrast(.95) saturate(.86) sepia(.12) hue-rotate(-6deg) brightness(1.03)', iso: 400, values: [64,32,42,58,70,18,72,21,78] },
-  { name: 'Tokyo After Rain', family: 'TOKYO NIGHT', recipe: 'Cyan shadow · wet black · tungsten bloom', filter: 'contrast(1.12) saturate(.76) sepia(.04) hue-rotate(161deg) brightness(.91)', iso: 800, values: [51,68,22,72,29,66,58,34,82] },
-  { name: "Dad's Camera, 1997", family: 'GOLDEN CONSUMER', recipe: 'Golden dye · soft focus · honest color', filter: 'contrast(.88) saturate(.92) sepia(.2) hue-rotate(-12deg) brightness(1.05)', iso: 200, values: [71,39,55,43,77,15,76,18,72] },
-  { name: 'Late Checkout', family: 'DISPOSABLE', recipe: 'Direct flash · chalk highlight · coarse grain', filter: 'contrast(1.2) saturate(.82) sepia(.07) hue-rotate(-3deg) brightness(1.07)', iso: 800, values: [45,81,26,84,54,31,64,42,87] },
-  { name: 'Expired Summer', family: 'EXPIRED', recipe: 'Faded dye · magenta drift · restless grain', filter: 'contrast(.82) saturate(.73) sepia(.18) hue-rotate(305deg) brightness(1.08)', iso: 400, values: [78,69,76,38,65,58,61,27,69] },
-  { name: 'Blue Hour 35', family: 'CHROME', recipe: 'Dense blue · clean edge · quiet highlight', filter: 'contrast(1.08) saturate(.9) sepia(.04) hue-rotate(184deg) brightness(.94)', iso: 100, values: [48,27,18,67,21,62,79,15,83] }
+  { name: 'Portra 400 / Soft Print', family: 'KODAK PORTRA 400 — INSPIRED', recipe: 'Natural skin · fine grain · forgiving highlight', iso: 400, values: [58,25,45,48,63,47,82,20,82], grade: { contrast: .94, saturation: .92, brightness: 1.018, sepia: .045, hue: -1, shadow: '41 58 60', highlight: '255 216 174', bloom: .04, halation: .035 } },
+  { name: 'Gold 200 / Summer Print', family: 'KODAK GOLD 200 — INSPIRED', recipe: 'Saturated daylight · warm yellow · crisp detail', iso: 200, values: [72,42,38,61,76,44,68,24,84], grade: { contrast: 1.01, saturation: 1.03, brightness: 1.015, sepia: .07, hue: -3, shadow: '58 57 42', highlight: '255 198 105', bloom: .045, halation: .045 } },
+  { name: 'Ektar 100 / Vivid Scan', family: 'KODAK EKTAR 100 — INSPIRED', recipe: 'Ultra-vivid color · micro grain · defined edge', iso: 100, values: [85,14,18,72,56,52,50,18,88], grade: { contrast: 1.07, saturation: 1.11, brightness: .995, sepia: .018, hue: 1, shadow: '30 48 65', highlight: '246 210 175', bloom: .022, halation: .018 } },
+  { name: 'UltraMax 400 / Everyday', family: 'KODAK ULTRAMAX 400 — INSPIRED', recipe: 'Bright color · clean skin · high-speed snap', iso: 400, values: [76,48,30,66,60,48,70,28,86], grade: { contrast: 1.045, saturation: 1.07, brightness: 1.012, sepia: .035, hue: -1, shadow: '38 54 66', highlight: '255 214 156', bloom: .038, halation: .038 } },
+  { name: 'Vision3 500T / Night Scan', family: 'KODAK VISION3 500T — INSPIRED', recipe: 'Tungsten balance · deep shadow detail · held highlight', iso: 500, values: [54,36,48,45,30,66,76,30,86], grade: { contrast: .93, saturation: .9, brightness: 1.0, sepia: .012, hue: 4, shadow: '20 55 72', highlight: '247 181 118', bloom: .065, halation: .025 } },
+  { name: 'Tri-X 400 / D-76', family: 'KODAK TRI-X 400 — INSPIRED', recipe: 'Panchromatic mono · rich tone · push-ready grain', iso: 400, values: [35,68,32,74,48,50,38,36,90], grade: { contrast: 1.1, saturation: 0, brightness: .995, sepia: 0, hue: 0, shadow: '32 32 30', highlight: '235 229 213', bloom: .025, halation: 0, monochrome: true } },
+  { name: 'Velvia 50 / Chrome', family: 'FUJICHROME VELVIA 50 — INSPIRED', recipe: 'Dense slide · vivid primary · deep neutral shadow', iso: 50, values: [94,12,10,82,47,55,42,32,82], grade: { contrast: 1.12, saturation: 1.16, brightness: .975, sepia: 0, hue: 1, shadow: '24 43 55', highlight: '225 231 206', bloom: .015, halation: .012 } },
+  { name: 'Provia 100F / Clean Chrome', family: 'FUJICHROME PROVIA 100F — INSPIRED', recipe: 'Faithful color · fine grain · linear highlight', iso: 100, values: [72,10,16,67,46,52,66,18,84], grade: { contrast: 1.055, saturation: 1.045, brightness: .99, sepia: 0, hue: 0, shadow: '31 48 59', highlight: '228 232 218', bloom: .012, halation: .01 } }
 ];
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const round = (value, precision = 3) => Number(value.toFixed(precision));
+
+function buildFilmStyle(look, analysis = { luminance: .5, contrast: .2 }) {
+  const [film, grain, fade, contrast, warmth, colorShift, skin, vignette, amount] = look.values.map(value => value / 100);
+  const strength = amount;
+  const autoExposure = clamp((.48 - analysis.luminance) * .16, -.045, .065);
+  const autoContrast = clamp((.2 - analysis.contrast) * .15, -.035, .035);
+  const cssContrast = 1 + ((look.grade.contrast - 1) + (contrast - .5) * .28 + autoContrast) * strength;
+  const cssSaturation = 1 + ((look.grade.saturation - 1) + (film - .5) * .16 - skin * .035) * strength;
+  const cssBrightness = 1 + ((look.grade.brightness - 1) + (fade - .5) * .045 + autoExposure) * strength;
+  const cssSepia = clamp((look.grade.sepia + warmth * .075) * strength, 0, .2);
+  const cssHue = (look.grade.hue + (colorShift - .5) * 14) * strength;
+  const monochrome = look.grade.monochrome ? strength : 0;
+  const filter = `brightness(${round(cssBrightness)}) contrast(${round(cssContrast)}) saturate(${round(cssSaturation)}) sepia(${round(cssSepia)}) hue-rotate(${round(cssHue, 1)}deg) grayscale(${round(monochrome)})`;
+
+  return {
+    filter,
+    grain: round((.025 + grain * .16) * strength),
+    grainScale: round(.72 + grain * .62, 2),
+    fade: round((.015 + fade * .11) * strength),
+    vignette: round(vignette * .48 * strength),
+    bloom: round((look.grade.bloom + fade * .035) * strength),
+    blur: round(4 + fade * 7, 1),
+    halation: round((look.grade.halation + warmth * .035) * strength),
+    shadowOpacity: round((.045 + colorShift * .075) * strength),
+    highlightOpacity: round((.035 + warmth * .085) * strength),
+    monochrome
+  };
+}
+
+function analysePhoto(image) {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 48;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0, 48, 48);
+    const pixels = context.getImageData(0, 0, 48, 48).data;
+    let sum = 0; let squared = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const luminance = (.2126 * pixels[i] + .7152 * pixels[i + 1] + .0722 * pixels[i + 2]) / 255;
+      sum += luminance; squared += luminance * luminance;
+    }
+    const count = pixels.length / 4;
+    const luminance = sum / count;
+    return { luminance, contrast: Math.sqrt(Math.max(0, squared / count - luminance * luminance)) };
+  } catch {
+    return { luminance: .5, contrast: .2 };
+  }
+}
+
+function xmlEscape(value) {
+  return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character]);
+}
+
+function buildXmp(look, analysis) {
+  const [film, grain, fade, contrast, warmth, colorShift, skin, vignette, amount] = look.values;
+  const strength = amount / 100;
+  const exposure = clamp((.48 - analysis.luminance) * .7, -.35, .45);
+  const shadowHue = Math.round(195 + (colorShift - 50) * .45);
+  const highlightHue = Math.round(42 - (warmth - 50) * .18);
+  const attrs = {
+    PresetType: 'Normal', Cluster: 'Infinite Film', Name: look.name, ProcessVersion: '15.4', SupportsAmount2: 'True', SupportsColor: 'True', SupportsMonochrome: 'True', ConvertToGrayscale: look.grade.monochrome ? 'True' : 'False',
+    Exposure2012: round(exposure, 2), Contrast2012: Math.round((contrast - 50) * .7 * strength), Highlights2012: -Math.round((18 + fade * .28) * strength), Shadows2012: Math.round((8 + fade * .34) * strength),
+    Whites2012: -Math.round((fade * .16) * strength), Blacks2012: Math.round((fade * .22 - film * .16) * strength), Texture: -Math.round(skin * .11 * strength), Clarity2012: -Math.round(skin * .14 * strength), Dehaze: Math.round((contrast - fade) * .1 * strength),
+    Temperature: Math.round(5000 + (warmth - 50) * 34 * strength), Tint: Math.round((colorShift - 50) * .32 * strength), Vibrance: Math.round((film - 50) * .28 * strength), Saturation: Math.round((film - 50) * .1 * strength),
+    GrainAmount: Math.round(grain * strength), GrainSize: Math.round(18 + grain * .34), GrainFrequency: Math.round(34 + film * .34), PostCropVignetteAmount: -Math.round(vignette * .48 * strength), PostCropVignetteMidpoint: 42,
+    SplitToningShadowHue: shadowHue, SplitToningShadowSaturation: Math.round((8 + colorShift * .12) * strength), SplitToningHighlightHue: highlightHue, SplitToningHighlightSaturation: Math.round((6 + warmth * .14) * strength), SplitToningBalance: Math.round((warmth - 50) * .35)
+  };
+  const attributes = Object.entries(attrs).map(([key, value]) => `crs:${key}="${xmlEscape(value)}"`).join(' ');
+  return `<?xpacket begin="﻿"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" ${attributes}/></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+}
 
 let cleanup = () => {};
 
@@ -89,7 +164,7 @@ function buildControls(container, state, applyLook) {
   list.innerHTML = labels.map((label, i) => `<div class="control-row" data-control="${i}"><button class="lock ${state.locks[i] ? 'is-locked' : ''}" aria-label="${state.locks[i] ? 'Unlock' : 'Lock'} ${label}">${state.locks[i] ? '■' : '□'}</button><label for="range-${i}">${label}</label><input id="range-${i}" type="range" min="0" max="100" value="${state.look.values[i]}"/><output>${state.look.values[i]}</output></div>`).join('');
   list.querySelectorAll('.control-row').forEach((row, i) => {
     const range = row.querySelector('input'); const output = row.querySelector('output'); const lock = row.querySelector('.lock');
-    range.addEventListener('input', () => { state.look.values[i] = +range.value; output.value = range.value; if (i === 8) container.querySelector('[data-photo]').style.opacity = .45 + range.value / 180; });
+    range.addEventListener('input', () => { state.look.values[i] = +range.value; output.value = range.value; applyLook(false); });
     lock.addEventListener('click', () => { state.locks[i] = !state.locks[i]; lock.classList.toggle('is-locked'); lock.textContent = state.locks[i] ? '■' : '□'; lock.setAttribute('aria-label', `${state.locks[i] ? 'Unlock' : 'Lock'} ${labels[i]}`); showToast(state.locks[i] ? `${label} LOCKED` : `${label} RELEASED`); });
   });
 }
@@ -97,22 +172,38 @@ function buildControls(container, state, applyLook) {
 function initLab(container) {
   document.body.dataset.theme = 'darkroom';
   const photo = container.querySelector('[data-photo]');
+  const bloom = container.querySelector('[data-bloom]');
   const original = container.querySelector('[data-original]');
   const stored = sessionStorage.getItem('if-photo') || samplePhoto;
-  photo.src = original.src = stored;
+  photo.src = bloom.src = original.src = stored;
 
-  const state = { index: 0, frame: 1, look: structuredClone(looks[0]), locks: Array(9).fill(false), busy: false };
+  const state = { index: 0, frame: 1, look: structuredClone(looks[0]), locks: Array(9).fill(false), busy: false, analysis: { luminance: .5, contrast: .2 } };
   const name = container.querySelector('[data-preset-name]');
   const recipe = container.querySelector('[data-recipe]');
   const family = container.querySelector('[data-family]');
   const frame = container.querySelector('[data-frame]');
   const iso = container.querySelector('[data-iso]');
   const grain = container.querySelector('.grain');
+  const filmGrade = container.querySelector('[data-film-grade]');
+  const halation = container.querySelector('[data-halation]');
+  const vignette = container.querySelector('[data-vignette]');
   const flash = container.querySelector('.exposure-flash');
 
   const render = (animate = true) => {
     const next = state.look;
-    const commit = () => { name.textContent = next.name; recipe.textContent = next.recipe; family.textContent = next.family; frame.textContent = String(state.frame).padStart(2, '0'); iso.textContent = `ISO ${next.iso}`; photo.style.filter = next.filter; grain.style.opacity = (next.values[1] / 100 * .17).toFixed(2); };
+    const commit = () => {
+      const style = buildFilmStyle(next, state.analysis);
+      name.textContent = next.name; recipe.textContent = next.recipe; family.textContent = next.family; frame.textContent = String(state.frame).padStart(2, '0'); iso.textContent = `ISO ${next.iso}`;
+      photo.style.filter = style.filter;
+      bloom.style.filter = `${style.filter} blur(${style.blur}px) brightness(1.08)`;
+      bloom.style.opacity = style.bloom;
+      grain.style.opacity = style.grain;
+      grain.style.backgroundSize = `${Math.round(180 * style.grainScale)}px ${Math.round(180 * style.grainScale)}px`;
+      filmGrade.style.background = `linear-gradient(180deg, rgb(${next.grade.highlight} / ${style.highlightOpacity}) 0%, rgb(${next.grade.highlight} / 0) 48%, rgb(${next.grade.shadow} / ${style.shadowOpacity}) 100%), rgba(232, 218, 188, ${style.fade})`;
+      filmGrade.style.opacity = style.monochrome ? .18 : 1;
+      halation.style.opacity = style.halation;
+      vignette.style.boxShadow = `inset 0 0 ${Math.round(80 + next.values[7] * 1.8)}px rgba(8, 8, 7, ${style.vignette})`;
+    };
     if (!animate || reduceMotion) { commit(); return; }
     state.busy = true;
     gsap.timeline({ onComplete: () => state.busy = false })
@@ -127,6 +218,8 @@ function initLab(container) {
       .fromTo([recipe, family, frame], { autoAlpha: .35 }, { autoAlpha: 1, duration: .3 }, .25);
   };
   render(false);
+  const analyse = () => { state.analysis = analysePhoto(photo); render(false); };
+  if (photo.complete) analyse(); else photo.addEventListener('load', analyse, { once: true });
 
   const chooseLook = (nearby = false) => {
     if (state.busy) return;
@@ -134,8 +227,15 @@ function initLab(container) {
     state.index = nearby ? state.index : (state.index + 1 + Math.floor(Math.random() * (looks.length - 1))) % looks.length;
     const candidate = structuredClone(looks[state.index]);
     if (nearby) {
-      candidate.name = ['First Light Again', 'Another Sunday', 'Same Roll, Later'][state.frame % 3];
-      candidate.values = previous.values.map(v => Math.max(0, Math.min(100, v + Math.round(Math.random() * 12 - 6))));
+      const baseName = previous.name.split(' / ')[0];
+      candidate.name = `${baseName} / ${['Soft Scan', 'Push +1', 'Lab Print'][state.frame % 3]}`;
+      candidate.values = previous.values.map(v => clamp(v + Math.round(Math.random() * 10 - 5), 0, 100));
+      candidate.grade = structuredClone(previous.grade);
+      candidate.family = previous.family;
+      candidate.recipe = previous.recipe;
+      candidate.iso = previous.iso;
+    } else {
+      candidate.values = candidate.values.map(v => clamp(v + Math.round(Math.random() * 8 - 4), 0, 100));
     }
     state.locks.forEach((locked, i) => { if (locked) candidate.values[i] = previous.values[i]; });
     state.look = candidate; state.frame += 1; render(); buildControls(container, state, render);
@@ -162,7 +262,7 @@ function initLab(container) {
 
   const contact = container.querySelector('[data-contact]'); const grid = container.querySelector('[data-contact-grid]');
   container.querySelector('[data-six]').addEventListener('click', () => {
-    grid.innerHTML = looks.map((look, i) => `<button class="contact-frame" data-look="${i}"><span class="mono">${String(i + 1).padStart(2,'0')}A</span><img src="${stored}" alt="${look.name} preview" style="filter:${look.filter}"><strong>${look.name}</strong><small>${look.family}</small></button>`).join('');
+    grid.innerHTML = looks.map((look, i) => `<button class="contact-frame" data-look="${i}"><span class="mono">${String(i + 1).padStart(2,'0')}A</span><img src="${stored}" alt="${look.name} preview" style="filter:${buildFilmStyle(look, state.analysis).filter}"><strong>${look.name}</strong><small>${look.family}</small></button>`).join('');
     contact.setAttribute('aria-hidden','false'); gsap.set(contact, { display: 'block' }); gsap.fromTo(contact, { autoAlpha: 0 }, { autoAlpha: 1, duration: .35 }); gsap.fromTo('.contact-frame', { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: .06, duration: .55, ease: 'power4.out' });
     grid.querySelectorAll('.contact-frame').forEach(button => button.addEventListener('click', () => { state.index = +button.dataset.look; state.look = structuredClone(looks[state.index]); state.frame += 1; render(false); closeContact(); }));
   });
@@ -171,7 +271,7 @@ function initLab(container) {
 
   container.querySelector('[data-theme-toggle]').addEventListener('click', e => { const light = document.body.dataset.theme === 'lab-light'; document.body.dataset.theme = light ? 'darkroom' : 'lab-light'; e.currentTarget.textContent = light ? 'LIGHT' : 'DARKROOM'; });
   container.querySelector('[data-export]').addEventListener('click', () => {
-    const xmp = `<?xpacket begin="﻿"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:PresetType="Normal" crs:Cluster="Infinite Film" crs:Name="${state.look.name}" crs:Contrast2012="${state.look.values[3]-50}" crs:Saturation="${state.look.values[8]-50}" crs:GrainAmount="${state.look.values[1]}"/></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+    const xmp = buildXmp(state.look, state.analysis);
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xmp], { type: 'application/rdf+xml' })); a.download = `Infinite Film — ${state.look.name}.xmp`; a.click(); URL.revokeObjectURL(a.href); showToast('XMP PRESET EXPORTED');
   });
 
