@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#11110f" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2311110f'/%3E%3Ctext x='6' y='23' fill='%23f13c23' font-size='22'%3E∞%3C/text%3E%3C/svg%3E" />
+    <meta name="description" content="Infinite Film preset lab." />
+    <title>Preset Lab — Infinite Film</title>
+  </head>
+  <body data-theme="darkroom">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="page-transition" aria-hidden="true"><div class="transition-mark">IF<span>∞</span></div></div>
+    <div data-barba="wrapper">
+      <main id="main" data-barba="container" data-barba-namespace="lab">
+        <section class="lab" aria-label="Preset lab">
+          <header class="lab-header">
+            <a class="wordmark wordmark--light" href="/"><span>IF</span><b>∞</b></a>
+            <div class="lab-title mono">PRESET LAB / <span data-family>WARM NEGATIVE</span></div>
+            <div class="lab-actions"><button data-theme-toggle aria-label="Toggle light and darkroom mode">LIGHT</button><a href="/">EXIT</a></div>
+          </header>
+
+          <div class="lab-stage" data-stage>
+            <div class="lab-photo-wrap">
+              <img class="lab-photo" data-photo src="/assets/editorial-film.png" alt="Photograph being developed" />
+              <img class="lab-photo lab-photo--original" data-original src="/assets/editorial-film.png" alt="Original photograph" />
+              <div class="grain" aria-hidden="true"></div>
+              <div class="exposure-flash" aria-hidden="true"></div>
+              <span class="vf vf--tl"></span><span class="vf vf--tr"></span><span class="vf vf--bl"></span><span class="vf vf--br"></span>
+              <div class="stage-meta stage-meta--top mono"><span>RAW / DEVELOP</span><span data-iso>ISO 400</span></div>
+              <div class="stage-meta stage-meta--bottom mono"><span>35 MM</span><span>f / 2.8</span></div>
+            </div>
+            <div class="preset-readout">
+              <span class="frame-number mono"><i data-frame>01</i> / ∞</span>
+              <div class="preset-name-mask"><h1 data-preset-name>Sunday in Lisbon</h1></div>
+              <p data-recipe>Warm negative · lifted black · fine grain</p>
+            </div>
+          </div>
+
+          <div class="lab-toolbar" role="toolbar" aria-label="Film controls">
+            <button class="tool tool--hold" data-original-hold><span class="mono">HOLD</span>Original</button>
+            <button class="tool" data-more><span class="mono">DNA ±</span>More like this</button>
+            <button class="reroll" data-reroll><span>∞</span> Reroll</button>
+            <button class="tool" data-six><span class="mono">6 × 35</span>Generate six</button>
+            <button class="tool" data-controls><span class="mono">ADJUST</span>Controls</button>
+            <button class="tool" data-export><span class="mono">XMP</span>Export</button>
+          </div>
+        </section>
+
+        <div class="controls-panel" data-controls-panel aria-hidden="true">
+          <div class="panel-head"><span class="mono">DEVELOPMENT CONTROLS</span><button data-close-controls aria-label="Close controls">×</button></div>
+          <div class="control-list" data-control-list></div>
+          <div class="panel-note mono">LOCKED VALUES SURVIVE THE NEXT REROLL.</div>
+        </div>
+
+        <div class="contact-sheet" data-contact aria-hidden="true">
+          <div class="contact-head"><span class="mono">CONTACT SHEET / 06 EXP</span><button data-close-contact>RETURN TO FRAME</button></div>
+          <div class="contact-grid" data-contact-grid></div>
+        </div>
+
+        <div class="toast mono" role="status" aria-live="polite" data-toast></div>
+      </main>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
