@@ -49,14 +49,23 @@
               </div>
               <div class="preset-name-mask"><h1 data-preset-name>Sunday in Lisbon</h1></div>
               <p data-recipe>Warm negative · lifted black · fine grain</p>
+              <div class="develop-status">
+                <span class="mono" data-recipe-id>IF-0001</span>
+                <div class="develop-actions" aria-label="Develop history">
+                  <button data-undo disabled aria-label="Undo last develop">UNDO</button>
+                  <button data-redo disabled aria-label="Redo develop">REDO</button>
+                  <button data-save-develop>SAVE DEVELOP</button>
+                </div>
+              </div>
             </div>
           </div>
 
           <div class="lab-toolbar" role="toolbar" aria-label="Film controls">
-            <button class="tool tool--hold" data-original-hold><span class="mono">HOLD</span>Original</button>
+            <button class="tool" data-inspect><span class="mono">COMPARE</span>Inspect</button>
             <button class="tool" data-more><span class="mono">DNA ±</span>More like this</button>
             <button class="reroll" data-reroll><span>∞</span> Reroll</button>
             <button class="tool" data-six><span class="mono">8 × 35</span>Generate eight</button>
+            <button class="tool" data-roll><span class="mono">SERIES</span>Roll</button>
             <button class="tool" data-controls><span class="mono">ADJUST</span>Controls</button>
             <button class="tool" data-export aria-haspopup="dialog"><span class="mono">JPG / XMP</span>Export</button>
           </div>
@@ -64,6 +73,10 @@
 
         <div class="controls-panel" data-controls-panel aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="controls-title" inert>
           <div class="panel-head"><span class="mono" id="controls-title">DEVELOPMENT CONTROLS</span><div class="panel-head__actions"><button class="panel-reset mono" data-reset-controls>RESET LOOK</button><button data-close-controls aria-label="Close controls">×</button></div></div>
+          <div class="develop-library">
+            <div><span class="mono">NAMED DEVELOPS</span><small>Checkpoints stay available after reload.</small></div>
+            <div class="develop-list" data-develop-list><span class="mono develop-empty">NO SAVED DEVELOPS</span></div>
+          </div>
           <div class="control-list" data-control-list></div>
           <div class="panel-note mono">DRAG TO DEVELOP · DOUBLE-CLICK A SLIDER TO RESET · LOCKED VALUES SURVIVE REROLL.</div>
         </div>
@@ -74,11 +87,50 @@
             <div class="export-summary">
               <div><span class="mono">CURRENT DEVELOP</span><strong data-export-name>Portra 400 / Soft Print</strong></div>
               <div><span class="mono">PHOTO SIZE</span><strong data-export-size>Reading original…</strong></div>
+              <div><span class="mono">OUTPUT PROFILE</span><strong>sRGB IEC61966-2.1</strong></div>
+            </div>
+            <div class="export-settings">
+              <label><span class="mono">JPG SIZE</span><select data-export-size-option><option value="full">Full resolution</option><option value="3000">Long edge 3000 px</option><option value="2048">Long edge 2048 px</option></select></label>
+              <label><span class="mono">QUALITY</span><select data-export-quality><option value="0.94">Maximum · 94</option><option value="0.86">Web · 86</option></select></label>
             </div>
             <div class="export-options">
               <button data-export-photo><span class="mono">DEVELOPED IMAGE · HIGH QUALITY</span><strong>Export photo</strong><small>JPG with color, exposure, grain and vignette baked in</small></button>
-              <button data-export-xmp><span class="mono">LIGHTROOM / CAMERA RAW</span><strong>Export preset</strong><small>XMP recipe for non-destructive editing</small></button>
+              <button data-export-xmp><span class="mono">LIGHTROOM / CAMERA RAW</span><strong>Export Lightroom interpretation</strong><small>XMP is an editable interpretation; exact parity depends on the camera profile.</small></button>
             </div>
+          </div>
+        </div>
+
+        <div class="inspect-panel" data-inspect-panel aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="inspect-title" inert>
+          <div class="inspect-head">
+            <div><span class="mono">PROOF / 01</span><h2 id="inspect-title">Inspect develop</h2></div>
+            <div class="inspect-tools"><button data-original-hold>HOLD ORIGINAL</button><button data-zoom="50">50%</button><button data-zoom="100">100%</button><button data-zoom="200">200%</button><button data-close-inspect aria-label="Close inspect mode">CLOSE</button></div>
+          </div>
+          <div class="inspect-workspace">
+            <div class="inspect-viewport" data-inspect-viewport data-zoom="50">
+              <div class="inspect-canvas">
+                <img data-inspect-original alt="Original comparison" />
+                <div class="inspect-developed-clip" data-inspect-clip><img data-inspect-developed alt="Developed comparison" /></div>
+                <input class="inspect-divider" data-inspect-divider type="range" min="0" max="100" value="50" aria-label="Before and after divider" />
+                <span class="inspect-label inspect-label--before mono">ORIGINAL</span><span class="inspect-label inspect-label--after mono">DEVELOP</span>
+              </div>
+            </div>
+            <aside class="inspect-readout">
+              <div><span class="mono">HISTOGRAM</span><canvas data-histogram width="256" height="112" aria-label="Image luminance histogram"></canvas></div>
+              <dl class="mono"><div><dt>OUTPUT</dt><dd data-output-profile>sRGB / JPG</dd></div><div><dt>CLIPPING</dt><dd data-clipping>READING…</dd></div><div><dt>RECIPE</dt><dd data-inspect-recipe>IF-0001</dd></div></dl>
+              <p>XMP is a Lightroom interpretation. Use this proof as the baked visual reference.</p>
+            </aside>
+          </div>
+        </div>
+
+        <div class="roll-panel" data-roll-panel aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="roll-title" inert>
+          <div class="roll-head"><div><span class="mono">ROLL / SERIES</span><h2 id="roll-title">One look. Every frame.</h2></div><button data-close-roll aria-label="Close roll workspace">CLOSE</button></div>
+          <div class="roll-body">
+            <aside class="roll-sidebar">
+              <label class="roll-add"><input type="file" multiple accept="image/jpeg,image/png,image/webp" data-roll-input hidden /><span>＋ ADD FRAMES</span><small>JPG / PNG / WEBP · UP TO 100</small></label>
+              <div class="roll-current"><span class="mono" data-roll-current>FRAME 01 / 01</span><button data-set-reference>SET AS REFERENCE</button></div>
+              <p>Exposure and white balance are read per frame while the film recipe stays locked.</p>
+            </aside>
+            <div class="roll-list" data-roll-list></div>
           </div>
         </div>
 

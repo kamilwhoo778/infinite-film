@@ -1,5 +1,7 @@
-import '@fontsource-variable/instrument-sans';
+import '@fontsource-variable/libre-bodoni';
+import '@fontsource-variable/public-sans';
 import '@fontsource/ibm-plex-mono/400.css';
+import '../src/apple-tokens.css';
 import '../src/styles.css';
 import barba from '@barba/core';
 import gsap from 'gsap';
@@ -80,28 +82,31 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const round = (value, precision = 3) => Number(value.toFixed(precision));
 
 function buildFilmStyle(look, analysis = { luminance: .5, contrast: .2 }) {
-  const [film, grain, exposure, fade, contrast, warmth, colorShift, skin, vignette, amount] = look.values.map(value => value / 100);
+  const values = [...look.values];
+  while (values.length < 14) values.push([50, 1, 50, 50][values.length - 10]);
+  const [film, grain, exposure, fade, contrast, warmth, colorShift, skin, vignette, amount, pushPull, grainFormat, bloomControl, halationControl] = values.map((value, index) => index === 11 ? value : value / 100);
   const strength = amount;
   const autoExposure = clamp((.48 - analysis.luminance) * .16, -.045, .065);
   const autoContrast = clamp((.2 - analysis.contrast) * .15, -.035, .035);
+  const autoWhiteBalance = clamp(-(analysis.temperatureBias || 0) * 9, -4, 4);
   const cssContrast = 1 + ((look.grade.contrast - 1) + (contrast - .5) * .28 + autoContrast) * strength;
   const cssSaturation = 1 + ((look.grade.saturation - 1) + (film - .5) * .16 - skin * .035) * strength;
-  const exposureGain = 2 ** ((exposure - .5) * 1.8);
+  const exposureGain = 2 ** (((exposure - .5) * 1.8) + (pushPull - .5) * 1.5);
   const cssBrightness = (1 + ((look.grade.brightness - 1) + autoExposure) * strength) * (1 + (exposureGain - 1) * strength);
   const cssSepia = clamp((look.grade.sepia + warmth * .075) * strength, 0, .2);
-  const cssHue = (look.grade.hue + (colorShift - .5) * 14) * strength;
+  const cssHue = (look.grade.hue + (colorShift - .5) * 14 + autoWhiteBalance) * strength;
   const monochrome = look.grade.monochrome ? strength : 0;
   const filter = `brightness(${round(cssBrightness)}) contrast(${round(cssContrast)}) saturate(${round(cssSaturation)}) sepia(${round(cssSepia)}) hue-rotate(${round(cssHue, 1)}deg) grayscale(${round(monochrome)})`;
 
   return {
     filter,
     grain: round((.025 + grain * .16) * strength),
-    grainScale: round(.72 + grain * .62, 2),
+    grainScale: round([.58, .88, 1.24][Math.round(clamp(grainFormat, 0, 2))] + grain * .28, 2),
     fade: round((.015 + fade * .11) * strength),
     vignette: round(vignette * .48 * strength),
-    bloom: round((look.grade.bloom + fade * .035) * strength),
+    bloom: round((look.grade.bloom + fade * .025 + bloomControl * .055) * strength),
     blur: round(4 + fade * 7, 1),
-    halation: round((look.grade.halation + warmth * .035) * strength),
+    halation: round((look.grade.halation + warmth * .02 + halationControl * .055) * strength),
     shadowOpacity: round((.045 + colorShift * .075) * strength),
     highlightOpacity: round((.035 + warmth * .085) * strength),
     monochrome
@@ -115,16 +120,16 @@ function analysePhoto(image) {
     const context = canvas.getContext('2d', { willReadFrequently: true });
     context.drawImage(image, 0, 0, 48, 48);
     const pixels = context.getImageData(0, 0, 48, 48).data;
-    let sum = 0; let squared = 0;
+    let sum = 0; let squared = 0; let red = 0; let blue = 0;
     for (let i = 0; i < pixels.length; i += 4) {
       const luminance = (.2126 * pixels[i] + .7152 * pixels[i + 1] + .0722 * pixels[i + 2]) / 255;
-      sum += luminance; squared += luminance * luminance;
+      sum += luminance; squared += luminance * luminance; red += pixels[i]; blue += pixels[i + 2];
     }
     const count = pixels.length / 4;
     const luminance = sum / count;
-    return { luminance, contrast: Math.sqrt(Math.max(0, squared / count - luminance * luminance)) };
+    return { luminance, contrast: Math.sqrt(Math.max(0, squared / count - luminance * luminance)), temperatureBias: clamp((red - blue) / count / 255, -.35, .35) };
   } catch {
-    return { luminance: .5, contrast: .2 };
+    return { luminance: .5, contrast: .2, temperatureBias: 0 };
   }
 }
 
@@ -133,17 +138,17 @@ function xmlEscape(value) {
 }
 
 function buildXmp(look, analysis) {
-  const [film, grain, exposureControl, fade, contrast, warmth, colorShift, skin, vignette, amount] = look.values;
+  const [film, grain, exposureControl, fade, contrast, warmth, colorShift, skin, vignette, amount, pushPull = 50, grainFormat = 1] = look.values;
   const strength = amount / 100;
-  const exposure = clamp((.48 - analysis.luminance) * .7 + (exposureControl - 50) / 25, -2.5, 2.5);
+  const exposure = clamp((.48 - analysis.luminance) * .7 + (exposureControl - 50) / 25 + (pushPull - 50) / 35, -2.5, 2.5);
   const shadowHue = Math.round(195 + (colorShift - 50) * .45);
   const highlightHue = Math.round(42 - (warmth - 50) * .18);
   const attrs = {
     PresetType: 'Normal', Cluster: 'Infinite Film', Name: look.name, ProcessVersion: '15.4', SupportsAmount2: 'True', SupportsColor: 'True', SupportsMonochrome: 'True', ConvertToGrayscale: look.grade.monochrome ? 'True' : 'False',
     Exposure2012: round(exposure, 2), Contrast2012: Math.round((contrast - 50) * .7 * strength), Highlights2012: -Math.round((18 + fade * .28) * strength), Shadows2012: Math.round((8 + fade * .34) * strength),
     Whites2012: -Math.round((fade * .16) * strength), Blacks2012: Math.round((fade * .22 - film * .16) * strength), Texture: -Math.round(skin * .11 * strength), Clarity2012: -Math.round(skin * .14 * strength), Dehaze: Math.round((contrast - fade) * .1 * strength),
-    Temperature: Math.round(5000 + (warmth - 50) * 34 * strength), Tint: Math.round((colorShift - 50) * .32 * strength), Vibrance: Math.round((film - 50) * .28 * strength), Saturation: Math.round((film - 50) * .1 * strength),
-    GrainAmount: Math.round(grain * strength), GrainSize: Math.round(18 + grain * .34), GrainFrequency: Math.round(34 + film * .34), PostCropVignetteAmount: -Math.round(vignette * .48 * strength), PostCropVignetteMidpoint: 42,
+    Temperature: Math.round(5000 + (warmth - 50) * 34 * strength - (analysis.temperatureBias || 0) * 1800), Tint: Math.round((colorShift - 50) * .32 * strength), Vibrance: Math.round((film - 50) * .28 * strength), Saturation: Math.round((film - 50) * .1 * strength),
+    GrainAmount: Math.round(grain * strength), GrainSize: Math.round(18 + grain * .22 + grainFormat * 9), GrainFrequency: Math.round(34 + film * .34), PostCropVignetteAmount: -Math.round(vignette * .48 * strength), PostCropVignetteMidpoint: 42,
     SplitToningShadowHue: shadowHue, SplitToningShadowSaturation: Math.round((8 + colorShift * .12) * strength), SplitToningHighlightHue: highlightHue, SplitToningHighlightSaturation: Math.round((6 + warmth * .14) * strength), SplitToningBalance: Math.round((warmth - 50) * .35)
   };
   const attributes = Object.entries(attrs).map(([key, value]) => `crs:${key}="${xmlEscape(value)}"`).join(' ');
@@ -161,16 +166,20 @@ function showToast(text) {
 }
 
 const controlDefinitions = [
-  { label: 'FILM COLOR', format: value => `${value}%` },
-  { label: 'GRAIN', format: value => `${value}%` },
-  { label: 'EXPOSURE', format: value => `${value === 50 ? '±0.0' : `${value > 50 ? '+' : ''}${((value - 50) / 25).toFixed(1)}`} EV` },
-  { label: 'FADE', format: value => `${value}%` },
+  { label: 'COLOR DENSITY', group: 'TONE & COLOR', help: 'Overall film color response', format: value => `${value}%` },
+  { label: 'GRAIN AMOUNT', help: 'Visible silver-grain texture', format: value => `${value}%` },
+  { label: 'EXPOSURE', help: 'Image brightness in stops', format: value => `${value === 50 ? '±0.0' : `${value > 50 ? '+' : ''}${((value - 50) / 25).toFixed(1)}`} EV` },
+  { label: 'BLACK FADE', help: 'Lift density from deep blacks', format: value => `${value}%` },
   { label: 'CONTRAST', format: value => `${value === 50 ? '±0' : value > 50 ? `+${value - 50}` : value - 50}` },
-  { label: 'WARMTH', format: value => `${value === 50 ? '±0' : value > 50 ? `+${value - 50}` : value - 50}` },
-  { label: 'COLOR SHIFT', format: value => `${value === 50 ? '±0' : value > 50 ? `+${value - 50}` : value - 50}` },
-  { label: 'SKIN SOFTNESS', format: value => `${value}%` },
-  { label: 'VIGNETTE', format: value => `${value}%` },
-  { label: 'INTENSITY', format: value => `${value}%` }
+  { label: 'TEMPERATURE', help: 'Cooler or warmer color balance', format: value => `${value === 50 ? 'NEUTRAL' : value > 50 ? `WARM +${value - 50}` : `COOL ${value - 50}`}` },
+  { label: 'TINT', help: 'Green to magenta color balance', format: value => `${value === 50 ? 'NEUTRAL' : value > 50 ? `MAGENTA +${value - 50}` : `GREEN ${value - 50}`}` },
+  { label: 'SKIN TEXTURE', help: 'Gentle texture reduction', format: value => `${value}%` },
+  { label: 'VIGNETTE', group: 'LENS & EMULSION', help: 'Edge density falloff', format: value => `${value}%` },
+  { label: 'LOOK AMOUNT', help: 'Mix between original and develop', format: value => `${value}%` },
+  { label: 'PUSH / PULL', group: 'FILM RESPONSE', help: 'Simulated development shift', format: value => `${value === 50 ? 'BOX SPEED' : `${value > 50 ? 'PUSH +' : 'PULL −'}${Math.abs((value - 50) / 25).toFixed(1)}`}` },
+  { label: 'NEGATIVE FORMAT', help: 'Grain scale by film format', min: 0, max: 2, step: 1, format: value => ['65 MM · FINE', '35 MM · NATIVE', '16 MM · COARSE'][value] },
+  { label: 'HIGHLIGHT BLOOM', help: 'Soft diffusion around light', format: value => `${value}%` },
+  { label: 'RED HALATION', help: 'Warm glow at bright edges', format: value => `${value}%` }
 ];
 
 function createNoisePattern(context, amount, seed = 1) {
@@ -193,10 +202,12 @@ function createNoisePattern(context, amount, seed = 1) {
   context.fillRect(0, 0, context.canvas.width, context.canvas.height);
 }
 
-async function renderPhotoBlob(image, look, analysis, frame = 1) {
+async function renderPhotoBlob(image, look, analysis, frame = 1, maxEdge = 0, quality = .94) {
   if (!image.complete || !image.naturalWidth) await image.decode();
   const maxPixels = 24_000_000;
-  const scale = Math.min(1, Math.sqrt(maxPixels / (image.naturalWidth * image.naturalHeight)));
+  const pixelScale = Math.sqrt(maxPixels / (image.naturalWidth * image.naturalHeight));
+  const edgeScale = maxEdge ? maxEdge / Math.max(image.naturalWidth, image.naturalHeight) : 1;
+  const scale = Math.min(1, pixelScale, edgeScale);
   const width = Math.max(1, Math.round(image.naturalWidth * scale));
   const height = Math.max(1, Math.round(image.naturalHeight * scale));
   const canvas = document.createElement('canvas');
@@ -236,7 +247,7 @@ async function renderPhotoBlob(image, look, analysis, frame = 1) {
   vignette.addColorStop(0, 'rgba(8,8,7,0)'); vignette.addColorStop(1, `rgba(8,8,7,${style.vignette})`);
   context.globalCompositeOperation = 'source-over'; context.globalAlpha = 1; context.fillStyle = vignette; context.fillRect(0, 0, width, height);
 
-  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve({ blob, width, height }) : reject(new Error('Photo encoding failed')), 'image/jpeg', .94));
+  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve({ blob, width, height }) : reject(new Error('Photo encoding failed')), 'image/jpeg', quality));
 }
 
 function downloadBlob(blob, filename) {
@@ -317,11 +328,12 @@ function initHome(container) {
 
 function buildControls(container, state, applyLook) {
   const list = container.querySelector('[data-control-list]');
-  list.innerHTML = controlDefinitions.map(({ label, format }, i) => `<div class="control-row" data-control="${i}"><button class="lock ${state.locks[i] ? 'is-locked' : ''}" aria-label="${state.locks[i] ? 'Unlock' : 'Lock'} ${label}">${state.locks[i] ? '■' : '□'}</button><label for="range-${i}">${label}</label><input id="range-${i}" type="range" min="0" max="100" value="${state.look.values[i]}" aria-valuetext="${format(state.look.values[i])}"/><output>${format(state.look.values[i])}</output></div>`).join('');
+  list.innerHTML = controlDefinitions.map(({ label, help = '', group, format, min = 0, max = 100, step = 1 }, i) => `${group ? `<h3 class="control-group">${group}</h3>` : ''}<div class="control-row" data-control="${i}"><button class="lock ${state.locks[i] ? 'is-locked' : ''}" aria-label="${state.locks[i] ? 'Unlock' : 'Lock'} ${label}">${state.locks[i] ? '■' : '□'}</button><label for="range-${i}"><span>${label}</span>${help ? `<small>${help}</small>` : ''}</label><input id="range-${i}" type="range" min="${min}" max="${max}" step="${step}" value="${state.look.values[i]}" aria-valuetext="${format(state.look.values[i])}"/><output>${format(state.look.values[i])}</output></div>`).join('');
   list.querySelectorAll('.control-row').forEach((row, i) => {
     const range = row.querySelector('input'); const output = row.querySelector('output'); const lock = row.querySelector('.lock');
     const update = value => { state.look.values[i] = +value; output.value = controlDefinitions[i].format(+value); range.setAttribute('aria-valuetext', output.value); applyLook(false); };
     range.addEventListener('input', () => update(range.value));
+    range.addEventListener('change', () => state.checkpoint?.());
     range.addEventListener('dblclick', () => { range.value = state.baseValues[i]; update(range.value); showToast(`${controlDefinitions[i].label} RESET`); });
     lock.addEventListener('click', () => { state.locks[i] = !state.locks[i]; lock.classList.toggle('is-locked'); lock.textContent = state.locks[i] ? '■' : '□'; lock.setAttribute('aria-label', `${state.locks[i] ? 'Unlock' : 'Lock'} ${controlDefinitions[i].label}`); showToast(state.locks[i] ? `${controlDefinitions[i].label} LOCKED` : `${controlDefinitions[i].label} RELEASED`); });
   });
@@ -337,8 +349,30 @@ function initLab(container) {
   const setPhotoSource = source => { currentPhotoSource = source; photo.src = bloom.src = original.src = source; };
   setPhotoSource(currentPhotoSource);
 
-  const initialLook = structuredClone(looks[0]);
-  const state = { index: 0, frame: 1, look: initialLook, baseValues: [...initialLook.values], locks: Array(controlDefinitions.length).fill(false), busy: false, analysis: { luminance: .5, contrast: .2 } };
+  const normaliseLook = look => {
+    const copy = structuredClone(look);
+    const advancedDefaults = [50, 1, 36, 28];
+    while (copy.values.length < controlDefinitions.length) copy.values.push(advancedDefaults[copy.values.length - 10]);
+    return copy;
+  };
+  let restoredSession = null;
+  try { restoredSession = JSON.parse(sessionStorage.getItem('if-develop-session') || 'null'); } catch { /* Start a clean roll. */ }
+  const initialLook = normaliseLook(restoredSession?.look || looks[0]);
+  const state = {
+    index: restoredSession?.index ?? 0,
+    frame: restoredSession?.frame ?? 1,
+    look: initialLook,
+    baseValues: [...initialLook.values],
+    locks: restoredSession?.locks?.slice(0, controlDefinitions.length) || Array(controlDefinitions.length).fill(false),
+    busy: false,
+    analysis: { luminance: .5, contrast: .2, temperatureBias: 0 },
+    history: (restoredSession?.history || []).map(item => ({ ...item, look: normaliseLook(item.look) })),
+    historyIndex: restoredSession?.historyIndex ?? 0,
+    develops: (restoredSession?.develops || []).map(item => ({ ...item, look: normaliseLook(item.look) }))
+  };
+  while (state.locks.length < controlDefinitions.length) state.locks.push(false);
+  if (!state.history.length) state.history = [{ look: structuredClone(state.look), index: state.index, frame: state.frame }];
+  state.historyIndex = clamp(state.historyIndex, 0, state.history.length - 1);
   const name = container.querySelector('[data-preset-name]');
   const recipe = container.querySelector('[data-recipe]');
   const family = container.querySelector('[data-family]');
@@ -352,9 +386,34 @@ function initLab(container) {
   const meterNeedle = container.querySelector('[data-meter-needle]');
   const advanceState = container.querySelector('[data-advance-state]');
   const advanceLever = container.querySelector('[data-advance-lever]');
+  const recipeId = container.querySelector('[data-recipe-id]');
+  const undoButton = container.querySelector('[data-undo]');
+  const redoButton = container.querySelector('[data-redo]');
+  const developList = container.querySelector('[data-develop-list]');
   const labShell = container.querySelector('.lab');
   const modalOpeners = new WeakMap();
   let activeModal = null;
+
+  const currentRecipeId = () => {
+    const input = `${state.index}|${state.look.values.join('|')}|${state.look.name}`;
+    let hash = 2166136261;
+    for (const character of input) { hash ^= character.charCodeAt(0); hash = Math.imul(hash, 16777619); }
+    return `IF-${(hash >>> 0).toString(16).slice(-6).toUpperCase().padStart(6, '0')}`;
+  };
+  const persistSession = () => sessionStorage.setItem('if-develop-session', JSON.stringify({ index: state.index, frame: state.frame, look: state.look, locks: state.locks, history: state.history.slice(-30), historyIndex: Math.min(state.historyIndex, 29), develops: state.develops.slice(-12) }));
+  const updateHistoryButtons = () => {
+    undoButton.disabled = state.historyIndex <= 0;
+    redoButton.disabled = state.historyIndex >= state.history.length - 1;
+  };
+  const renderDevelops = () => {
+    if (!state.develops.length) { developList.innerHTML = '<span class="mono develop-empty">NO SAVED DEVELOPS</span>'; return; }
+    developList.innerHTML = state.develops.map((develop, index) => `<button data-develop="${index}"><span>${develop.name}</span><small class="mono">${develop.id}</small></button>`).join('');
+    developList.querySelectorAll('[data-develop]').forEach(button => button.addEventListener('click', () => {
+      const develop = state.develops[+button.dataset.develop];
+      state.look = normaliseLook(develop.look); state.index = develop.index; state.baseValues = [...state.look.values]; state.frame += 1;
+      state.checkpoint(); render(false); buildControls(container, state, render); showToast(`${develop.name.toUpperCase()} RESTORED`);
+    }));
+  };
 
   const focusableElements = modal => [...modal.querySelectorAll('button:not(:disabled), input:not(:disabled), [href], [tabindex]:not([tabindex="-1"])')].filter(element => element.getClientRects().length);
   const activateModal = (modal, opener, initialFocus) => {
@@ -387,6 +446,7 @@ function initLab(container) {
     const commit = () => {
       const style = buildFilmStyle(next, state.analysis);
       name.textContent = next.name; recipe.textContent = next.recipe; family.textContent = next.family; frame.textContent = String(state.frame).padStart(2, '0'); iso.textContent = `ISO ${next.iso}`;
+      recipeId.textContent = currentRecipeId();
       const meterPosition = clamp((.5 - state.analysis.luminance) * 180, -46, 46);
       meterNeedle.style.left = `${50 + meterPosition}%`;
       photo.style.filter = style.filter;
@@ -398,6 +458,7 @@ function initLab(container) {
       filmGrade.style.opacity = style.monochrome ? .18 : 1;
       halation.style.opacity = style.halation;
       vignette.style.boxShadow = `inset 0 0 ${Math.round(80 + next.values[8] * 1.8)}px rgba(8, 8, 7, ${style.vignette})`;
+      persistSession();
     };
     if (!animate || reduceMotion) { commit(); return; }
     state.busy = true;
@@ -416,8 +477,35 @@ function initLab(container) {
       .to(name, { yPercent: 0, duration: .5, ease: 'power4.out' }, .25)
       .fromTo([recipe, family, frame], { autoAlpha: .35 }, { autoAlpha: 1, duration: .3 }, .25);
   };
+  state.checkpoint = () => {
+    state.history = state.history.slice(0, state.historyIndex + 1);
+    state.history.push({ look: structuredClone(state.look), index: state.index, frame: state.frame });
+    if (state.history.length > 30) state.history.shift();
+    state.historyIndex = state.history.length - 1;
+    updateHistoryButtons(); persistSession();
+  };
+  const restoreHistory = offset => {
+    const nextIndex = clamp(state.historyIndex + offset, 0, state.history.length - 1);
+    if (nextIndex === state.historyIndex) return;
+    state.historyIndex = nextIndex;
+    const snapshot = state.history[nextIndex];
+    state.look = normaliseLook(snapshot.look); state.index = snapshot.index; state.frame = snapshot.frame; state.baseValues = [...state.look.values];
+    render(false); buildControls(container, state, render); updateHistoryButtons();
+  };
   render(false);
-  const analyse = () => { state.analysis = analysePhoto(photo); render(false); };
+  updateHistoryButtons(); renderDevelops();
+  undoButton.addEventListener('click', () => restoreHistory(-1));
+  redoButton.addEventListener('click', () => restoreHistory(1));
+  container.querySelector('[data-save-develop]').addEventListener('click', () => {
+    const number = state.develops.length + 1;
+    state.develops.push({ name: `Develop ${String(number).padStart(2, '0')}`, id: currentRecipeId(), look: structuredClone(state.look), index: state.index });
+    renderDevelops(); persistSession(); showToast(`DEVELOP ${String(number).padStart(2, '0')} SAVED`);
+  });
+  const analyse = () => {
+    state.analysis = analysePhoto(photo);
+    if (photo.naturalWidth && photo.naturalHeight) photo.closest('.lab-photo-wrap')?.style.setProperty('--photo-ratio', `${photo.naturalWidth} / ${photo.naturalHeight}`);
+    render(false);
+  };
   photo.addEventListener('load', analyse);
   if (photo.complete && photo.naturalWidth) analyse();
   if (photoMode === 'upload' && !activePhotoUrl) {
@@ -431,28 +519,28 @@ function initLab(container) {
     if (state.busy) return;
     const previous = state.look;
     state.index = nearby ? state.index : (state.index + 1 + Math.floor(Math.random() * (looks.length - 1))) % looks.length;
-    const candidate = structuredClone(looks[state.index]);
+    const candidate = normaliseLook(looks[state.index]);
     if (nearby) {
       const baseName = previous.name.split(' / ')[0];
       candidate.name = `${baseName} / ${['Soft Scan', 'Push +1', 'Lab Print'][state.frame % 3]}`;
-      candidate.values = previous.values.map(v => clamp(v + Math.round(Math.random() * 10 - 5), 0, 100));
+      candidate.values = previous.values.map((v, index) => clamp(v + Math.round(Math.random() * (index === 11 ? 2 : 10) - (index === 11 ? 1 : 5)), controlDefinitions[index]?.min ?? 0, controlDefinitions[index]?.max ?? 100));
       candidate.grade = structuredClone(previous.grade);
       candidate.family = previous.family;
       candidate.recipe = previous.recipe;
       candidate.iso = previous.iso;
     } else {
-      candidate.values = candidate.values.map(v => clamp(v + Math.round(Math.random() * 8 - 4), 0, 100));
+      candidate.values = candidate.values.map((v, index) => clamp(v + Math.round(Math.random() * (index === 11 ? 2 : 8) - (index === 11 ? 1 : 4)), controlDefinitions[index]?.min ?? 0, controlDefinitions[index]?.max ?? 100));
     }
     state.locks.forEach((locked, i) => { if (locked) candidate.values[i] = previous.values[i]; });
-    state.look = candidate; state.baseValues = [...candidate.values]; state.frame += 1; render(); buildControls(container, state, render);
+    state.look = candidate; state.baseValues = [...candidate.values]; state.frame += 1; state.checkpoint(); render(); buildControls(container, state, render);
   };
 
   container.querySelector('[data-reroll]').addEventListener('click', () => chooseLook(false));
   container.querySelector('[data-more]').addEventListener('click', () => chooseLook(true));
 
   const hold = container.querySelector('[data-original-hold]');
-  const showOriginal = () => gsap.to(original, { autoAlpha: 1, duration: .18 });
-  const hideOriginal = () => gsap.to(original, { autoAlpha: 0, duration: .28 });
+  const showOriginal = () => { gsap.to(original, { autoAlpha: 1, duration: .18 }); if (inspectClip) gsap.to(inspectClip, { autoAlpha: 0, duration: .12 }); };
+  const hideOriginal = () => { gsap.to(original, { autoAlpha: 0, duration: .28 }); if (inspectClip) gsap.to(inspectClip, { autoAlpha: 1, duration: .2 }); };
   ['pointerdown','keydown'].forEach(type => hold.addEventListener(type, e => { if (type === 'keydown' && !['Enter',' '].includes(e.key)) return; showOriginal(); }));
   ['pointerup','pointerleave','keyup'].forEach(type => hold.addEventListener(type, hideOriginal));
 
@@ -470,7 +558,7 @@ function initLab(container) {
   container.querySelector('[data-close-controls]').addEventListener('click', closePanel);
   container.querySelector('[data-reset-controls]').addEventListener('click', () => {
     state.look.values = [...state.baseValues];
-    buildControls(container, state, render); render(false); showToast('LOOK RESET');
+    state.checkpoint(); buildControls(container, state, render); render(false); showToast('LOOK RESET');
   });
   buildControls(container, state, render);
 
@@ -482,13 +570,102 @@ function initLab(container) {
       return `<button class="contact-frame" data-look="${i}"><span class="mono">${String(i + 1).padStart(2,'0')}A</span><span class="contact-frame__image"><img src="${currentPhotoSource}" alt="${look.name} preview" style="filter:${style.filter}"><i class="contact-frame__grade" style="background:linear-gradient(180deg,rgb(${look.grade.highlight} / ${style.highlightOpacity}),transparent 48%,rgb(${look.grade.shadow} / ${style.shadowOpacity})),rgba(232,218,188,${style.fade})"></i><i class="contact-frame__grain" style="opacity:${style.grain}"></i><i class="contact-frame__vignette" style="box-shadow:inset 0 0 70px rgba(8,8,7,${style.vignette})"></i></span><strong>${look.name}</strong><small>${look.family}</small></button>`;
     }).join('');
     gsap.set(contact, { display: 'block' }); activateModal(contact, event.currentTarget, container.querySelector('[data-close-contact]')); gsap.fromTo(contact, { opacity: 0 }, { opacity: 1, duration: .35 }); gsap.fromTo('.contact-frame', { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: .06, duration: .55, ease: 'power4.out' });
-    grid.querySelectorAll('.contact-frame').forEach(button => button.addEventListener('click', () => { state.index = +button.dataset.look; state.look = structuredClone(looks[state.index]); state.baseValues = [...state.look.values]; state.frame += 1; render(false); buildControls(container, state, render); closeContact(); }));
+    grid.querySelectorAll('.contact-frame').forEach(button => button.addEventListener('click', () => { state.index = +button.dataset.look; state.look = normaliseLook(looks[state.index]); state.baseValues = [...state.look.values]; state.frame += 1; state.checkpoint(); render(false); buildControls(container, state, render); closeContact(); }));
   });
   const closeContact = () => {
     if (contact.getAttribute('aria-hidden') === 'true') return;
     gsap.to(contact, { opacity: 0, duration: .3, onComplete: () => { contact.style.display = 'none'; finishModalClose(contact); } });
   };
   container.querySelector('[data-close-contact]').addEventListener('click', closeContact);
+
+  const inspectPanel = container.querySelector('[data-inspect-panel]');
+  const inspectViewport = container.querySelector('[data-inspect-viewport]');
+  const inspectOriginal = container.querySelector('[data-inspect-original]');
+  const inspectDeveloped = container.querySelector('[data-inspect-developed]');
+  const inspectClip = container.querySelector('[data-inspect-clip]');
+  const inspectDivider = container.querySelector('[data-inspect-divider]');
+  const histogram = container.querySelector('[data-histogram]');
+  const clipping = container.querySelector('[data-clipping]');
+  let inspectRenderUrl = null;
+  inspectPanel.addEventListener('keydown', trapModalFocus);
+  const renderHistogram = async () => {
+    if (!photo.complete || !photo.naturalWidth) await photo.decode();
+    const sample = document.createElement('canvas'); sample.width = 192; sample.height = 128;
+    const sampleContext = sample.getContext('2d', { willReadFrequently: true });
+    sampleContext.drawImage(photo, 0, 0, sample.width, sample.height);
+    const pixels = sampleContext.getImageData(0, 0, sample.width, sample.height).data;
+    const bins = Array(64).fill(0); let shadowClip = 0; let highlightClip = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const luminance = Math.round(.2126 * pixels[i] + .7152 * pixels[i + 1] + .0722 * pixels[i + 2]);
+      bins[Math.min(63, Math.floor(luminance / 4))] += 1;
+      if (luminance <= 3) shadowClip += 1; if (luminance >= 252) highlightClip += 1;
+    }
+    const context = histogram.getContext('2d'); const maximum = Math.max(...bins);
+    context.clearRect(0, 0, histogram.width, histogram.height); context.fillStyle = '#e9e7df';
+    bins.forEach((count, index) => context.fillRect(index * 4, histogram.height - (count / maximum) * histogram.height, 3, (count / maximum) * histogram.height));
+    const count = pixels.length / 4;
+    clipping.textContent = `${((shadowClip / count) * 100).toFixed(1)}% SHADOW / ${((highlightClip / count) * 100).toFixed(1)}% HIGH`;
+  };
+  const prepareInspect = async () => {
+    inspectOriginal.src = currentPhotoSource;
+    const proof = await renderPhotoBlob(photo, state.look, state.analysis, state.frame, 2400, .94);
+    if (inspectRenderUrl) URL.revokeObjectURL(inspectRenderUrl);
+    inspectRenderUrl = URL.createObjectURL(proof.blob);
+    inspectDeveloped.src = inspectRenderUrl;
+    inspectDeveloped.style.filter = 'none';
+    inspectClip.style.clipPath = `inset(0 ${100 - +inspectDivider.value}% 0 0)`;
+    inspectClip.parentElement.style.setProperty('--split', `${inspectDivider.value}%`);
+    container.querySelector('[data-inspect-recipe]').textContent = currentRecipeId();
+    await renderHistogram();
+  };
+  const closeInspect = () => {
+    if (inspectPanel.getAttribute('aria-hidden') === 'true') return;
+    gsap.to(inspectPanel, { opacity: 0, duration: .2, onComplete: () => finishModalClose(inspectPanel) });
+  };
+  container.querySelector('[data-inspect]').addEventListener('click', async event => {
+    activateModal(inspectPanel, event.currentTarget, container.querySelector('[data-close-inspect]'));
+    gsap.fromTo(inspectPanel, { opacity: 0 }, { opacity: 1, duration: .25 });
+    try { await prepareInspect(); } catch { clipping.textContent = 'PREVIEW UNAVAILABLE'; }
+  });
+  container.querySelector('[data-close-inspect]').addEventListener('click', closeInspect);
+  inspectDivider.addEventListener('input', () => { inspectClip.style.clipPath = `inset(0 ${100 - +inspectDivider.value}% 0 0)`; inspectClip.parentElement.style.setProperty('--split', `${inspectDivider.value}%`); });
+  container.querySelectorAll('[data-zoom]').forEach(button => button.addEventListener('click', () => {
+    inspectViewport.dataset.zoom = button.dataset.zoom;
+    container.querySelectorAll('[data-zoom]').forEach(item => item.classList.toggle('is-active', item === button));
+  }));
+
+  const rollPanel = container.querySelector('[data-roll-panel]');
+  const rollList = container.querySelector('[data-roll-list]');
+  const rollCurrent = container.querySelector('[data-roll-current]');
+  const rollInput = container.querySelector('[data-roll-input]');
+  const rollUrls = [];
+  const rollFrames = [{ name: photoMode === 'upload' ? 'Loaded frame' : 'Demo frame', source: currentPhotoSource }];
+  let rollIndex = 0; let referenceIndex = 0;
+  rollPanel.addEventListener('keydown', trapModalFocus);
+  const renderRoll = () => {
+    rollCurrent.textContent = `FRAME ${String(rollIndex + 1).padStart(2, '0')} / ${String(rollFrames.length).padStart(2, '0')}`;
+    rollList.innerHTML = rollFrames.map((item, index) => `<button data-roll-frame="${index}" data-reference="${index === referenceIndex}" class="${index === rollIndex ? 'is-current' : ''}"><span class="roll-thumb"><img src="${item.source}" alt="${item.name}"><i>${index === referenceIndex ? 'REFERENCE' : String(index + 1).padStart(2, '0')}</i></span><strong>${item.name}</strong><small class="mono">${index === rollIndex ? 'IN DEVELOP' : 'READY'}</small></button>`).join('');
+    rollList.querySelectorAll('[data-roll-frame]').forEach(button => button.addEventListener('click', () => {
+      rollIndex = +button.dataset.rollFrame; setPhotoSource(rollFrames[rollIndex].source); renderRoll();
+    }));
+  };
+  const closeRoll = () => {
+    if (rollPanel.getAttribute('aria-hidden') === 'true') return;
+    gsap.to(rollPanel, { opacity: 0, duration: .2, onComplete: () => finishModalClose(rollPanel) });
+  };
+  container.querySelector('[data-roll]').addEventListener('click', event => {
+    renderRoll(); activateModal(rollPanel, event.currentTarget, container.querySelector('[data-close-roll]'));
+    gsap.fromTo(rollPanel, { opacity: 0 }, { opacity: 1, duration: .25 });
+  });
+  container.querySelector('[data-close-roll]').addEventListener('click', closeRoll);
+  rollInput.addEventListener('change', () => {
+    const files = [...rollInput.files].filter(file => file.type.startsWith('image/')).slice(0, Math.max(0, 100 - rollFrames.length));
+    if (photoMode !== 'upload' && rollFrames.length === 1 && rollFrames[0].source === samplePhoto) { rollFrames.length = 0; rollIndex = 0; referenceIndex = 0; }
+    files.forEach(file => { const source = URL.createObjectURL(file); rollUrls.push(source); rollFrames.push({ name: file.name, source }); });
+    if (rollFrames[0]) setPhotoSource(rollFrames[0].source);
+    renderRoll(); showToast(`${files.length} FRAME${files.length === 1 ? '' : 'S'} ADDED TO ROLL`);
+  });
+  container.querySelector('[data-set-reference]').addEventListener('click', () => { referenceIndex = rollIndex; renderRoll(); showToast('REFERENCE FRAME SET'); });
 
   container.querySelector('[data-theme-toggle]').addEventListener('click', e => { const light = document.body.dataset.theme === 'lab-light'; document.body.dataset.theme = light ? 'darkroom' : 'lab-light'; e.currentTarget.textContent = light ? 'LIGHT' : 'DARKROOM'; });
 
@@ -523,7 +700,9 @@ function initLab(container) {
     if (button.disabled) return;
     button.disabled = true; button.classList.add('is-rendering'); showToast('RENDERING FULL-RES PHOTO…');
     try {
-      const { blob, width, height } = await renderPhotoBlob(photo, state.look, state.analysis, state.frame);
+      const sizeOption = container.querySelector('[data-export-size-option]').value;
+      const quality = +container.querySelector('[data-export-quality]').value;
+      const { blob, width, height } = await renderPhotoBlob(photo, state.look, state.analysis, state.frame, sizeOption === 'full' ? 0 : +sizeOption, quality);
       const safeName = state.look.name.replace(/[\\/:*?"<>|]/g, '-');
       downloadBlob(blob, `Infinite Film — ${safeName} — ${width}x${height}.jpg`);
       closeExport(); showToast('DEVELOPED PHOTO EXPORTED');
@@ -540,11 +719,13 @@ function initLab(container) {
       if (activeModal === exportPanel) closeExport();
       else if (activeModal === contact) closeContact();
       else if (activeModal === panel) closePanel();
+      else if (activeModal === inspectPanel) closeInspect();
+      else if (activeModal === rollPanel) closeRoll();
     }
   };
   window.addEventListener('keydown', key);
   if (!reduceMotion) gsap.fromTo('.lab-photo-wrap', { clipPath: 'inset(50% 0)' }, { clipPath: 'inset(0% 0)', duration: .85, ease: 'power4.inOut' });
-  cleanup = () => { window.removeEventListener('keydown', key); photo.removeEventListener('load', analyse); };
+  cleanup = () => { window.removeEventListener('keydown', key); photo.removeEventListener('load', analyse); rollUrls.forEach(url => URL.revokeObjectURL(url)); if (inspectRenderUrl) URL.revokeObjectURL(inspectRenderUrl); };
 }
 
 barba.init({

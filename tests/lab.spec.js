@@ -5,7 +5,7 @@ test('development controls give immediate, meaningful feedback', async ({ page }
   await page.goto('/lab.html');
   await page.locator('[data-controls]').click();
   const sliders = page.locator('.control-row input[type="range"]');
-  await expect(sliders).toHaveCount(10);
+  await expect(sliders).toHaveCount(14);
 
   const before = await page.locator('[data-photo]').evaluate(element => getComputedStyle(element).filter);
   await sliders.nth(2).fill('75');
@@ -25,11 +25,17 @@ test('mobile lab fits and exposes clear photo and preset exports', async ({ page
   expect(layout.readoutBottom).toBeLessThanOrEqual(layout.toolbarTop + 1);
   await expect(page.locator('[data-more]')).toBeVisible();
   await expect(page.locator('[data-six]')).toBeVisible();
+  await expect(page.locator('[data-photo]')).toHaveCSS('object-fit', 'contain');
+  const photoGeometry = await page.locator('[data-photo]').evaluate(image => {
+    const frame = image.closest('.lab-photo-wrap').getBoundingClientRect();
+    return { frameRatio: frame.width / frame.height, imageRatio: image.naturalWidth / image.naturalHeight };
+  });
+  expect(Math.abs(photoGeometry.frameRatio - photoGeometry.imageRatio)).toBeLessThan(.03);
 
   await page.locator('[data-export]').click();
   await expect(page.locator('[data-export-panel]')).toHaveAttribute('aria-hidden', 'false');
   await expect(page.locator('[data-export-photo]')).toContainText('Export photo');
-  await expect(page.locator('[data-export-xmp]')).toContainText('Export preset');
+  await expect(page.locator('[data-export-xmp]')).toContainText('Export Lightroom interpretation');
 });
 
 test('modal panels own focus and return it to their opener', async ({ page }) => {
@@ -80,4 +86,53 @@ test('contact sheet selection keeps the controls in sync', async ({ page }) => {
   await expect(page.locator('[data-contact]')).toHaveAttribute('aria-hidden', 'true');
   await page.locator('[data-controls]').click();
   await expect(page.locator('.control-row').first().locator('output')).toHaveText('72%');
+});
+
+test('inspect mode gives a precise before and after review surface', async ({ page }) => {
+  await page.goto('/lab.html');
+  await page.locator('[data-inspect]').click();
+  await expect(page.locator('[data-inspect-panel]')).toHaveAttribute('aria-hidden', 'false');
+  await expect(page.locator('[data-inspect-original]')).toBeVisible();
+  await expect(page.locator('[data-inspect-developed]')).toBeVisible();
+  await expect(page.locator('[data-histogram]')).toBeVisible();
+  await expect(page.locator('[data-output-profile]')).toContainText('sRGB');
+  await page.locator('[data-zoom="100"]').click();
+  await expect(page.locator('[data-inspect-viewport]')).toHaveAttribute('data-zoom', '100');
+});
+
+test('develop history can undo, save and restore a named look', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/lab.html');
+  const firstName = await page.locator('[data-preset-name]').textContent();
+  await page.locator('[data-reroll]').click();
+  await page.locator('[data-undo]').click();
+  await expect(page.locator('[data-preset-name]')).toHaveText(firstName);
+
+  await page.locator('[data-save-develop]').click();
+  await page.locator('[data-controls]').click();
+  await expect(page.locator('[data-develop-list] button')).toHaveCount(1);
+  await expect(page.locator('[data-recipe-id]')).toContainText('IF-');
+});
+
+test('roll workspace applies one recipe across multiple frames', async ({ page }) => {
+  const source = readFileSync('public/assets/editorial-film.png');
+  await page.goto('/lab.html');
+  await page.locator('[data-roll]').click();
+  await page.locator('[data-roll-input]').setInputFiles([
+    { name: 'frame-01.png', mimeType: 'image/png', buffer: source },
+    { name: 'frame-02.png', mimeType: 'image/png', buffer: source }
+  ]);
+  await expect(page.locator('[data-roll-list] button')).toHaveCount(2);
+  await page.locator('[data-roll-list] button').nth(1).click();
+  await expect(page.locator('[data-roll-current]')).toContainText('FRAME 02');
+  await page.locator('[data-set-reference]').click();
+  await expect(page.locator('[data-roll-list] button').nth(1)).toHaveAttribute('data-reference', 'true');
+});
+
+test('export explains color space and Lightroom interpretation', async ({ page }) => {
+  await page.goto('/lab.html');
+  await page.locator('[data-export]').click();
+  await expect(page.locator('[data-export-panel]')).toContainText('sRGB');
+  await expect(page.locator('[data-export-panel]')).toContainText('Lightroom interpretation');
+  await expect(page.locator('[data-export-size-option]')).toHaveValue('full');
 });
