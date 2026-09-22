@@ -134,6 +134,8 @@ function initHome(container) {
     gsap.fromTo('.manifesto-copy', { yPercent: 18 }, { yPercent: 0, ease: 'none', scrollTrigger: { trigger: '.manifesto', start: 'top 85%', end: 'center 58%', scrub: .8 } });
     gsap.fromTo('.camera-story__main-image', { scale: 1.055 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: '.camera-story__hero', start: 'top bottom', end: 'center center', scrub: .8 } });
     gsap.fromTo('.camera-story__copy > *', { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .8, stagger: .08, ease: 'power4.out', scrollTrigger: { trigger: '.camera-story__copy', start: 'top 76%' } });
+    gsap.fromTo('.brand-signature__loop', { scale: .9, rotation: 2 }, { scale: 1, rotation: 0, ease: 'none', scrollTrigger: { trigger: '.brand-signature__field', start: 'top bottom', end: 'center center', scrub: .8 } });
+    gsap.fromTo('.emulsion-band img', { xPercent: -3, scale: 1.08 }, { xPercent: 3, scale: 1.08, ease: 'none', scrollTrigger: { trigger: '.emulsion-band', start: 'top bottom', end: 'bottom top', scrub: .7 } });
   }
 
   const scrollBtn = container.querySelector('[data-scroll-to-upload]');
