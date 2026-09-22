@@ -58,14 +58,28 @@
             <button class="reroll" data-reroll><span>∞</span> Reroll</button>
             <button class="tool" data-six><span class="mono">8 × 35</span>Generate eight</button>
             <button class="tool" data-controls><span class="mono">ADJUST</span>Controls</button>
-            <button class="tool" data-export><span class="mono">XMP</span>Export</button>
+            <button class="tool" data-export aria-haspopup="dialog"><span class="mono">JPG / XMP</span>Export</button>
           </div>
         </section>
 
         <div class="controls-panel" data-controls-panel aria-hidden="true">
-          <div class="panel-head"><span class="mono">DEVELOPMENT CONTROLS</span><button data-close-controls aria-label="Close controls">×</button></div>
+          <div class="panel-head"><span class="mono">DEVELOPMENT CONTROLS</span><div class="panel-head__actions"><button class="panel-reset mono" data-reset-controls>RESET LOOK</button><button data-close-controls aria-label="Close controls">×</button></div></div>
           <div class="control-list" data-control-list></div>
-          <div class="panel-note mono">LOCKED VALUES SURVIVE THE NEXT REROLL.</div>
+          <div class="panel-note mono">DRAG TO DEVELOP · DOUBLE-CLICK A SLIDER TO RESET · LOCKED VALUES SURVIVE REROLL.</div>
+        </div>
+
+        <div class="export-panel" data-export-panel aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="export-title">
+          <div class="export-panel__card">
+            <div class="panel-head"><span class="mono" id="export-title">EXPORT FRAME</span><button data-close-export aria-label="Close export menu">×</button></div>
+            <div class="export-summary">
+              <div><span class="mono">CURRENT DEVELOP</span><strong data-export-name>Portra 400 / Soft Print</strong></div>
+              <div><span class="mono">PHOTO SIZE</span><strong data-export-size>Reading original…</strong></div>
+            </div>
+            <div class="export-options">
+              <button data-export-photo><span class="mono">DEVELOPED IMAGE · HIGH QUALITY</span><strong>Export photo</strong><small>JPG with color, exposure, grain and vignette baked in</small></button>
+              <button data-export-xmp><span class="mono">LIGHTROOM / CAMERA RAW</span><strong>Export preset</strong><small>XMP recipe for non-destructive editing</small></button>
+            </div>
+          </div>
         </div>
 
         <div class="contact-sheet" data-contact aria-hidden="true">

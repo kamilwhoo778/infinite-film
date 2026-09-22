@@ -11,27 +11,28 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 const samplePhoto = '/assets/editorial-film.png';
 
 const looks = [
-  { name: 'Portra 400 / Soft Print', family: 'KODAK PORTRA 400 — INSPIRED', recipe: 'Natural skin · fine grain · forgiving highlight', iso: 400, values: [58,25,45,48,63,47,82,20,82], grade: { contrast: .94, saturation: .92, brightness: 1.018, sepia: .045, hue: -1, shadow: '41 58 60', highlight: '255 216 174', bloom: .04, halation: .035 } },
-  { name: 'Gold 200 / Summer Print', family: 'KODAK GOLD 200 — INSPIRED', recipe: 'Saturated daylight · warm yellow · crisp detail', iso: 200, values: [72,42,38,61,76,44,68,24,84], grade: { contrast: 1.01, saturation: 1.03, brightness: 1.015, sepia: .07, hue: -3, shadow: '58 57 42', highlight: '255 198 105', bloom: .045, halation: .045 } },
-  { name: 'Ektar 100 / Vivid Scan', family: 'KODAK EKTAR 100 — INSPIRED', recipe: 'Ultra-vivid color · micro grain · defined edge', iso: 100, values: [85,14,18,72,56,52,50,18,88], grade: { contrast: 1.07, saturation: 1.11, brightness: .995, sepia: .018, hue: 1, shadow: '30 48 65', highlight: '246 210 175', bloom: .022, halation: .018 } },
-  { name: 'UltraMax 400 / Everyday', family: 'KODAK ULTRAMAX 400 — INSPIRED', recipe: 'Bright color · clean skin · high-speed snap', iso: 400, values: [76,48,30,66,60,48,70,28,86], grade: { contrast: 1.045, saturation: 1.07, brightness: 1.012, sepia: .035, hue: -1, shadow: '38 54 66', highlight: '255 214 156', bloom: .038, halation: .038 } },
-  { name: 'Vision3 500T / Night Scan', family: 'KODAK VISION3 500T — INSPIRED', recipe: 'Tungsten balance · deep shadow detail · held highlight', iso: 500, values: [54,36,48,45,30,66,76,30,86], grade: { contrast: .93, saturation: .9, brightness: 1.0, sepia: .012, hue: 4, shadow: '20 55 72', highlight: '247 181 118', bloom: .065, halation: .025 } },
-  { name: 'Tri-X 400 / D-76', family: 'KODAK TRI-X 400 — INSPIRED', recipe: 'Panchromatic mono · rich tone · push-ready grain', iso: 400, values: [35,68,32,74,48,50,38,36,90], grade: { contrast: 1.1, saturation: 0, brightness: .995, sepia: 0, hue: 0, shadow: '32 32 30', highlight: '235 229 213', bloom: .025, halation: 0, monochrome: true } },
-  { name: 'Velvia 50 / Chrome', family: 'FUJICHROME VELVIA 50 — INSPIRED', recipe: 'Dense slide · vivid primary · deep neutral shadow', iso: 50, values: [94,12,10,82,47,55,42,32,82], grade: { contrast: 1.12, saturation: 1.16, brightness: .975, sepia: 0, hue: 1, shadow: '24 43 55', highlight: '225 231 206', bloom: .015, halation: .012 } },
-  { name: 'Provia 100F / Clean Chrome', family: 'FUJICHROME PROVIA 100F — INSPIRED', recipe: 'Faithful color · fine grain · linear highlight', iso: 100, values: [72,10,16,67,46,52,66,18,84], grade: { contrast: 1.055, saturation: 1.045, brightness: .99, sepia: 0, hue: 0, shadow: '31 48 59', highlight: '228 232 218', bloom: .012, halation: .01 } }
+  { name: 'Portra 400 / Soft Print', family: 'KODAK PORTRA 400 — INSPIRED', recipe: 'Natural skin · fine grain · forgiving highlight', iso: 400, values: [58,25,50,45,48,63,47,82,20,82], grade: { contrast: .94, saturation: .92, brightness: 1.018, sepia: .045, hue: -1, shadow: '41 58 60', highlight: '255 216 174', bloom: .04, halation: .035 } },
+  { name: 'Gold 200 / Summer Print', family: 'KODAK GOLD 200 — INSPIRED', recipe: 'Saturated daylight · warm yellow · crisp detail', iso: 200, values: [72,42,50,38,61,76,44,68,24,84], grade: { contrast: 1.01, saturation: 1.03, brightness: 1.015, sepia: .07, hue: -3, shadow: '58 57 42', highlight: '255 198 105', bloom: .045, halation: .045 } },
+  { name: 'Ektar 100 / Vivid Scan', family: 'KODAK EKTAR 100 — INSPIRED', recipe: 'Ultra-vivid color · micro grain · defined edge', iso: 100, values: [85,14,50,18,72,56,52,50,18,88], grade: { contrast: 1.07, saturation: 1.11, brightness: .995, sepia: .018, hue: 1, shadow: '30 48 65', highlight: '246 210 175', bloom: .022, halation: .018 } },
+  { name: 'UltraMax 400 / Everyday', family: 'KODAK ULTRAMAX 400 — INSPIRED', recipe: 'Bright color · clean skin · high-speed snap', iso: 400, values: [76,48,50,30,66,60,48,70,28,86], grade: { contrast: 1.045, saturation: 1.07, brightness: 1.012, sepia: .035, hue: -1, shadow: '38 54 66', highlight: '255 214 156', bloom: .038, halation: .038 } },
+  { name: 'Vision3 500T / Night Scan', family: 'KODAK VISION3 500T — INSPIRED', recipe: 'Tungsten balance · deep shadow detail · held highlight', iso: 500, values: [54,36,50,48,45,30,66,76,30,86], grade: { contrast: .93, saturation: .9, brightness: 1.0, sepia: .012, hue: 4, shadow: '20 55 72', highlight: '247 181 118', bloom: .065, halation: .025 } },
+  { name: 'Tri-X 400 / D-76', family: 'KODAK TRI-X 400 — INSPIRED', recipe: 'Panchromatic mono · rich tone · push-ready grain', iso: 400, values: [35,68,50,32,74,48,50,38,36,90], grade: { contrast: 1.1, saturation: 0, brightness: .995, sepia: 0, hue: 0, shadow: '32 32 30', highlight: '235 229 213', bloom: .025, halation: 0, monochrome: true } },
+  { name: 'Velvia 50 / Chrome', family: 'FUJICHROME VELVIA 50 — INSPIRED', recipe: 'Dense slide · vivid primary · deep neutral shadow', iso: 50, values: [94,12,50,10,82,47,55,42,32,82], grade: { contrast: 1.12, saturation: 1.16, brightness: .975, sepia: 0, hue: 1, shadow: '24 43 55', highlight: '225 231 206', bloom: .015, halation: .012 } },
+  { name: 'Provia 100F / Clean Chrome', family: 'FUJICHROME PROVIA 100F — INSPIRED', recipe: 'Faithful color · fine grain · linear highlight', iso: 100, values: [72,10,50,16,67,46,52,66,18,84], grade: { contrast: 1.055, saturation: 1.045, brightness: .99, sepia: 0, hue: 0, shadow: '31 48 59', highlight: '228 232 218', bloom: .012, halation: .01 } }
 ];
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const round = (value, precision = 3) => Number(value.toFixed(precision));
 
 function buildFilmStyle(look, analysis = { luminance: .5, contrast: .2 }) {
-  const [film, grain, fade, contrast, warmth, colorShift, skin, vignette, amount] = look.values.map(value => value / 100);
+  const [film, grain, exposure, fade, contrast, warmth, colorShift, skin, vignette, amount] = look.values.map(value => value / 100);
   const strength = amount;
   const autoExposure = clamp((.48 - analysis.luminance) * .16, -.045, .065);
   const autoContrast = clamp((.2 - analysis.contrast) * .15, -.035, .035);
   const cssContrast = 1 + ((look.grade.contrast - 1) + (contrast - .5) * .28 + autoContrast) * strength;
   const cssSaturation = 1 + ((look.grade.saturation - 1) + (film - .5) * .16 - skin * .035) * strength;
-  const cssBrightness = 1 + ((look.grade.brightness - 1) + (fade - .5) * .045 + autoExposure) * strength;
+  const exposureGain = 2 ** ((exposure - .5) * 1.8);
+  const cssBrightness = (1 + ((look.grade.brightness - 1) + autoExposure) * strength) * (1 + (exposureGain - 1) * strength);
   const cssSepia = clamp((look.grade.sepia + warmth * .075) * strength, 0, .2);
   const cssHue = (look.grade.hue + (colorShift - .5) * 14) * strength;
   const monochrome = look.grade.monochrome ? strength : 0;
@@ -77,9 +78,9 @@ function xmlEscape(value) {
 }
 
 function buildXmp(look, analysis) {
-  const [film, grain, fade, contrast, warmth, colorShift, skin, vignette, amount] = look.values;
+  const [film, grain, exposureControl, fade, contrast, warmth, colorShift, skin, vignette, amount] = look.values;
   const strength = amount / 100;
-  const exposure = clamp((.48 - analysis.luminance) * .7, -.35, .45);
+  const exposure = clamp((.48 - analysis.luminance) * .7 + (exposureControl - 50) / 25, -2.5, 2.5);
   const shadowHue = Math.round(195 + (colorShift - 50) * .45);
   const highlightHue = Math.round(42 - (warmth - 50) * .18);
   const attrs = {
@@ -102,6 +103,92 @@ function showToast(text) {
   toast.textContent = text;
   gsap.killTweensOf(toast);
   gsap.timeline().set(toast, { display: 'block' }).fromTo(toast, { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .25 }).to(toast, { autoAlpha: 0, duration: .25, delay: 2, onComplete: () => toast.style.display = 'none' });
+}
+
+const controlDefinitions = [
+  { label: 'FILM COLOR', format: value => `${value}%` },
+  { label: 'GRAIN', format: value => `${value}%` },
+  { label: 'EXPOSURE', format: value => `${value === 50 ? '±0.0' : `${value > 50 ? '+' : ''}${((value - 50) / 25).toFixed(1)}`} EV` },
+  { label: 'FADE', format: value => `${value}%` },
+  { label: 'CONTRAST', format: value => `${value === 50 ? '±0' : value > 50 ? `+${value - 50}` : value - 50}` },
+  { label: 'WARMTH', format: value => `${value === 50 ? '±0' : value > 50 ? `+${value - 50}` : value - 50}` },
+  { label: 'COLOR SHIFT', format: value => `${value === 50 ? '±0' : value > 50 ? `+${value - 50}` : value - 50}` },
+  { label: 'SKIN SOFTNESS', format: value => `${value}%` },
+  { label: 'VIGNETTE', format: value => `${value}%` },
+  { label: 'INTENSITY', format: value => `${value}%` }
+];
+
+function createNoisePattern(context, amount, seed = 1) {
+  const size = 192;
+  const noise = document.createElement('canvas');
+  noise.width = noise.height = size;
+  const noiseContext = noise.getContext('2d');
+  const data = noiseContext.createImageData(size, size);
+  let random = seed || 1;
+  for (let i = 0; i < data.data.length; i += 4) {
+    random ^= random << 13; random ^= random >>> 17; random ^= random << 5;
+    const value = 92 + (random >>> 0) % 112;
+    data.data[i] = data.data[i + 1] = data.data[i + 2] = value;
+    data.data[i + 3] = 255;
+  }
+  noiseContext.putImageData(data, 0, 0);
+  context.globalCompositeOperation = 'soft-light';
+  context.globalAlpha = amount;
+  context.fillStyle = context.createPattern(noise, 'repeat');
+  context.fillRect(0, 0, context.canvas.width, context.canvas.height);
+}
+
+async function renderPhotoBlob(image, look, analysis, frame = 1) {
+  if (!image.complete || !image.naturalWidth) await image.decode();
+  const maxPixels = 24_000_000;
+  const scale = Math.min(1, Math.sqrt(maxPixels / (image.naturalWidth * image.naturalHeight)));
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const context = canvas.getContext('2d');
+  const style = buildFilmStyle(look, analysis);
+
+  context.fillStyle = '#f4f1e8'; context.fillRect(0, 0, width, height);
+  context.filter = style.filter;
+  context.drawImage(image, 0, 0, width, height);
+  context.filter = 'none';
+
+  context.globalCompositeOperation = 'screen';
+  context.globalAlpha = style.bloom;
+  context.filter = `blur(${Math.max(2, style.blur * scale)}px) brightness(1.08)`;
+  context.drawImage(canvas, 0, 0);
+  context.filter = 'none';
+
+  const highlight = look.grade.highlight.split(' ').map(Number);
+  const shadow = look.grade.shadow.split(' ').map(Number);
+  const grade = context.createLinearGradient(0, 0, 0, height);
+  grade.addColorStop(0, `rgba(${highlight.join(',')},${style.highlightOpacity})`);
+  grade.addColorStop(.48, 'rgba(255,255,255,0)');
+  grade.addColorStop(1, `rgba(${shadow.join(',')},${style.shadowOpacity})`);
+  context.globalCompositeOperation = 'soft-light'; context.globalAlpha = 1;
+  context.fillStyle = grade; context.fillRect(0, 0, width, height);
+  context.fillStyle = `rgba(232,218,188,${style.fade})`; context.fillRect(0, 0, width, height);
+
+  if (style.halation > 0) {
+    const glow = context.createRadialGradient(width * .54, height * .43, 0, width * .54, height * .43, Math.max(width, height) * .2);
+    glow.addColorStop(0, `rgba(255,72,24,${style.halation})`); glow.addColorStop(1, 'rgba(255,72,24,0)');
+    context.globalCompositeOperation = 'screen'; context.fillStyle = glow; context.fillRect(0, 0, width, height);
+  }
+
+  createNoisePattern(context, style.grain * .82, frame * 7919 + Math.round(look.values[1]));
+  const vignette = context.createRadialGradient(width / 2, height / 2, Math.min(width, height) * .28, width / 2, height / 2, Math.max(width, height) * .72);
+  vignette.addColorStop(0, 'rgba(8,8,7,0)'); vignette.addColorStop(1, `rgba(8,8,7,${style.vignette})`);
+  context.globalCompositeOperation = 'source-over'; context.globalAlpha = 1; context.fillStyle = vignette; context.fillRect(0, 0, width, height);
+
+  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve({ blob, width, height }) : reject(new Error('Photo encoding failed')), 'image/jpeg', .94));
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url; anchor.download = filename; anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function initHome(container) {
@@ -163,13 +250,14 @@ function initHome(container) {
 }
 
 function buildControls(container, state, applyLook) {
-  const labels = ['FILM', 'GRAIN', 'FADE', 'CONTRAST', 'WARMTH', 'COLOR SHIFT', 'SKIN', 'VIGNETTE', 'INTENSITY'];
   const list = container.querySelector('[data-control-list]');
-  list.innerHTML = labels.map((label, i) => `<div class="control-row" data-control="${i}"><button class="lock ${state.locks[i] ? 'is-locked' : ''}" aria-label="${state.locks[i] ? 'Unlock' : 'Lock'} ${label}">${state.locks[i] ? '■' : '□'}</button><label for="range-${i}">${label}</label><input id="range-${i}" type="range" min="0" max="100" value="${state.look.values[i]}"/><output>${state.look.values[i]}</output></div>`).join('');
+  list.innerHTML = controlDefinitions.map(({ label, format }, i) => `<div class="control-row" data-control="${i}"><button class="lock ${state.locks[i] ? 'is-locked' : ''}" aria-label="${state.locks[i] ? 'Unlock' : 'Lock'} ${label}">${state.locks[i] ? '■' : '□'}</button><label for="range-${i}">${label}</label><input id="range-${i}" type="range" min="0" max="100" value="${state.look.values[i]}" aria-valuetext="${format(state.look.values[i])}"/><output>${format(state.look.values[i])}</output></div>`).join('');
   list.querySelectorAll('.control-row').forEach((row, i) => {
     const range = row.querySelector('input'); const output = row.querySelector('output'); const lock = row.querySelector('.lock');
-    range.addEventListener('input', () => { state.look.values[i] = +range.value; output.value = range.value; applyLook(false); });
-    lock.addEventListener('click', () => { state.locks[i] = !state.locks[i]; lock.classList.toggle('is-locked'); lock.textContent = state.locks[i] ? '■' : '□'; lock.setAttribute('aria-label', `${state.locks[i] ? 'Unlock' : 'Lock'} ${labels[i]}`); showToast(state.locks[i] ? `${label} LOCKED` : `${label} RELEASED`); });
+    const update = value => { state.look.values[i] = +value; output.value = controlDefinitions[i].format(+value); range.setAttribute('aria-valuetext', output.value); applyLook(false); };
+    range.addEventListener('input', () => update(range.value));
+    range.addEventListener('dblclick', () => { range.value = state.baseValues[i]; update(range.value); showToast(`${controlDefinitions[i].label} RESET`); });
+    lock.addEventListener('click', () => { state.locks[i] = !state.locks[i]; lock.classList.toggle('is-locked'); lock.textContent = state.locks[i] ? '■' : '□'; lock.setAttribute('aria-label', `${state.locks[i] ? 'Unlock' : 'Lock'} ${controlDefinitions[i].label}`); showToast(state.locks[i] ? `${controlDefinitions[i].label} LOCKED` : `${controlDefinitions[i].label} RELEASED`); });
   });
 }
 
@@ -181,7 +269,8 @@ function initLab(container) {
   const stored = sessionStorage.getItem('if-photo') || samplePhoto;
   photo.src = bloom.src = original.src = stored;
 
-  const state = { index: 0, frame: 1, look: structuredClone(looks[0]), locks: Array(9).fill(false), busy: false, analysis: { luminance: .5, contrast: .2 } };
+  const initialLook = structuredClone(looks[0]);
+  const state = { index: 0, frame: 1, look: initialLook, baseValues: [...initialLook.values], locks: Array(controlDefinitions.length).fill(false), busy: false, analysis: { luminance: .5, contrast: .2 } };
   const name = container.querySelector('[data-preset-name]');
   const recipe = container.querySelector('[data-recipe]');
   const family = container.querySelector('[data-family]');
@@ -211,7 +300,7 @@ function initLab(container) {
       filmGrade.style.background = `linear-gradient(180deg, rgb(${next.grade.highlight} / ${style.highlightOpacity}) 0%, rgb(${next.grade.highlight} / 0) 48%, rgb(${next.grade.shadow} / ${style.shadowOpacity}) 100%), rgba(232, 218, 188, ${style.fade})`;
       filmGrade.style.opacity = style.monochrome ? .18 : 1;
       halation.style.opacity = style.halation;
-      vignette.style.boxShadow = `inset 0 0 ${Math.round(80 + next.values[7] * 1.8)}px rgba(8, 8, 7, ${style.vignette})`;
+      vignette.style.boxShadow = `inset 0 0 ${Math.round(80 + next.values[8] * 1.8)}px rgba(8, 8, 7, ${style.vignette})`;
     };
     if (!animate || reduceMotion) { commit(); return; }
     state.busy = true;
@@ -251,7 +340,7 @@ function initLab(container) {
       candidate.values = candidate.values.map(v => clamp(v + Math.round(Math.random() * 8 - 4), 0, 100));
     }
     state.locks.forEach((locked, i) => { if (locked) candidate.values[i] = previous.values[i]; });
-    state.look = candidate; state.frame += 1; render(); buildControls(container, state, render);
+    state.look = candidate; state.baseValues = [...candidate.values]; state.frame += 1; render(); buildControls(container, state, render);
   };
 
   container.querySelector('[data-reroll]').addEventListener('click', () => chooseLook(false));
@@ -271,24 +360,66 @@ function initLab(container) {
   const closePanel = () => gsap.to(panel, { transform: 'translateY(105%)', duration: .5, ease: 'power3.inOut', overwrite: true, onComplete: () => panel.setAttribute('aria-hidden', 'true') });
   container.querySelector('[data-controls]').addEventListener('click', openPanel);
   container.querySelector('[data-close-controls]').addEventListener('click', closePanel);
+  container.querySelector('[data-reset-controls]').addEventListener('click', () => {
+    state.look.values = [...state.baseValues];
+    buildControls(container, state, render); render(false); showToast('LOOK RESET');
+  });
   buildControls(container, state, render);
 
   const contact = container.querySelector('[data-contact]'); const grid = container.querySelector('[data-contact-grid]');
   container.querySelector('[data-six]').addEventListener('click', () => {
-    grid.innerHTML = looks.map((look, i) => `<button class="contact-frame" data-look="${i}"><span class="mono">${String(i + 1).padStart(2,'0')}A</span><img src="${stored}" alt="${look.name} preview" style="filter:${buildFilmStyle(look, state.analysis).filter}"><strong>${look.name}</strong><small>${look.family}</small></button>`).join('');
+    grid.innerHTML = looks.map((look, i) => {
+      const style = buildFilmStyle(look, state.analysis);
+      return `<button class="contact-frame" data-look="${i}"><span class="mono">${String(i + 1).padStart(2,'0')}A</span><span class="contact-frame__image"><img src="${stored}" alt="${look.name} preview" style="filter:${style.filter}"><i class="contact-frame__grade" style="background:linear-gradient(180deg,rgb(${look.grade.highlight} / ${style.highlightOpacity}),transparent 48%,rgb(${look.grade.shadow} / ${style.shadowOpacity})),rgba(232,218,188,${style.fade})"></i><i class="contact-frame__grain" style="opacity:${style.grain}"></i><i class="contact-frame__vignette" style="box-shadow:inset 0 0 70px rgba(8,8,7,${style.vignette})"></i></span><strong>${look.name}</strong><small>${look.family}</small></button>`;
+    }).join('');
     contact.setAttribute('aria-hidden','false'); gsap.set(contact, { display: 'block' }); gsap.fromTo(contact, { autoAlpha: 0 }, { autoAlpha: 1, duration: .35 }); gsap.fromTo('.contact-frame', { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: .06, duration: .55, ease: 'power4.out' });
-    grid.querySelectorAll('.contact-frame').forEach(button => button.addEventListener('click', () => { state.index = +button.dataset.look; state.look = structuredClone(looks[state.index]); state.frame += 1; render(false); closeContact(); }));
+    grid.querySelectorAll('.contact-frame').forEach(button => button.addEventListener('click', () => { state.index = +button.dataset.look; state.look = structuredClone(looks[state.index]); state.baseValues = [...state.look.values]; state.frame += 1; render(false); buildControls(container, state, render); closeContact(); }));
   });
   const closeContact = () => gsap.to(contact, { autoAlpha: 0, duration: .3, onComplete: () => { contact.style.display = 'none'; contact.setAttribute('aria-hidden','true'); } });
   container.querySelector('[data-close-contact]').addEventListener('click', closeContact);
 
   container.querySelector('[data-theme-toggle]').addEventListener('click', e => { const light = document.body.dataset.theme === 'lab-light'; document.body.dataset.theme = light ? 'darkroom' : 'lab-light'; e.currentTarget.textContent = light ? 'LIGHT' : 'DARKROOM'; });
-  container.querySelector('[data-export]').addEventListener('click', () => {
+
+  const exportPanel = container.querySelector('[data-export-panel]');
+  const exportName = container.querySelector('[data-export-name]');
+  const exportSize = container.querySelector('[data-export-size]');
+  const updateExportSummary = () => {
+    exportName.textContent = state.look.name;
+    exportSize.textContent = photo.naturalWidth ? `${photo.naturalWidth} × ${photo.naturalHeight} PX` : 'READING ORIGINAL…';
+  };
+  const openExport = () => {
+    updateExportSummary(); exportPanel.setAttribute('aria-hidden', 'false');
+    gsap.fromTo(exportPanel, { autoAlpha: 0 }, { autoAlpha: 1, duration: .25, overwrite: true });
+    container.querySelector('[data-export-photo]').focus();
+  };
+  const closeExport = () => gsap.to(exportPanel, { autoAlpha: 0, duration: .2, overwrite: true, onComplete: () => exportPanel.setAttribute('aria-hidden', 'true') });
+  container.querySelector('[data-export]').addEventListener('click', openExport);
+  container.querySelector('[data-close-export]').addEventListener('click', closeExport);
+  exportPanel.addEventListener('click', event => { if (event.target === exportPanel) closeExport(); });
+  photo.addEventListener('load', updateExportSummary);
+
+  container.querySelector('[data-export-xmp]').addEventListener('click', () => {
     const xmp = buildXmp(state.look, state.analysis);
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xmp], { type: 'application/rdf+xml' })); a.download = `Infinite Film — ${state.look.name}.xmp`; a.click(); URL.revokeObjectURL(a.href); showToast('XMP PRESET EXPORTED');
+    downloadBlob(new Blob([xmp], { type: 'application/rdf+xml' }), `Infinite Film — ${state.look.name}.xmp`);
+    closeExport(); showToast('LIGHTROOM XMP EXPORTED');
+  });
+  container.querySelector('[data-export-photo]').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    if (button.disabled) return;
+    button.disabled = true; button.classList.add('is-rendering'); showToast('RENDERING FULL-RES PHOTO…');
+    try {
+      const { blob, width, height } = await renderPhotoBlob(photo, state.look, state.analysis, state.frame);
+      const safeName = state.look.name.replace(/[\\/:*?"<>|]/g, '-');
+      downloadBlob(blob, `Infinite Film — ${safeName} — ${width}x${height}.jpg`);
+      closeExport(); showToast('DEVELOPED PHOTO EXPORTED');
+    } catch {
+      showToast('PHOTO EXPORT FAILED — TRY AGAIN');
+    } finally {
+      button.disabled = false; button.classList.remove('is-rendering');
+    }
   });
 
-  const key = e => { if (e.key.toLowerCase() === 'r' && !['INPUT','BUTTON'].includes(document.activeElement.tagName)) chooseLook(false); if (e.key === 'Escape') { closePanel(); closeContact(); } };
+  const key = e => { if (e.key.toLowerCase() === 'r' && !['INPUT','BUTTON'].includes(document.activeElement.tagName)) chooseLook(false); if (e.key === 'Escape') { closePanel(); closeContact(); closeExport(); } };
   window.addEventListener('keydown', key);
   if (!reduceMotion) gsap.fromTo('.lab-photo-wrap', { clipPath: 'inset(50% 0)' }, { clipPath: 'inset(0% 0)', duration: .85, ease: 'power4.inOut' });
   cleanup = () => window.removeEventListener('keydown', key);
