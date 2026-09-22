@@ -188,12 +188,17 @@ function initLab(container) {
   const halation = container.querySelector('[data-halation]');
   const vignette = container.querySelector('[data-vignette]');
   const flash = container.querySelector('.exposure-flash');
+  const meterNeedle = container.querySelector('[data-meter-needle]');
+  const advanceState = container.querySelector('[data-advance-state]');
+  const advanceLever = container.querySelector('[data-advance-lever]');
 
   const render = (animate = true) => {
     const next = state.look;
     const commit = () => {
       const style = buildFilmStyle(next, state.analysis);
       name.textContent = next.name; recipe.textContent = next.recipe; family.textContent = next.family; frame.textContent = String(state.frame).padStart(2, '0'); iso.textContent = `ISO ${next.iso}`;
+      const meterPosition = clamp((.5 - state.analysis.luminance) * 180, -46, 46);
+      meterNeedle.style.left = `${50 + meterPosition}%`;
       photo.style.filter = style.filter;
       bloom.style.filter = `${style.filter} blur(${style.blur}px) brightness(1.08)`;
       bloom.style.opacity = style.bloom;
@@ -206,14 +211,18 @@ function initLab(container) {
     };
     if (!animate || reduceMotion) { commit(); return; }
     state.busy = true;
-    gsap.timeline({ onComplete: () => state.busy = false })
+    advanceState.textContent = 'ADV';
+    advanceState.closest('.film-state')?.classList.add('is-advancing');
+    gsap.timeline({ onComplete: () => { state.busy = false; advanceState.textContent = 'READY'; advanceState.closest('.film-state')?.classList.remove('is-advancing'); } })
       .to(name, { yPercent: -120, duration: .28, ease: 'power3.in' })
+      .to(advanceLever, { rotation: -14, duration: .14, ease: 'power2.in' }, 0)
       .to(photo, { x: -5, scale: 1.006, duration: .16, ease: 'power2.inOut' }, 0)
       .to(flash, { autoAlpha: .75, duration: .08 }, .12)
       .add(commit, .2)
       .set(name, { yPercent: 120 }, .2)
       .to(flash, { autoAlpha: 0, duration: .22 }, .2)
       .to(photo, { x: 0, scale: 1, duration: .38, ease: 'power3.out' }, .2)
+      .to(advanceLever, { rotation: 0, duration: .34, ease: 'power3.out' }, .2)
       .to(name, { yPercent: 0, duration: .5, ease: 'power4.out' }, .25)
       .fromTo([recipe, family, frame], { autoAlpha: .35 }, { autoAlpha: 1, duration: .3 }, .25);
   };

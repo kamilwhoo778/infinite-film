@@ -128,9 +128,22 @@ footer { min-height: 85vh; padding: 9vh var(--gutter) 2rem; background: #11110f;
 .stage-meta { position: absolute; z-index: 9; left: 3rem; right: 3rem; display: flex; justify-content: space-between; text-shadow: 0 1px 4px #000; }
 .stage-meta--top { top: 1.25rem; }
 .stage-meta--bottom { bottom: 1.25rem; }
+.exposure-meter { position: absolute; z-index: 10; left: 50%; bottom: 1rem; translate: -50% 0; display: flex; align-items: center; gap: .65rem; color: #f2efe6; text-shadow: 0 1px 4px #000; }
+.exposure-meter__label { font-size: .5rem; opacity: .7; }
+.exposure-meter__scale { position: relative; width: 7.5rem; display: grid; grid-template-columns: auto repeat(4, 1fr) auto; align-items: center; gap: .42rem; font-family: var(--mono); font-size: .47rem; letter-spacing: 0; }
+.exposure-meter__scale > i { width: 1px; height: .28rem; justify-self: center; background: currentColor; opacity: .65; }
+.exposure-meter__scale > b { position: absolute; left: 50%; top: 50%; width: .36rem; height: .36rem; margin: -.18rem 0 0 -.18rem; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 1px rgba(0,0,0,.65); transition: left .45s cubic-bezier(.22,1,.36,1); }
 .preset-readout { min-width: 0; align-self: end; padding: 0 0 1rem; }
-.frame-number { display: block; color: var(--signal); margin-bottom: 1.5rem; }
+.camera-status { position: relative; display: flex; align-items: center; gap: 1.15rem; min-height: 1.8rem; margin-bottom: 1.35rem; padding-bottom: .65rem; border-bottom: 1px solid var(--line); color: var(--muted); }
+.frame-number { display: block; color: var(--signal); }
 .frame-number i { font-style: normal; font-size: 1.3rem; }
+.film-state { display: inline-flex; align-items: center; gap: .42rem; font-size: .55rem; }
+.film-state b { font-weight: 400; }
+.film-state__lamp { width: .34rem; height: .34rem; border: 1px solid currentColor; border-radius: 50%; }
+.film-state.is-advancing { color: var(--signal); }
+.film-state.is-advancing .film-state__lamp { background: currentColor; }
+.advance-lever { position: absolute; right: 0; bottom: .72rem; width: 2.8rem; height: 1px; background: currentColor; transform-origin: 100% 50%; }
+.advance-lever::before { content: ""; position: absolute; left: 0; top: -.2rem; width: .42rem; height: .42rem; border: 1px solid currentColor; border-radius: 50%; background: var(--paper); }
 .preset-readout h1 { max-width: 100%; margin: 0; font-size: clamp(2.7rem, 4.7vw, 5.8rem); line-height: .86; letter-spacing: -.06em; overflow-wrap: break-word; text-wrap: balance; font-weight: 580; }
 .preset-readout p { max-width: 17rem; margin: 1.35rem 0 0; color: var(--muted); font-size: .78rem; line-height: 1.45; text-wrap: balance; }
 .preset-name-mask { padding-bottom: .08em; }
@@ -234,8 +247,12 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 9px; height
   .lab-photo-wrap { min-height: 0; }
   .lab-photo { object-position: center; }
   .preset-readout { width: 100%; min-width: 0; padding: 0; display: block; }
-  .frame-number { margin: 0 0 .35rem; font-size: .55rem; }
+  .camera-status { min-height: 1.25rem; margin-bottom: .35rem; padding-bottom: .35rem; gap: .8rem; }
+  .frame-number { margin: 0; font-size: .52rem; }
   .frame-number i { font-size: .8rem; }
+  .film-state { font-size: .48rem; }
+  .advance-lever { width: 2rem; bottom: .52rem; }
+  .exposure-meter { display: none; }
   .preset-readout h1 { width: 100%; font-size: clamp(1.85rem, 8.4vw, 2.35rem); line-height: .92; letter-spacing: -.055em; text-wrap: balance; overflow-wrap: anywhere; }
   .preset-readout p { max-width: 100%; margin: .35rem 0 0; font-size: .56rem; line-height: 1.35; white-space: normal; }
   .stage-meta { left: 2.5rem; right: 2.5rem; }
