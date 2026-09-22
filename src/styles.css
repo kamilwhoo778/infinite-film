@@ -79,6 +79,26 @@ img { display: block; max-width: 100%; }
 .manifesto-copy em { font-family: Georgia, serif; font-weight: 400; }
 .manifesto-aside { align-self: end; color: var(--muted); }
 
+.camera-story { background: #10100e; color: #ece9df; }
+.camera-story__hero { position: relative; min-height: 90svh; overflow: hidden; }
+.camera-story__main-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; will-change: transform; }
+.camera-story__hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,8,7,.72) 0%, rgba(8,8,7,.16) 45%, transparent 68%); pointer-events: none; }
+.camera-story__copy { position: absolute; z-index: 2; left: var(--gutter); top: 50%; width: min(36rem, 43vw); translate: 0 -50%; }
+.camera-story__copy h2 { margin: 1.4rem 0 2rem; font-size: clamp(4.5rem, 8.2vw, 9rem); line-height: .78; letter-spacing: -.075em; font-weight: 620; }
+.camera-story__copy p { width: min(22rem, 80%); margin: 0 0 3rem; color: #aaa79f; font-size: 1rem; line-height: 1.35; }
+.camera-spec { display: flex; gap: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(236,233,223,.3); }
+.camera-story__detail { min-height: 72svh; display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(18rem, .85fr); border-top: 1px solid rgba(236,233,223,.2); }
+.camera-story__detail-image { position: relative; min-height: 32rem; overflow: hidden; }
+.camera-story__detail-image img { width: 100%; height: 100%; object-fit: cover; }
+.camera-story__ticks { position: absolute; z-index: 2; left: 1.5rem; right: 1.5rem; bottom: 1.25rem; display: grid; grid-template-columns: auto 1fr 1fr auto 1fr 1fr auto; align-items: center; color: #ece9df; }
+.camera-story__ticks i { height: 1px; background: currentColor; opacity: .45; }
+.camera-story__note { display: flex; flex-direction: column; justify-content: space-between; padding: clamp(2rem, 4vw, 4.5rem) var(--gutter); border-left: 1px solid rgba(236,233,223,.2); }
+.camera-story__note h3 { margin: auto 0; font-size: clamp(2.7rem, 4.5vw, 5.2rem); line-height: .88; letter-spacing: -.065em; font-weight: 530; }
+.camera-story__note dl { margin: 0; border-top: 1px solid rgba(236,233,223,.25); }
+.camera-story__note dl div { display: flex; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid rgba(236,233,223,.15); }
+.camera-story__note dt { color: #827f78; }
+.camera-story__note dd { margin: 0; }
+
 .dna { padding: 7rem var(--gutter) 9rem; }
 .dna-head { display: grid; grid-template-columns: 1fr 2fr; margin-bottom: 6rem; }
 .dna-head p { margin: 0; max-width: 27rem; font-size: 1.25rem; line-height: 1.2; letter-spacing: -.03em; }
@@ -196,6 +216,11 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 9px; height
   .frame-caption h2 { margin: 0; }
   .manifesto { grid-template-columns: 1fr; align-content: space-between; }
   .manifesto-copy { font-size: clamp(3rem, 10vw, 6rem); }
+  .camera-story__copy { width: 52vw; }
+  .camera-story__copy h2 { font-size: clamp(4rem, 10vw, 7rem); }
+  .camera-story__detail { grid-template-columns: 1fr; }
+  .camera-story__detail-image { min-height: 56vw; }
+  .camera-story__note { min-height: 28rem; border-left: 0; border-top: 1px solid rgba(236,233,223,.2); }
   .dna-head { grid-template-columns: 1fr 2fr; }
   .dna-list > div { grid-template-columns: .5fr 2fr; }
   .dna-list > div > span:last-child { display: none; }
@@ -228,6 +253,17 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 9px; height
   .manifesto { min-height: 88svh; padding-block: 4rem; }
   .manifesto-copy { font-size: 2.8rem; }
   .manifesto-aside { display: none; }
+  .camera-story__hero { min-height: 100svh; display: grid; grid-template-rows: 57svh auto; }
+  .camera-story__main-image { position: relative; height: 57svh; object-position: 62% center; }
+  .camera-story__hero::after { height: 57svh; background: linear-gradient(180deg, transparent 55%, #10100e 100%); }
+  .camera-story__copy { position: relative; left: auto; top: auto; width: auto; translate: none; padding: 2.2rem var(--gutter) 3rem; }
+  .camera-story__copy h2 { margin: 1rem 0 1.4rem; font-size: clamp(3.3rem, 15.2vw, 4.4rem); line-height: .8; }
+  .camera-story__copy p { width: 100%; margin-bottom: 2rem; font-size: .86rem; }
+  .camera-spec { flex-wrap: wrap; gap: .75rem 1.25rem; }
+  .camera-story__detail { min-height: auto; }
+  .camera-story__detail-image { min-height: 58vw; }
+  .camera-story__note { min-height: 24rem; padding-block: 2.2rem; }
+  .camera-story__note h3 { margin: 2.5rem 0; font-size: 3rem; }
   .dna { padding-block: 4.5rem; }
   .dna-head { grid-template-columns: 1fr; gap: 2rem; margin-bottom: 3rem; }
   .dna-head p { font-size: 1rem; }
