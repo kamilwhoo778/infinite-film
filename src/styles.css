@@ -451,12 +451,6 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 9px; height
   .preset-readout h1 { font-size: clamp(1.72rem, 8vw, 2rem); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  .grain { animation: none; }
-}
-
 /* Quiet professional lab: content first, camera character in the details. */
 body[data-theme="darkroom"] { --paper: #0b0c0b; --ink: var(--label); --muted: var(--label-secondary); --line: var(--separator); background: var(--bg); }
 .lab { grid-template-rows: 4rem minmax(0, 1fr) 6.25rem; background: #0b0c0b; }

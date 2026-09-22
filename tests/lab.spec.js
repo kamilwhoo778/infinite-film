@@ -101,10 +101,11 @@ test('inspect mode gives a precise before and after review surface', async ({ pa
 });
 
 test('develop history can undo, save and restore a named look', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/lab.html');
   const firstName = await page.locator('[data-preset-name]').textContent();
   await page.locator('[data-reroll]').click();
+  await expect(page.locator('[data-advance-state]')).toHaveText('ADV');
+  await expect(page.locator('[data-advance-state]')).toHaveText('READY');
   await page.locator('[data-undo]').click();
   await expect(page.locator('[data-preset-name]')).toHaveText(firstName);
 

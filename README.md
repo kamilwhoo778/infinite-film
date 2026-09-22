@@ -17,7 +17,7 @@ A tactile, editorial Lightroom preset generator concept built around controlled 
 - Optional push/pull, film-format grain, bloom, and halation controls
 - Client-side sRGB JPG export with size/quality recipes and a clearly labelled
   Lightroom-compatible XMP interpretation
-- Responsive layouts and reduced-motion support
+- Responsive desktop and mobile layouts
 
 The preset lab includes eight creative profiles inspired by Kodak Portra 400,
 Gold 200, Ektar 100, UltraMax 400, VISION3 500T, TRI-X 400, Fujichrome Velvia

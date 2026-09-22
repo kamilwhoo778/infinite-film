@@ -9,7 +9,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const samplePhoto = '/assets/editorial-film.png';
 const photoDatabase = { name: 'infinite-film', store: 'photos', key: 'current' };
 let activePhotoUrl = null;
@@ -264,7 +263,7 @@ function initHome(container) {
   const seen = sessionStorage.getItem('if-intro');
 
   if (intro) {
-    if (seen || reduceMotion) intro.remove();
+    if (seen) intro.remove();
     else {
       sessionStorage.setItem('if-intro', '1');
       const count = intro.querySelector('.intro-count');
@@ -278,7 +277,7 @@ function initHome(container) {
     }
   }
 
-  if (!reduceMotion) {
+  {
     gsap.fromTo(container.querySelectorAll('.hero-line'), { yPercent: 108 }, { yPercent: 0, duration: 1.05, stagger: .09, ease: 'power4.out', delay: seen ? .1 : 1.65 });
     gsap.fromTo(container.querySelectorAll('.hero-kicker,.hero-foot,.hero-index'), { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .75, stagger: .08, ease: 'power3.out', delay: seen ? .35 : 1.9 });
     gsap.to('.hero-line--a', { xPercent: -7, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: .65 } });
@@ -300,7 +299,7 @@ function initHome(container) {
   }
 
   const scrollBtn = container.querySelector('[data-scroll-to-upload]');
-  scrollBtn?.addEventListener('click', () => document.querySelector('#upload')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' }));
+  scrollBtn?.addEventListener('click', () => document.querySelector('#upload')?.scrollIntoView({ behavior: 'smooth' }));
 
   const zone = container.querySelector('[data-upload-zone]');
   const input = container.querySelector('[data-file-input]');
@@ -468,7 +467,7 @@ function initLab(container) {
       vignette.style.boxShadow = `inset 0 0 ${Math.round(80 + next.values[8] * 1.8)}px rgba(8, 8, 7, ${style.vignette})`;
       persistSession();
     };
-    if (!animate || reduceMotion) { commit(); return; }
+    if (!animate) { commit(); return; }
     state.busy = true;
     advanceState.textContent = 'ADV';
     advanceState.closest('.film-state')?.classList.add('is-advancing');
@@ -732,7 +731,7 @@ function initLab(container) {
     }
   };
   window.addEventListener('keydown', key);
-  if (!reduceMotion) gsap.fromTo('.lab-photo-wrap', { clipPath: 'inset(50% 0)' }, { clipPath: 'inset(0% 0)', duration: .85, ease: 'power4.inOut' });
+  gsap.fromTo('.lab-photo-wrap', { clipPath: 'inset(50% 0)' }, { clipPath: 'inset(0% 0)', duration: .85, ease: 'power4.inOut' });
   cleanup = () => { window.removeEventListener('keydown', key); photo.removeEventListener('load', analyse); rollUrls.forEach(url => URL.revokeObjectURL(url)); if (inspectRenderUrl) URL.revokeObjectURL(inspectRenderUrl); };
 }
 
@@ -744,13 +743,13 @@ barba.init({
       cleanup();
       const curtain = document.querySelector('.page-transition');
       gsap.set(curtain, { display: 'grid', yPercent: 100 });
-      await gsap.to(curtain, { yPercent: 0, duration: reduceMotion ? .01 : .48, ease: 'power4.inOut' });
+      await gsap.to(curtain, { yPercent: 0, duration: .48, ease: 'power4.inOut' });
       current.container.style.display = 'none';
     },
     async enter({ next }) {
       window.scrollTo(0,0);
       const curtain = document.querySelector('.page-transition');
-      await gsap.to(curtain, { yPercent: -100, duration: reduceMotion ? .01 : .58, ease: 'power4.inOut', onComplete: () => gsap.set(curtain, { display: 'none', yPercent: 100 }) });
+      await gsap.to(curtain, { yPercent: -100, duration: .58, ease: 'power4.inOut', onComplete: () => gsap.set(curtain, { display: 'none', yPercent: 100 }) });
       initPage(next.container);
     }
   }]
