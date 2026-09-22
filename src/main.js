@@ -280,15 +280,23 @@ function initHome(container) {
 
   if (!reduceMotion) {
     gsap.fromTo(container.querySelectorAll('.hero-line'), { yPercent: 108 }, { yPercent: 0, duration: 1.05, stagger: .09, ease: 'power4.out', delay: seen ? .1 : 1.65 });
-    gsap.fromTo(container.querySelectorAll('.hero-kicker,.hero-foot,.hero-index'), { autoAlpha: 0 }, { autoAlpha: 1, duration: .7, stagger: .08, delay: seen ? .35 : 1.9 });
-    gsap.to('.hero-line--a', { xPercent: -5, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: .7 } });
-    gsap.to('.hero-line--b', { xPercent: 4, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: .7 } });
-    gsap.fromTo('.frame-image', { scale: 1.08 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: '.feature-frame', start: 'top bottom', end: 'center center', scrub: .8 } });
-    gsap.fromTo('.manifesto-copy', { yPercent: 18 }, { yPercent: 0, ease: 'none', scrollTrigger: { trigger: '.manifesto', start: 'top 85%', end: 'center 58%', scrub: .8 } });
-    gsap.fromTo('.camera-story__main-image', { scale: 1.055 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: '.camera-story__hero', start: 'top bottom', end: 'center center', scrub: .8 } });
-    gsap.fromTo('.camera-story__copy > *', { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .8, stagger: .08, ease: 'power4.out', scrollTrigger: { trigger: '.camera-story__copy', start: 'top 76%' } });
-    gsap.fromTo('.brand-signature__loop', { scale: .9, rotation: 2 }, { scale: 1, rotation: 0, ease: 'none', scrollTrigger: { trigger: '.brand-signature__field', start: 'top bottom', end: 'center center', scrub: .8 } });
-    gsap.fromTo('.emulsion-band img', { xPercent: -3, scale: 1.08 }, { xPercent: 3, scale: 1.08, ease: 'none', scrollTrigger: { trigger: '.emulsion-band', start: 'top bottom', end: 'bottom top', scrub: .7 } });
+    gsap.fromTo(container.querySelectorAll('.hero-kicker,.hero-foot,.hero-index'), { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .75, stagger: .08, ease: 'power3.out', delay: seen ? .35 : 1.9 });
+    gsap.to('.hero-line--a', { xPercent: -7, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: .65 } });
+    gsap.to('.hero-line--b', { xPercent: 6, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: .65 } });
+    gsap.fromTo('.frame-image', { scale: 1.12, xPercent: -2 }, { scale: 1, xPercent: 0, ease: 'none', scrollTrigger: { trigger: '.feature-frame', start: 'top bottom', end: 'center center', scrub: .8 } });
+    gsap.fromTo('.frame-caption > *', { y: 42, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .85, stagger: .09, ease: 'power4.out', scrollTrigger: { trigger: '.frame-caption', start: 'top 82%', once: true } });
+    gsap.fromTo('.manifesto-copy', { yPercent: 22, rotation: .6 }, { yPercent: 0, rotation: 0, ease: 'none', scrollTrigger: { trigger: '.manifesto', start: 'top 88%', end: 'center 54%', scrub: .75 } });
+    gsap.fromTo('.manifesto-label,.manifesto-aside', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .7, stagger: .12, ease: 'power3.out', scrollTrigger: { trigger: '.manifesto', start: 'top 70%', once: true } });
+    gsap.fromTo('.camera-story__main-image', { scale: 1.12, yPercent: -2 }, { scale: 1, yPercent: 0, ease: 'none', scrollTrigger: { trigger: '.camera-story__hero', start: 'top bottom', end: 'bottom top', scrub: .9 } });
+    gsap.fromTo('.camera-story__copy > *', { y: 34, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .9, stagger: .08, ease: 'power4.out', scrollTrigger: { trigger: '.camera-story__copy', start: 'top 76%', once: true } });
+    gsap.fromTo('.camera-story__detail-image img', { scale: 1.1, xPercent: -2 }, { scale: 1, xPercent: 0, ease: 'none', scrollTrigger: { trigger: '.camera-story__detail', start: 'top bottom', end: 'center center', scrub: .8 } });
+    gsap.fromTo('.camera-story__note > *', { x: 38, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: .8, stagger: .1, ease: 'power4.out', scrollTrigger: { trigger: '.camera-story__note', start: 'top 72%', once: true } });
+    gsap.fromTo('.dna-list > div', { x: 70, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: .75, stagger: .09, ease: 'power4.out', scrollTrigger: { trigger: '.dna-list', start: 'top 82%', once: true } });
+    gsap.fromTo('.brand-signature__heading > *', { y: 48, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .9, stagger: .1, ease: 'power4.out', scrollTrigger: { trigger: '.brand-signature__heading', start: 'top 78%', once: true } });
+    gsap.fromTo('.brand-signature__loop', { scale: .82, rotation: 5, xPercent: 6 }, { scale: 1, rotation: 0, xPercent: 0, ease: 'none', scrollTrigger: { trigger: '.brand-signature__field', start: 'top bottom', end: 'center center', scrub: .85 } });
+    gsap.fromTo('.emulsion-band img', { xPercent: -5, scale: 1.12 }, { xPercent: 5, scale: 1.12, ease: 'none', scrollTrigger: { trigger: '.emulsion-band', start: 'top bottom', end: 'bottom top', scrub: .7 } });
+    gsap.fromTo('.drop-zone', { clipPath: 'inset(0 49%)' }, { clipPath: 'inset(0 0%)', duration: 1.05, ease: 'power4.inOut', scrollTrigger: { trigger: '.upload-section', start: 'top 68%', once: true } });
+    gsap.fromTo('.drop-zone h2 span', { yPercent: 105, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: .8, stagger: .08, ease: 'power4.out', scrollTrigger: { trigger: '.upload-section', start: 'top 60%', once: true } });
   }
 
   const scrollBtn = container.querySelector('[data-scroll-to-upload]');
