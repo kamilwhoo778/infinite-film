@@ -62,13 +62,13 @@
           </div>
         </section>
 
-        <div class="controls-panel" data-controls-panel aria-hidden="true">
-          <div class="panel-head"><span class="mono">DEVELOPMENT CONTROLS</span><div class="panel-head__actions"><button class="panel-reset mono" data-reset-controls>RESET LOOK</button><button data-close-controls aria-label="Close controls">×</button></div></div>
+        <div class="controls-panel" data-controls-panel aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="controls-title" inert>
+          <div class="panel-head"><span class="mono" id="controls-title">DEVELOPMENT CONTROLS</span><div class="panel-head__actions"><button class="panel-reset mono" data-reset-controls>RESET LOOK</button><button data-close-controls aria-label="Close controls">×</button></div></div>
           <div class="control-list" data-control-list></div>
           <div class="panel-note mono">DRAG TO DEVELOP · DOUBLE-CLICK A SLIDER TO RESET · LOCKED VALUES SURVIVE REROLL.</div>
         </div>
 
-        <div class="export-panel" data-export-panel aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="export-title">
+        <div class="export-panel" data-export-panel aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="export-title" inert>
           <div class="export-panel__card">
             <div class="panel-head"><span class="mono" id="export-title">EXPORT FRAME</span><button data-close-export aria-label="Close export menu">×</button></div>
             <div class="export-summary">
@@ -82,8 +82,8 @@
           </div>
         </div>
 
-        <div class="contact-sheet" data-contact aria-hidden="true">
-          <div class="contact-head"><span class="mono">CONTACT SHEET / 08 EXP</span><button data-close-contact>RETURN TO FRAME</button></div>
+        <div class="contact-sheet" data-contact aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="contact-title" inert>
+          <div class="contact-head"><span class="mono" id="contact-title">CONTACT SHEET / 08 EXP</span><button data-close-contact>RETURN TO FRAME</button></div>
           <div class="contact-grid" data-contact-grid></div>
         </div>
 

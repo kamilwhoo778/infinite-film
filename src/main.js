@@ -9,6 +9,61 @@ gsap.registerPlugin(ScrollTrigger);
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const samplePhoto = '/assets/editorial-film.png';
+const photoDatabase = { name: 'infinite-film', store: 'photos', key: 'current' };
+let activePhotoUrl = null;
+
+function openPhotoDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(photoDatabase.name, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(photoDatabase.store)) request.result.createObjectStore(photoDatabase.store);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function savePhotoFile(file) {
+  const database = await openPhotoDatabase();
+  await new Promise((resolve, reject) => {
+    const transaction = database.transaction(photoDatabase.store, 'readwrite');
+    transaction.objectStore(photoDatabase.store).put(file, photoDatabase.key);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+  database.close();
+}
+
+async function loadPhotoFile() {
+  const database = await openPhotoDatabase();
+  const file = await new Promise((resolve, reject) => {
+    const request = database.transaction(photoDatabase.store, 'readonly').objectStore(photoDatabase.store).get(photoDatabase.key);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+  });
+  database.close();
+  return file;
+}
+
+async function clearStoredPhoto() {
+  try {
+    const database = await openPhotoDatabase();
+    await new Promise((resolve, reject) => {
+      const transaction = database.transaction(photoDatabase.store, 'readwrite');
+      transaction.objectStore(photoDatabase.store).delete(photoDatabase.key);
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+    });
+    database.close();
+  } catch { /* Demo mode remains usable when storage is unavailable. */ }
+}
+
+function usePhotoFile(file) {
+  if (activePhotoUrl) URL.revokeObjectURL(activePhotoUrl);
+  activePhotoUrl = URL.createObjectURL(file);
+  return activePhotoUrl;
+}
 
 const looks = [
   { name: 'Portra 400 / Soft Print', family: 'KODAK PORTRA 400 — INSPIRED', recipe: 'Natural skin · fine grain · forgiving highlight', iso: 400, values: [58,25,50,45,48,63,47,82,20,82], grade: { contrast: .94, saturation: .92, brightness: 1.018, sepia: .045, hue: -1, shadow: '41 58 60', highlight: '255 216 174', bloom: .04, halation: .035 } },
@@ -230,13 +285,19 @@ function initHome(container) {
 
   const zone = container.querySelector('[data-upload-zone]');
   const input = container.querySelector('[data-file-input]');
+  const feedback = container.querySelector('[data-upload-feedback]');
   const openPicker = () => input?.click();
-  const receiveFile = (file) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    if (file.size > 24 * 1024 * 1024) return alert('Please choose an image under 24 MB.');
-    const reader = new FileReader();
-    reader.onload = () => { try { sessionStorage.setItem('if-photo', reader.result); } catch { sessionStorage.setItem('if-photo', samplePhoto); } barba.go('/lab.html'); };
-    reader.readAsDataURL(file);
+  const setFeedback = text => { if (feedback) feedback.textContent = text; };
+  const receiveFile = async file => {
+    if (!file || !file.type.startsWith('image/')) { setFeedback('CHOOSE A JPG, PNG OR WEBP IMAGE.'); return; }
+    if (file.size > 24 * 1024 * 1024) { setFeedback('FRAME TOO LARGE — MAXIMUM 24 MB.'); return; }
+    setFeedback('LOADING FRAME…');
+    usePhotoFile(file);
+    sessionStorage.setItem('if-photo-mode', 'upload');
+    sessionStorage.removeItem('if-photo');
+    try { await savePhotoFile(file); }
+    catch { setFeedback('FRAME LOADED FOR THIS SESSION.'); }
+    barba.go('/lab.html');
   };
   zone?.addEventListener('click', openPicker);
   zone?.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPicker(); } });
@@ -244,7 +305,12 @@ function initHome(container) {
   zone?.addEventListener('dragleave', () => zone.classList.remove('is-dragging'));
   zone?.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('is-dragging'); receiveFile(e.dataTransfer.files[0]); });
   input?.addEventListener('change', () => receiveFile(input.files[0]));
-  container.querySelector('[data-demo-link]')?.addEventListener('click', () => sessionStorage.setItem('if-photo', samplePhoto));
+  container.querySelector('[data-demo-link]')?.addEventListener('click', () => {
+    sessionStorage.setItem('if-photo-mode', 'demo');
+    sessionStorage.removeItem('if-photo');
+    if (activePhotoUrl) { URL.revokeObjectURL(activePhotoUrl); activePhotoUrl = null; }
+    clearStoredPhoto();
+  });
 
   cleanup = () => ScrollTrigger.getAll().forEach(t => t.kill());
 }
@@ -266,8 +332,10 @@ function initLab(container) {
   const photo = container.querySelector('[data-photo]');
   const bloom = container.querySelector('[data-bloom]');
   const original = container.querySelector('[data-original]');
-  const stored = sessionStorage.getItem('if-photo') || samplePhoto;
-  photo.src = bloom.src = original.src = stored;
+  const photoMode = sessionStorage.getItem('if-photo-mode');
+  let currentPhotoSource = photoMode === 'upload' && activePhotoUrl ? activePhotoUrl : samplePhoto;
+  const setPhotoSource = source => { currentPhotoSource = source; photo.src = bloom.src = original.src = source; };
+  setPhotoSource(currentPhotoSource);
 
   const initialLook = structuredClone(looks[0]);
   const state = { index: 0, frame: 1, look: initialLook, baseValues: [...initialLook.values], locks: Array(controlDefinitions.length).fill(false), busy: false, analysis: { luminance: .5, contrast: .2 } };
@@ -284,6 +352,35 @@ function initLab(container) {
   const meterNeedle = container.querySelector('[data-meter-needle]');
   const advanceState = container.querySelector('[data-advance-state]');
   const advanceLever = container.querySelector('[data-advance-lever]');
+  const labShell = container.querySelector('.lab');
+  const modalOpeners = new WeakMap();
+  let activeModal = null;
+
+  const focusableElements = modal => [...modal.querySelectorAll('button:not(:disabled), input:not(:disabled), [href], [tabindex]:not([tabindex="-1"])')].filter(element => element.getClientRects().length);
+  const activateModal = (modal, opener, initialFocus) => {
+    modalOpeners.set(modal, opener);
+    modal.inert = false;
+    modal.setAttribute('aria-hidden', 'false');
+    labShell.inert = true;
+    activeModal = modal;
+    requestAnimationFrame(() => (initialFocus || focusableElements(modal)[0])?.focus());
+  };
+  const finishModalClose = modal => {
+    modal.setAttribute('aria-hidden', 'true');
+    modal.inert = true;
+    if (activeModal !== modal) return;
+    activeModal = null;
+    labShell.inert = false;
+    requestAnimationFrame(() => modalOpeners.get(modal)?.focus());
+  };
+  const trapModalFocus = event => {
+    if (event.key !== 'Tab' || event.currentTarget !== activeModal) return;
+    const focusable = focusableElements(activeModal);
+    if (!focusable.length) { event.preventDefault(); return; }
+    const first = focusable[0]; const last = focusable.at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  };
 
   const render = (animate = true) => {
     const next = state.look;
@@ -321,7 +418,14 @@ function initLab(container) {
   };
   render(false);
   const analyse = () => { state.analysis = analysePhoto(photo); render(false); };
-  if (photo.complete) analyse(); else photo.addEventListener('load', analyse, { once: true });
+  photo.addEventListener('load', analyse);
+  if (photo.complete && photo.naturalWidth) analyse();
+  if (photoMode === 'upload' && !activePhotoUrl) {
+    loadPhotoFile().then(file => {
+      if (!file) throw new Error('No stored photo');
+      setPhotoSource(usePhotoFile(file));
+    }).catch(() => showToast('ORIGINAL PHOTO UNAVAILABLE — DEMO FRAME LOADED'));
+  }
 
   const chooseLook = (nearby = false) => {
     if (state.busy) return;
@@ -353,12 +457,16 @@ function initLab(container) {
   ['pointerup','pointerleave','keyup'].forEach(type => hold.addEventListener(type, hideOriginal));
 
   const panel = container.querySelector('[data-controls-panel]');
-  const openPanel = () => {
-    panel.setAttribute('aria-hidden', 'false');
+  panel.addEventListener('keydown', trapModalFocus);
+  const openPanel = opener => {
+    activateModal(panel, opener, container.querySelector('[data-close-controls]'));
     gsap.fromTo(panel, { transform: 'translateY(105%)' }, { transform: 'translateY(0%)', duration: .65, ease: 'power4.out', overwrite: true });
   };
-  const closePanel = () => gsap.to(panel, { transform: 'translateY(105%)', duration: .5, ease: 'power3.inOut', overwrite: true, onComplete: () => panel.setAttribute('aria-hidden', 'true') });
-  container.querySelector('[data-controls]').addEventListener('click', openPanel);
+  const closePanel = () => {
+    if (panel.getAttribute('aria-hidden') === 'true') return;
+    gsap.to(panel, { transform: 'translateY(105%)', duration: .5, ease: 'power3.inOut', overwrite: true, onComplete: () => finishModalClose(panel) });
+  };
+  container.querySelector('[data-controls]').addEventListener('click', event => openPanel(event.currentTarget));
   container.querySelector('[data-close-controls]').addEventListener('click', closePanel);
   container.querySelector('[data-reset-controls]').addEventListener('click', () => {
     state.look.values = [...state.baseValues];
@@ -367,33 +475,40 @@ function initLab(container) {
   buildControls(container, state, render);
 
   const contact = container.querySelector('[data-contact]'); const grid = container.querySelector('[data-contact-grid]');
-  container.querySelector('[data-six]').addEventListener('click', () => {
+  contact.addEventListener('keydown', trapModalFocus);
+  container.querySelector('[data-six]').addEventListener('click', event => {
     grid.innerHTML = looks.map((look, i) => {
       const style = buildFilmStyle(look, state.analysis);
-      return `<button class="contact-frame" data-look="${i}"><span class="mono">${String(i + 1).padStart(2,'0')}A</span><span class="contact-frame__image"><img src="${stored}" alt="${look.name} preview" style="filter:${style.filter}"><i class="contact-frame__grade" style="background:linear-gradient(180deg,rgb(${look.grade.highlight} / ${style.highlightOpacity}),transparent 48%,rgb(${look.grade.shadow} / ${style.shadowOpacity})),rgba(232,218,188,${style.fade})"></i><i class="contact-frame__grain" style="opacity:${style.grain}"></i><i class="contact-frame__vignette" style="box-shadow:inset 0 0 70px rgba(8,8,7,${style.vignette})"></i></span><strong>${look.name}</strong><small>${look.family}</small></button>`;
+      return `<button class="contact-frame" data-look="${i}"><span class="mono">${String(i + 1).padStart(2,'0')}A</span><span class="contact-frame__image"><img src="${currentPhotoSource}" alt="${look.name} preview" style="filter:${style.filter}"><i class="contact-frame__grade" style="background:linear-gradient(180deg,rgb(${look.grade.highlight} / ${style.highlightOpacity}),transparent 48%,rgb(${look.grade.shadow} / ${style.shadowOpacity})),rgba(232,218,188,${style.fade})"></i><i class="contact-frame__grain" style="opacity:${style.grain}"></i><i class="contact-frame__vignette" style="box-shadow:inset 0 0 70px rgba(8,8,7,${style.vignette})"></i></span><strong>${look.name}</strong><small>${look.family}</small></button>`;
     }).join('');
-    contact.setAttribute('aria-hidden','false'); gsap.set(contact, { display: 'block' }); gsap.fromTo(contact, { autoAlpha: 0 }, { autoAlpha: 1, duration: .35 }); gsap.fromTo('.contact-frame', { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: .06, duration: .55, ease: 'power4.out' });
+    gsap.set(contact, { display: 'block' }); activateModal(contact, event.currentTarget, container.querySelector('[data-close-contact]')); gsap.fromTo(contact, { opacity: 0 }, { opacity: 1, duration: .35 }); gsap.fromTo('.contact-frame', { y: 40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: .06, duration: .55, ease: 'power4.out' });
     grid.querySelectorAll('.contact-frame').forEach(button => button.addEventListener('click', () => { state.index = +button.dataset.look; state.look = structuredClone(looks[state.index]); state.baseValues = [...state.look.values]; state.frame += 1; render(false); buildControls(container, state, render); closeContact(); }));
   });
-  const closeContact = () => gsap.to(contact, { autoAlpha: 0, duration: .3, onComplete: () => { contact.style.display = 'none'; contact.setAttribute('aria-hidden','true'); } });
+  const closeContact = () => {
+    if (contact.getAttribute('aria-hidden') === 'true') return;
+    gsap.to(contact, { opacity: 0, duration: .3, onComplete: () => { contact.style.display = 'none'; finishModalClose(contact); } });
+  };
   container.querySelector('[data-close-contact]').addEventListener('click', closeContact);
 
   container.querySelector('[data-theme-toggle]').addEventListener('click', e => { const light = document.body.dataset.theme === 'lab-light'; document.body.dataset.theme = light ? 'darkroom' : 'lab-light'; e.currentTarget.textContent = light ? 'LIGHT' : 'DARKROOM'; });
 
   const exportPanel = container.querySelector('[data-export-panel]');
+  exportPanel.addEventListener('keydown', trapModalFocus);
   const exportName = container.querySelector('[data-export-name]');
   const exportSize = container.querySelector('[data-export-size]');
   const updateExportSummary = () => {
     exportName.textContent = state.look.name;
     exportSize.textContent = photo.naturalWidth ? `${photo.naturalWidth} × ${photo.naturalHeight} PX` : 'READING ORIGINAL…';
   };
-  const openExport = () => {
-    updateExportSummary(); exportPanel.setAttribute('aria-hidden', 'false');
-    gsap.fromTo(exportPanel, { autoAlpha: 0 }, { autoAlpha: 1, duration: .25, overwrite: true });
-    container.querySelector('[data-export-photo]').focus();
+  const openExport = opener => {
+    updateExportSummary(); activateModal(exportPanel, opener, container.querySelector('[data-export-photo]'));
+    gsap.fromTo(exportPanel, { opacity: 0 }, { opacity: 1, duration: .25, overwrite: true });
   };
-  const closeExport = () => gsap.to(exportPanel, { autoAlpha: 0, duration: .2, overwrite: true, onComplete: () => exportPanel.setAttribute('aria-hidden', 'true') });
-  container.querySelector('[data-export]').addEventListener('click', openExport);
+  const closeExport = () => {
+    if (exportPanel.getAttribute('aria-hidden') === 'true') return;
+    gsap.to(exportPanel, { opacity: 0, duration: .2, overwrite: true, onComplete: () => finishModalClose(exportPanel) });
+  };
+  container.querySelector('[data-export]').addEventListener('click', event => openExport(event.currentTarget));
   container.querySelector('[data-close-export]').addEventListener('click', closeExport);
   exportPanel.addEventListener('click', event => { if (event.target === exportPanel) closeExport(); });
   photo.addEventListener('load', updateExportSummary);
@@ -419,10 +534,17 @@ function initLab(container) {
     }
   });
 
-  const key = e => { if (e.key.toLowerCase() === 'r' && !['INPUT','BUTTON'].includes(document.activeElement.tagName)) chooseLook(false); if (e.key === 'Escape') { closePanel(); closeContact(); closeExport(); } };
+  const key = e => {
+    if (e.key.toLowerCase() === 'r' && !['INPUT','BUTTON'].includes(document.activeElement.tagName)) chooseLook(false);
+    if (e.key === 'Escape') {
+      if (activeModal === exportPanel) closeExport();
+      else if (activeModal === contact) closeContact();
+      else if (activeModal === panel) closePanel();
+    }
+  };
   window.addEventListener('keydown', key);
   if (!reduceMotion) gsap.fromTo('.lab-photo-wrap', { clipPath: 'inset(50% 0)' }, { clipPath: 'inset(0% 0)', duration: .85, ease: 'power4.inOut' });
-  cleanup = () => window.removeEventListener('keydown', key);
+  cleanup = () => { window.removeEventListener('keydown', key); photo.removeEventListener('load', analyse); };
 }
 
 barba.init({
