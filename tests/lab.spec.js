@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 
 test('development controls give immediate, meaningful feedback', async ({ page }) => {
   await page.goto('/lab.html');
-  await page.locator('[data-controls]').click();
   const sliders = page.locator('.control-row input[type="range"]');
   await expect(sliders).toHaveCount(14);
 
@@ -13,8 +12,42 @@ test('development controls give immediate, meaningful feedback', async ({ page }
   const after = await page.locator('[data-photo]').evaluate(element => getComputedStyle(element).filter);
   expect(after).not.toBe(before);
 
+  await page.locator('[data-panel-tab="film"]').click();
   await sliders.nth(1).fill('100');
   await expect(page.locator('.grain')).toHaveCSS('opacity', '0.152');
+});
+
+test('scroll zooms the canvas toward the cursor and double-click resets it', async ({ page }) => {
+  await page.goto('/lab.html');
+  const wrap = page.locator('.lab-photo-wrap');
+  const zoomLayer = page.locator('[data-photo-zoom]');
+  const readout = page.locator('[data-zoom-readout]');
+
+  const identityTransform = await zoomLayer.evaluate(el => getComputedStyle(el).transform);
+  await expect(readout).not.toHaveClass(/is-visible/);
+
+  const box = await wrap.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(() => zoomLayer.evaluate(el => getComputedStyle(el).transform)).not.toBe(identityTransform);
+  await expect(wrap).toHaveAttribute('data-zoomed', 'true');
+  await expect(readout).toHaveClass(/is-visible/);
+  const zoomedInText = await readout.textContent();
+  expect(parseInt(zoomedInText, 10)).toBeGreaterThan(100);
+
+  // Dragging while zoomed pans the transformed layer (translate values change).
+  const beforePan = await zoomLayer.evaluate(el => getComputedStyle(el).transform);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 40, { steps: 5 });
+  await page.mouse.up();
+  const afterPan = await zoomLayer.evaluate(el => getComputedStyle(el).transform);
+  expect(afterPan).not.toBe(beforePan);
+
+  // Double-click resets back to 100%.
+  await wrap.dblclick({ position: { x: box.width / 2, y: box.height / 2 } });
+  await expect(wrap).toHaveAttribute('data-zoomed', 'false');
+  await expect(readout).not.toHaveClass(/is-visible/);
 });
 
 test('mobile lab fits and exposes clear photo and preset exports', async ({ page }) => {
@@ -41,9 +74,9 @@ test('mobile lab fits and exposes clear photo and preset exports', async ({ page
 test('adjustments dock beside the photograph without blocking the workspace', async ({ page }) => {
   await page.goto('/lab.html');
   const controlsTrigger = page.locator('[data-controls]');
-  await controlsTrigger.click();
   const panel = page.locator('[data-controls-panel]');
   const photo = page.locator('.lab-photo-wrap');
+  // Adjustments open by default on desktop, matching pro editing tool conventions.
   await expect(panel).toHaveAttribute('aria-hidden', 'false');
   await expect(controlsTrigger).toHaveAttribute('aria-expanded', 'true');
   await expect(photo).toBeVisible();
@@ -55,6 +88,7 @@ test('adjustments dock beside the photograph without blocking the workspace', as
   expect(desktopGeometry.photoRight).toBeLessThanOrEqual(desktopGeometry.panelLeft + 1);
   await page.keyboard.press('Escape');
   await expect(controlsTrigger).toBeFocused();
+  await expect(panel).toHaveAttribute('aria-hidden', 'true');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await controlsTrigger.click();
@@ -65,6 +99,75 @@ test('adjustments dock beside the photograph without blocking the workspace', as
   });
   expect(mobileGeometry.panelTop).toBeGreaterThanOrEqual(mobileGeometry.photoBottom - 1);
   expect(mobileGeometry.panelBottom).toBeLessThanOrEqual(mobileGeometry.viewportHeight + 1);
+});
+
+test('Basic and Film tabs expose the intended controls without changing values', async ({ page }) => {
+  await page.goto('/lab.html');
+
+  const basicTab = page.locator('[data-panel-tab="basic"]');
+  const filmTab = page.locator('[data-panel-tab="film"]');
+  await expect(basicTab).toHaveAttribute('aria-selected', 'true');
+  await expect(filmTab).toHaveAttribute('aria-selected', 'false');
+  await expect(page.locator('.control-row:visible')).toHaveCount(7);
+  await expect(page.locator('.control-row:visible label')).toHaveText([
+    'Color density', 'Exposure', 'Contrast', 'Temperature', 'Tint', 'Skin texture', 'Look amount'
+  ]);
+
+  const exposureValueBefore = await page.locator('[data-control="2"] output').textContent();
+  await filmTab.click();
+  await expect(filmTab).toHaveAttribute('aria-selected', 'true');
+  await expect(basicTab).toHaveAttribute('aria-selected', 'false');
+  await expect(page.locator('.control-row:visible')).toHaveCount(7);
+  await expect(page.locator('.control-row:visible label')).toHaveText([
+    'Grain amount', 'Black fade', 'Vignette', 'Push / pull', 'Negative format', 'Highlight bloom', 'Red halation'
+  ]);
+
+  await basicTab.click();
+  await expect(page.locator('[data-control="2"] output')).toHaveText(exposureValueBefore);
+
+  await filmTab.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(basicTab).toBeFocused();
+  await expect(basicTab).toHaveAttribute('aria-selected', 'true');
+});
+
+test('Reroll and Controls use a quiet translucent tint, not a solid fill', async ({ page }) => {
+  await page.goto('/lab.html');
+  const reroll = page.locator('[data-reroll]');
+  const controlsTrigger = page.locator('[data-controls]');
+
+  const otherTool = page.locator('[data-inspect]');
+  await expect(otherTool).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+  // Reroll and an open Controls are the two "primary" commands: a soft accent-tinted
+  // material (translucent, low alpha), never an opaque/solid filled button.
+  const rerollAlpha = await reroll.evaluate(el => parseFloat(getComputedStyle(el).backgroundColor.split(',')[3]));
+  expect(rerollAlpha).toBeGreaterThan(0);
+  expect(rerollAlpha).toBeLessThan(.3);
+  await expect(reroll).toHaveCSS('color', 'rgb(255, 99, 56)');
+
+  // Controls is open by default on desktop, so its active tinted state already applies.
+  await expect(controlsTrigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(controlsTrigger).toHaveCSS('color', 'rgb(255, 99, 56)');
+  const controlsAlpha = await controlsTrigger.evaluate(el => parseFloat(getComputedStyle(el).backgroundColor.split(',')[3]));
+  expect(controlsAlpha).toBeGreaterThan(0);
+  expect(controlsAlpha).toBeLessThan(.3);
+
+  await controlsTrigger.click();
+  await expect(controlsTrigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(controlsTrigger).not.toHaveCSS('color', 'rgb(255, 99, 56)');
+  await expect(controlsTrigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
+test('no horizontal overflow at 768, 1280 and 1440 px with adjustments open', async ({ page }) => {
+  for (const width of [768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/lab.html');
+    const trigger = page.locator('[data-controls]');
+    if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
 });
 
 test('modal panels own focus and return it to their opener', async ({ page }) => {
@@ -131,8 +234,9 @@ test('develop history can undo, save and restore a named look', async ({ page })
   await page.locator('[data-undo]').click();
   await expect(page.locator('[data-preset-name]')).toHaveText(firstName);
 
+  const controlsTrigger = page.locator('[data-controls]');
+  if ((await controlsTrigger.getAttribute('aria-expanded')) !== 'true') await controlsTrigger.click();
   await page.locator('[data-save-develop]').click();
-  await page.locator('[data-controls]').click();
   await expect(page.locator('[data-develop-list] button')).toHaveCount(1);
   await expect(page.locator('[data-recipe-id]')).toContainText('IF-');
 });

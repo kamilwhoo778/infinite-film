@@ -22,16 +22,27 @@
 
           <div class="lab-stage" data-stage>
             <div class="lab-photo-wrap">
-              <img class="lab-photo" data-photo src="/assets/editorial-film.png" alt="Photograph being developed" />
-              <img class="lab-photo lab-photo--bloom" data-bloom src="/assets/editorial-film.png" alt="" aria-hidden="true" />
-              <div class="film-grade" data-film-grade aria-hidden="true"></div>
-              <div class="halation" data-halation aria-hidden="true"></div>
-              <div class="grain" aria-hidden="true"></div>
-              <div class="vignette" data-vignette aria-hidden="true"></div>
-              <img class="lab-photo lab-photo--original" data-original src="/assets/editorial-film.png" alt="Original photograph" />
-              <div class="exposure-flash" aria-hidden="true"></div>
+              <svg class="film-filter-defs" aria-hidden="true" focusable="false">
+                <filter id="film-tone-curve" color-interpolation-filters="sRGB" x="-5%" y="-5%" width="110%" height="110%">
+                  <feComponentTransfer data-tone-curve>
+                    <feFuncR type="table" tableValues="0 1" data-curve-r />
+                    <feFuncG type="table" tableValues="0 1" data-curve-g />
+                    <feFuncB type="table" tableValues="0 1" data-curve-b />
+                  </feComponentTransfer>
+                </filter>
+              </svg>
+              <div class="lab-photo-zoom" data-photo-zoom>
+                <img class="lab-photo" data-photo src="/assets/editorial-film.png" alt="Photograph being developed" />
+                <img class="lab-photo lab-photo--bloom" data-bloom src="/assets/editorial-film.png" alt="" aria-hidden="true" />
+                <div class="halation" data-halation aria-hidden="true"></div>
+                <div class="grain" aria-hidden="true"></div>
+                <div class="vignette" data-vignette aria-hidden="true"></div>
+                <img class="lab-photo lab-photo--original" data-original src="/assets/editorial-film.png" alt="Original photograph" />
+                <div class="exposure-flash" aria-hidden="true"></div>
+              </div>
               <span class="vf vf--tl"></span><span class="vf vf--tr"></span><span class="vf vf--bl"></span><span class="vf vf--br"></span>
-              <div class="stage-meta stage-meta--top mono"><span>RAW / DEVELOP</span><span data-iso>ISO 400</span></div>
+              <div class="zoom-readout mono" data-zoom-readout aria-hidden="true">100%</div>
+              <div class="stage-meta stage-meta--top mono"><span>RAW / DEVELOP</span><button class="compare-hold" data-original-hold aria-label="Hold to see the original photograph">HOLD TO COMPARE</button><span data-iso>ISO 400</span></div>
               <div class="stage-meta stage-meta--bottom mono"><span>35 MM</span><span>f / 2.8</span></div>
               <div class="exposure-meter" aria-label="TTL exposure balance">
                 <span class="exposure-meter__label mono">TTL</span>
@@ -51,39 +62,49 @@
               <p data-recipe>Warm negative · lifted black · fine grain</p>
               <div class="develop-status">
                 <span class="mono" data-recipe-id>IF-0001</span>
-                <div class="develop-actions" aria-label="Develop history">
-                  <button data-undo disabled aria-label="Undo last develop">UNDO</button>
-                  <button data-redo disabled aria-label="Redo develop">REDO</button>
-                  <button data-save-develop>SAVE DEVELOP</button>
-                </div>
               </div>
             </div>
           </div>
 
           <div class="lab-toolbar" role="toolbar" aria-label="Film controls">
-            <button class="tool" data-inspect><span class="mono">COMPARE</span>Inspect</button>
-            <button class="tool" data-more><span class="mono">DNA ±</span>More like this</button>
-            <button class="reroll" data-reroll><span>∞</span> Reroll</button>
-            <button class="tool" data-six><span class="mono">8 × 35</span>Generate eight</button>
-            <button class="tool" data-roll><span class="mono">SERIES</span>Roll</button>
-            <button class="tool" data-controls aria-controls="develop-controls" aria-expanded="false"><span class="mono">ADJUST</span>Controls</button>
-            <button class="tool" data-export aria-haspopup="dialog"><span class="mono">JPG / XMP</span>Export</button>
+            <button class="tool" data-undo disabled aria-label="Undo last develop" title="Undo">Undo</button>
+            <button class="tool" data-redo disabled aria-label="Redo develop" title="Redo">Redo</button>
+            <button class="tool" data-inspect title="Open before/after proof view">Inspect</button>
+            <button class="tool" data-more title="Reroll a nearby variation, keeping the current character">More like this</button>
+            <button class="tool reroll" data-reroll title="Reroll (R)">Reroll<span class="key-hint" aria-hidden="true">R</span></button>
+            <button class="tool" data-six title="Generate eight alternate looks to choose from">Generate eight</button>
+            <button class="tool" data-roll title="Apply this look across multiple frames">Roll</button>
+            <button class="tool" data-controls aria-controls="develop-controls" aria-expanded="false" title="Open adjustments">Controls</button>
+            <button class="tool" data-export aria-haspopup="dialog" title="Export the developed photo or an XMP">Export</button>
           </div>
 
           <aside class="controls-panel" id="develop-controls" data-controls-panel aria-hidden="true" aria-labelledby="controls-title" inert>
-            <div class="panel-head"><span id="controls-title">Adjustments</span><div class="panel-head__actions"><button class="panel-reset" data-reset-controls>Reset look</button><button data-close-controls aria-label="Close adjustments">Close</button></div></div>
-            <div class="develop-library">
-              <div><span>Saved develops</span><small>Reusable checkpoints for this roll.</small></div>
-              <div class="develop-list" data-develop-list><span class="develop-empty">No saved develops</span></div>
+            <div class="panel-head">
+              <span id="controls-title">Adjustments</span>
+              <div class="panel-tabs" role="tablist" aria-label="Adjustment groups">
+                <button type="button" class="panel-tab is-active" role="tab" aria-selected="true" aria-controls="control-list" data-panel-tab="basic">Basic</button>
+                <button type="button" class="panel-tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="control-list" data-panel-tab="film">Film</button>
+              </div>
+              <button class="panel-close" data-close-controls aria-label="Close adjustments">Close</button>
             </div>
-            <div class="control-list" data-control-list></div>
-            <div class="panel-note">Double-click a slider to reset. Locked values survive reroll.</div>
+            <div class="panel-body" data-panel-body>
+              <div class="develop-library">
+                <div><span>Saved develops</span><small>Reusable checkpoints for this roll.</small></div>
+                <div class="develop-list" data-develop-list><span class="develop-empty">No saved develops</span></div>
+              </div>
+              <div class="control-list" id="control-list" role="tabpanel" aria-labelledby="controls-title" data-control-list></div>
+              <div class="panel-note">Double-click a slider to reset. Locked values survive reroll.</div>
+            </div>
+            <div class="panel-footer">
+              <button class="panel-reset" data-reset-controls>Reset look</button>
+              <button class="panel-save" data-save-develop>Save develop</button>
+            </div>
           </aside>
         </section>
 
         <div class="export-panel" data-export-panel aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="export-title" inert>
           <div class="export-panel__card">
-            <div class="panel-head"><span class="mono" id="export-title">EXPORT FRAME</span><button data-close-export aria-label="Close export menu">×</button></div>
+            <div class="panel-head"><span class="mono" id="export-title">EXPORT FRAME</span><button class="panel-close" data-close-export aria-label="Close export menu">Close</button></div>
             <div class="export-summary">
               <div><span class="mono">CURRENT DEVELOP</span><strong data-export-name>Portra 400 / Soft Print</strong></div>
               <div><span class="mono">PHOTO SIZE</span><strong data-export-size>Reading original…</strong></div>
@@ -103,7 +124,7 @@
         <div class="inspect-panel" data-inspect-panel aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="inspect-title" inert>
           <div class="inspect-head">
             <div><span class="mono">PROOF / 01</span><h2 id="inspect-title">Inspect develop</h2></div>
-            <div class="inspect-tools"><button data-original-hold>HOLD ORIGINAL</button><button data-zoom="50">50%</button><button data-zoom="100">100%</button><button data-zoom="200">200%</button><button data-close-inspect aria-label="Close inspect mode">CLOSE</button></div>
+            <div class="inspect-tools"><button data-original-hold>Hold original</button><button data-zoom="50">50%</button><button data-zoom="100">100%</button><button data-zoom="200">200%</button><button class="panel-close" data-close-inspect aria-label="Close inspect mode">Close</button></div>
           </div>
           <div class="inspect-workspace">
             <div class="inspect-viewport" data-inspect-viewport data-zoom="50">
@@ -123,11 +144,11 @@
         </div>
 
         <div class="roll-panel" data-roll-panel aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="roll-title" inert>
-          <div class="roll-head"><div><span class="mono">ROLL / SERIES</span><h2 id="roll-title">One look. Every frame.</h2></div><button data-close-roll aria-label="Close roll workspace">CLOSE</button></div>
+          <div class="roll-head"><div><span class="mono">ROLL / SERIES</span><h2 id="roll-title">One look. Every frame.</h2></div><button class="panel-close" data-close-roll aria-label="Close roll workspace">Close</button></div>
           <div class="roll-body">
             <aside class="roll-sidebar">
-              <label class="roll-add"><input type="file" multiple accept="image/jpeg,image/png,image/webp" data-roll-input hidden /><span>ADD FRAMES</span><small>JPG / PNG / WEBP · UP TO 100</small></label>
-              <div class="roll-current"><span class="mono" data-roll-current>FRAME 01 / 01</span><button data-set-reference>SET AS REFERENCE</button></div>
+              <label class="roll-add"><input type="file" multiple accept="image/jpeg,image/png,image/webp" data-roll-input hidden /><span>Add frames</span><small>JPG / PNG / WEBP · UP TO 100</small></label>
+              <div class="roll-current"><span class="mono" data-roll-current>FRAME 01 / 01</span><button class="text-command" data-set-reference>Set as reference</button></div>
               <p>Exposure and white balance are read per frame while the film recipe stays locked.</p>
             </aside>
             <div class="roll-list" data-roll-list></div>
@@ -135,7 +156,7 @@
         </div>
 
         <div class="contact-sheet" data-contact aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="contact-title" inert>
-          <div class="contact-head"><span class="mono" id="contact-title">CONTACT SHEET / 08 EXP</span><button data-close-contact>RETURN TO FRAME</button></div>
+          <div class="contact-head"><span class="mono" id="contact-title">CONTACT SHEET / 08 EXP</span><button class="text-command text-command--accent" data-close-contact>Return to frame</button></div>
           <div class="contact-grid" data-contact-grid></div>
         </div>
 

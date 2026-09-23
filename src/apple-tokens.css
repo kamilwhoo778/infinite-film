@@ -25,6 +25,15 @@
   --space-6: 1.25rem;
   --space-7: 1.5rem;
   --space-8: 2rem;
+  /* Working-UI type scale: the editor's tools, panels and dialogs draw from these six
+     sizes only. Editorial display type (headlines, preset identity) stays outside this
+     scale — it is deliberately fluid/one-off per section, not part of the app chrome. */
+  --ui-2xs: 11px;
+  --ui-xs: 12px;
+  --ui-sm: 13px;
+  --ui-md: 14px;
+  --ui-lg: 16px;
+  --ui-xl: 20px;
   --tracking-tight: -.022em;
   --tracking-snug: -.014em;
   --tracking-normal: 0;
