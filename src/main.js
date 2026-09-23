@@ -367,36 +367,20 @@ function downloadBlob(blob, filename) {
 }
 
 function initHome(container) {
-  document.body.dataset.theme = 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#e9e7df');
-  const intro = container.querySelector('.intro');
-  const seen = sessionStorage.getItem('if-intro');
+  document.body.dataset.theme = 'dark';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0b0c0b');
 
-  if (intro) {
-    if (seen) intro.remove();
-    else {
-      sessionStorage.setItem('if-intro', '1');
-      const count = intro.querySelector('.intro-count');
-      const counter = { value: 0 };
-      gsap.timeline({ onComplete: () => intro.remove() })
-        .to(counter, { value: 3, duration: .75, snap: 'value', ease: 'steps(3)', onUpdate: () => count.textContent = String(counter.value).padStart(2, '0') })
-        .fromTo('.intro-word span', { yPercent: 105 }, { yPercent: 0, stagger: .1, duration: .7, ease: 'power4.out' }, .3)
-        .to('.shutter--top', { yPercent: -100, duration: .65, ease: 'power4.inOut' }, 1.15)
-        .to('.shutter--bottom', { yPercent: 100, duration: .65, ease: 'power4.inOut' }, 1.15)
-        .to(intro, { autoAlpha: 0, duration: .1 }, 1.75);
-    }
-  }
-
-  // Same frame, run through four real presets from the lab (same tone curve + filter chain
-  // the editor uses) — a real demonstration of range instead of a described-but-unshown list.
-  const dnaGrid = container.querySelector('[data-dna-grid]');
-  if (dnaGrid) {
-    const showcaseIndexes = [0, 6, 4, 5];
-    dnaGrid.innerHTML = showcaseIndexes.map((lookIndex, tileIndex) => {
+  // The landing contact sheet is rendered by the same development pipeline as the lab.
+  const filmStrip = container.querySelector('[data-film-strip]');
+  if (filmStrip) {
+    const showcaseIndexes = [1, 6, 0, 4, 5];
+    filmStrip.innerHTML = showcaseIndexes.map((lookIndex, frameIndex) => {
       const look = looks[lookIndex];
-      return `<figure class="dna-tile">
+      const shortName = look.name.split(' / ')[0];
+      const treatment = look.name.split(' / ')[1];
+      return `<figure class="home-film-frame${frameIndex === 2 ? ' is-active' : ''}">
         <svg class="film-filter-defs" aria-hidden="true" focusable="false">
-          <filter id="dna-curve-${tileIndex}" color-interpolation-filters="sRGB">
+          <filter id="home-curve-${frameIndex}" color-interpolation-filters="sRGB">
             <feComponentTransfer>
               <feFuncR type="table" tableValues="0 1" data-curve-r />
               <feFuncG type="table" tableValues="0 1" data-curve-g />
@@ -404,42 +388,45 @@ function initHome(container) {
             </feComponentTransfer>
           </filter>
         </svg>
-        <div class="dna-tile__frame">
-          <img src="${samplePhoto}" alt="Sample photograph developed with the ${look.name} preset" data-dna-photo="${tileIndex}" />
-          <div class="dna-tile__grain" aria-hidden="true"></div>
+        <div class="home-film-frame__image">
+          <img src="${samplePhoto}" alt="The same photograph developed as ${look.name}" data-film-photo="${frameIndex}" />
+          <div class="home-film-frame__grain" aria-hidden="true"></div>
+          <span class="home-film-frame__iso">ISO ${look.iso}</span>
         </div>
-        <figcaption><strong>${look.name}</strong><span>${look.recipe}</span></figcaption>
+        <figcaption><strong>${shortName}</strong><span>${treatment}</span></figcaption>
       </figure>`;
     }).join('');
-    showcaseIndexes.forEach((lookIndex, tileIndex) => {
+    showcaseIndexes.forEach((lookIndex, frameIndex) => {
       const look = looks[lookIndex];
       const style = buildFilmStyle(look);
       const toneCurve = buildToneCurve(style.curve);
-      const filterRoot = dnaGrid.querySelector(`#dna-curve-${tileIndex}`);
+      const filterRoot = filmStrip.querySelector(`#home-curve-${frameIndex}`);
       filterRoot.querySelector('[data-curve-r]').setAttribute('tableValues', toneCurve.svgTables.r);
       filterRoot.querySelector('[data-curve-g]').setAttribute('tableValues', toneCurve.svgTables.g);
       filterRoot.querySelector('[data-curve-b]').setAttribute('tableValues', toneCurve.svgTables.b);
-      dnaGrid.querySelector(`[data-dna-photo="${tileIndex}"]`).style.filter = `${style.filter} url(#dna-curve-${tileIndex})`;
+      filmStrip.querySelector(`[data-film-photo="${frameIndex}"]`).style.filter = `${style.filter} url(#home-curve-${frameIndex})`;
     });
   }
 
+  const proofPhoto = container.querySelector('[data-proof-photo]');
+  if (proofPhoto) {
+    const style = buildFilmStyle(looks[0]);
+    const toneCurve = buildToneCurve(style.curve);
+    container.querySelector('[data-proof-curve-r]').setAttribute('tableValues', toneCurve.svgTables.r);
+    container.querySelector('[data-proof-curve-g]').setAttribute('tableValues', toneCurve.svgTables.g);
+    container.querySelector('[data-proof-curve-b]').setAttribute('tableValues', toneCurve.svgTables.b);
+    proofPhoto.style.filter = `${style.filter} url(#home-proof-curve)`;
+  }
+
   {
-    gsap.fromTo(container.querySelectorAll('.hero-line'), { yPercent: 108 }, { yPercent: 0, duration: 1.05, stagger: .09, ease: 'power4.out', delay: seen ? .1 : 1.65 });
-    gsap.fromTo(container.querySelectorAll('.hero-kicker,.hero-foot,.hero-index'), { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .75, stagger: .08, ease: 'power3.out', delay: seen ? .35 : 1.9 });
-    gsap.to('.hero-line--a', { xPercent: -7, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: .65 } });
-    gsap.to('.hero-line--b', { xPercent: 6, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: .65 } });
-    gsap.fromTo('.frame-image', { scale: 1.12, xPercent: -2 }, { scale: 1, xPercent: 0, ease: 'none', scrollTrigger: { trigger: '.feature-frame', start: 'top bottom', end: 'center center', scrub: .8 } });
-    gsap.fromTo('.frame-caption > *', { y: 42, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .85, stagger: .09, ease: 'power4.out', scrollTrigger: { trigger: '.frame-caption', start: 'top 82%', once: true } });
-    gsap.fromTo('.manifesto-copy', { yPercent: 22, rotation: .6 }, { yPercent: 0, rotation: 0, ease: 'none', scrollTrigger: { trigger: '.manifesto', start: 'top 88%', end: 'center 54%', scrub: .75 } });
-    gsap.fromTo('.manifesto-label,.manifesto-aside', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .7, stagger: .12, ease: 'power3.out', scrollTrigger: { trigger: '.manifesto', start: 'top 70%', once: true } });
-    gsap.fromTo('.camera-story__main-image', { scale: 1.12, yPercent: -2 }, { scale: 1, yPercent: 0, ease: 'none', scrollTrigger: { trigger: '.camera-story__hero', start: 'top bottom', end: 'bottom top', scrub: .9 } });
-    gsap.fromTo('.camera-story__copy > *', { y: 34, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .9, stagger: .08, ease: 'power4.out', scrollTrigger: { trigger: '.camera-story__copy', start: 'top 76%', once: true } });
-    gsap.fromTo('.dna-tile', { y: 34, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .75, stagger: .09, ease: 'power4.out', scrollTrigger: { trigger: '.dna-grid', start: 'top 82%', once: true } });
-    gsap.fromTo('.brand-signature__heading > *', { y: 48, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .9, stagger: .1, ease: 'power4.out', scrollTrigger: { trigger: '.brand-signature__heading', start: 'top 78%', once: true } });
-    gsap.fromTo('.brand-signature__loop', { scale: .82, rotation: 5, xPercent: 6 }, { scale: 1, rotation: 0, xPercent: 0, ease: 'none', scrollTrigger: { trigger: '.brand-signature__field', start: 'top bottom', end: 'center center', scrub: .85 } });
-    gsap.fromTo('.emulsion-band img', { xPercent: -5, scale: 1.12 }, { xPercent: 5, scale: 1.12, ease: 'none', scrollTrigger: { trigger: '.emulsion-band', start: 'top bottom', end: 'bottom top', scrub: .7 } });
-    gsap.fromTo('.drop-zone', { clipPath: 'inset(0 49%)' }, { clipPath: 'inset(0 0%)', duration: 1.05, ease: 'power4.inOut', scrollTrigger: { trigger: '.upload-section', start: 'top 68%', once: true } });
-    gsap.fromTo('.drop-zone h2 span', { yPercent: 105, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: .8, stagger: .08, ease: 'power4.out', scrollTrigger: { trigger: '.upload-section', start: 'top 60%', once: true } });
+    gsap.fromTo(container.querySelectorAll('.home-title__line'), { yPercent: 110 }, { yPercent: 0, duration: 1.05, stagger: .08, ease: 'power4.out', delay: .08 });
+    gsap.fromTo(container.querySelectorAll('.home-eyebrow,.home-intro,.home-actions'), { y: 16, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .7, stagger: .08, ease: 'power3.out', delay: .28 });
+    gsap.fromTo(container.querySelectorAll('.home-film-frame'), { y: 42, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .9, stagger: .065, ease: 'power4.out', delay: .4 });
+    gsap.to('.home-title__line--first', { xPercent: -4, ease: 'none', scrollTrigger: { trigger: '.home-hero', start: 'top top', end: 'bottom top', scrub: .65 } });
+    gsap.fromTo('.home-editor', { y: 70 }, { y: -18, ease: 'none', scrollTrigger: { trigger: '.home-product', start: 'top bottom', end: 'bottom top', scrub: .8 } });
+    gsap.fromTo('.home-specs > div', { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .65, stagger: .09, ease: 'power3.out', scrollTrigger: { trigger: '.home-specs', start: 'top 86%', once: true } });
+    gsap.fromTo('.home-method > *', { y: 36, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .8, stagger: .12, ease: 'power4.out', scrollTrigger: { trigger: '.home-method', start: 'top 78%', once: true } });
+    gsap.fromTo('.home-upload__zone > *', { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .75, stagger: .07, ease: 'power3.out', scrollTrigger: { trigger: '.home-upload', start: 'top 72%', once: true } });
   }
 
   const scrollBtn = container.querySelector('[data-scroll-to-upload]');

@@ -3,106 +3,86 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#e9e7df" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2311110f'/%3E%3Ctext x='6' y='23' fill='%23f13c23' font-size='22'%3E∞%3C/text%3E%3C/svg%3E" />
-    <meta name="description" content="Infinite Film — an endless roll of Lightroom-ready film looks." />
+    <meta name="theme-color" content="#0b0c0b" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0c0b'/%3E%3Ctext x='6' y='23' fill='%23ff5a36' font-size='22'%3E∞%3C/text%3E%3C/svg%3E" />
+    <meta name="description" content="Infinite Film turns one photograph into a repeatable, Lightroom-ready film language." />
     <title>Infinite Film — Digital Film Lab</title>
   </head>
-  <body data-theme="light">
+  <body data-theme="dark">
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="page-transition" aria-hidden="true"><div class="transition-mark">IF<span>∞</span></div></div>
     <div data-barba="wrapper">
-      <main id="main" data-barba="container" data-barba-namespace="home">
-        <div class="intro" aria-hidden="true">
-          <div class="intro-top"><span>INFINITE FILM</span><span>DIGITAL LAB / 35MM</span></div>
-          <div class="intro-count">00</div>
-          <div class="intro-word"><span>INFINITE</span><span>FILM</span></div>
-          <div class="shutter shutter--top"></div><div class="shutter shutter--bottom"></div>
-        </div>
-
-        <header class="site-header">
-          <a class="wordmark" href="/" aria-label="Infinite Film home"><span>IF</span><b>∞</b></a>
-          <div class="header-meta">DIGITAL FILM LAB<br>PRG / 2026</div>
-          <nav aria-label="Primary"><a href="#process">Process</a><a href="/lab.html">Enter lab</a></nav>
+      <main id="main" class="home-page" data-barba="container" data-barba-namespace="home">
+        <header class="home-nav">
+          <a class="home-brand" href="/" aria-label="Infinite Film home"><b>IF<span>∞</span></b><span>Infinite Film</span></a>
+          <nav aria-label="Primary"><a href="#process">Process</a><a href="#film-library">Film library</a></nav>
+          <a class="home-enter" href="/lab.html">Enter the lab</a>
         </header>
 
-        <section class="hero" aria-labelledby="hero-title">
-          <div class="hero-kicker mono">INFINITE FILM / ROLL 001</div>
-          <h1 id="hero-title" class="hero-title">
-            <span class="line-mask"><span class="hero-line hero-line--a">MAKE IT</span></span>
-            <span class="line-mask"><span class="hero-line hero-line--b">FEEL LIKE</span></span>
-            <span class="line-mask"><span class="hero-line hero-line--c">FILM</span></span>
-          </h1>
-          <div class="hero-foot">
-            <p>An endless roll of considered, film-inspired looks.<br>Built for photographs. Finished for Lightroom.</p>
-            <button class="text-link" data-scroll-to-upload>Load a frame</button>
+        <section class="home-hero" aria-labelledby="hero-title">
+          <div class="home-hero__copy">
+            <p class="home-eyebrow">Digital film lab / Prague</p>
+            <h1 id="hero-title" class="home-title">
+              <span class="home-title__mask"><span class="home-title__line home-title__line--first">Your light.</span></span>
+              <span class="home-title__mask"><span class="home-title__line">Your film.</span></span>
+            </h1>
+            <p class="home-intro">Turn one photograph into a repeatable film language. Refine the response, then carry it across the whole roll.</p>
+            <div class="home-actions"><button class="home-primary-action" type="button" data-scroll-to-upload>Load a frame</button><a href="#process">See the process</a></div>
+          </div>
+
+          <div id="film-library" class="home-film-strip" data-film-strip aria-label="Five film responses applied to the same photograph"></div>
+
+          <div class="home-hero__proof" aria-label="Product capabilities">
+            <strong>Eight film responses. One controlled system.</strong>
+            <span>Photo export</span><span>Lightroom XMP</span><span>Non-destructive control</span>
           </div>
         </section>
 
-        <section class="feature-frame" aria-label="Featured film look">
-          <div class="frame-image-wrap">
-            <img src="/assets/editorial-film.png" alt="Woman in black walking through a modernist concrete plaza" class="frame-image" />
-            <div class="frame-badge mono">PORTRA 400<br>35 MM</div>
-            <div class="frame-counter mono">024 / 036</div>
+        <section id="process" class="home-product" aria-labelledby="product-title">
+          <div class="home-product__copy">
+            <p class="home-section-label">The digital darkroom</p>
+            <h2 id="product-title">A look you can repeat.</h2>
+            <p>Start with a considered response, then tune the decisions that matter: density, temperature, grain, bloom and halation. The result stays yours—on the photograph and in Lightroom.</p>
+            <dl class="home-specs"><div><dt>01</dt><dd>Choose a response</dd></div><div><dt>02</dt><dd>Develop with restraint</dd></div><div><dt>03</dt><dd>Export the frame or XMP</dd></div></dl>
           </div>
-          <div class="frame-caption">
-            <span class="mono">CURRENT MEMORY</span>
-            <h2>Sunday in<br>Lisbon</h2>
-            <p>Warm negative / lifted black / restrained halation</p>
-          </div>
-        </section>
 
-        <section id="process" class="manifesto">
-          <div class="manifesto-label mono">02 — THE PRINCIPLE</div>
-          <p class="manifesto-copy">Not another filter pack.<br><em>A living film stock</em> that learns the shape of your photograph.</p>
-          <div class="manifesto-aside mono">CONTROLLED RANDOMNESS<br>REAL XMP OUTPUT<br>INFINITE EXPOSURES</div>
-        </section>
-
-        <section class="camera-story" aria-labelledby="camera-story-title">
-          <div class="camera-story__hero">
-            <img class="camera-story__main-image" src="/assets/mechanical-camera-editorial.webp" alt="Unbranded mechanical 35mm camera beside a developed film strip" loading="lazy" />
-            <div class="camera-story__copy">
-              <span class="mono">03 — MECHANICAL MEMORY</span>
-              <h2 id="camera-story-title">THE CAMERA<br>REMEMBERS.</h2>
-              <p>Built around the useful rituals of film: meter, advance, expose, remember.</p>
-              <div class="camera-spec mono"><span>35 MM</span><span>MANUAL ADVANCE</span><span>∞ ROLLS</span></div>
+          <div class="home-editor" aria-label="Preview of the Infinite Film editor">
+            <div class="home-editor__bar"><span>IF∞ / Develop</span><span>Portra 400</span></div>
+            <div class="home-editor__workspace">
+              <div class="home-editor__photo">
+                <svg class="film-filter-defs" aria-hidden="true" focusable="false"><filter id="home-proof-curve" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0 1" data-proof-curve-r /><feFuncG type="table" tableValues="0 1" data-proof-curve-g /><feFuncB type="table" tableValues="0 1" data-proof-curve-b /></feComponentTransfer></filter></svg>
+                <img src="/assets/editorial-film.png" alt="Portra-inspired development preview in the Infinite Film editor" data-proof-photo />
+                <span>35 mm</span><span>ISO 400</span>
+              </div>
+              <div class="home-editor__controls">
+                <div class="home-editor__heading"><span>Adjustments</span><span>Reset</span></div>
+                <div class="home-control"><span>Color density</span><b>58%</b><i style="--value:58%"></i></div>
+                <div class="home-control"><span>Exposure</span><b>+0.0</b><i style="--value:50%"></i></div>
+                <div class="home-control"><span>Grain</span><b>25%</b><i style="--value:25%"></i></div>
+                <div class="home-control"><span>Temperature</span><b>Warm +13</b><i style="--value:72%"></i></div>
+                <div class="home-control"><span>Highlight bloom</span><b>36%</b><i style="--value:36%"></i></div>
+              </div>
             </div>
+            <div class="home-editor__tools"><span>Inspect</span><span>Reroll</span><span>Controls</span><span>Export</span></div>
           </div>
         </section>
 
-        <section class="dna" aria-label="Film look showcase">
-          <div class="dna-head"><span class="mono">04 — FILM DNA</span><p>Same frame, four real presets from the lab — not mockups.</p></div>
-          <div class="dna-grid" data-dna-grid></div>
+        <section class="home-method" aria-labelledby="method-title">
+          <div><p class="home-section-label">Built like a photographic tool</p><h2 id="method-title">Fewer effects.<br>Better decisions.</h2></div>
+          <div class="home-method__text"><p>Every response begins with a tonal curve, color separation and film-format grain—not a novelty overlay. Controls use photographic language and remain reversible.</p><p>One frame can become a finished photograph, a reusable Lightroom preset, or the starting point for a complete roll.</p></div>
         </section>
 
-        <section class="brand-signature" aria-labelledby="signature-title">
-          <div class="emulsion-band">
-            <img src="/assets/emulsion-light-leak.webp" alt="Abstract amber analog film exposure" loading="lazy" />
-            <span class="mono">05 — SIGNATURE EXPOSURE</span>
-            <span class="mono">EMULSION / LIGHT / TIME</span>
-          </div>
-          <div class="brand-signature__field">
-            <div class="brand-signature__heading">
-              <span class="mono">THE ENDLESS ROLL</span>
-              <h2 id="signature-title">ONE ROLL.<br><em>NO LAST FRAME.</em></h2>
-            </div>
-            <img class="brand-signature__loop" src="/assets/infinite-film-loop.webp" alt="A real 35mm film strip curled into an infinity symbol" loading="lazy" />
-            <div class="brand-signature__meta mono"><span>35 MM / COLOR NEGATIVE</span><span>FRAME ∞</span></div>
-          </div>
-        </section>
-
-        <section class="upload-section" id="upload">
-          <div class="upload-meta mono"><span>06 — LOAD FILM</span><span>JPG / PNG / WEBP · MAX 24 MB</span></div>
-          <div class="drop-zone" tabindex="0" role="button" aria-label="Upload a photograph" data-upload-zone>
+        <section class="home-upload" id="upload" aria-labelledby="upload-title">
+          <div class="home-upload__meta"><span>JPG / PNG / WEBP</span><span>Up to 24 MB</span></div>
+          <div class="home-upload__zone" tabindex="0" role="button" aria-label="Upload a photograph" data-upload-zone>
             <input type="file" accept="image/jpeg,image/png,image/webp" data-file-input hidden />
-            <h2><span>DROP</span><span>YOUR FRAME</span></h2>
-            <p>or click anywhere to load</p>
+            <p class="home-section-label">Your first exposure</p><h2 id="upload-title">Bring one frame.</h2><p>Choose a photograph and start developing in the lab.</p><span class="home-upload__button">Choose photograph</span>
           </div>
-          <p class="upload-feedback mono" data-upload-feedback role="status" aria-live="polite"></p>
-          <a class="demo-link" href="/lab.html" data-demo-link>Develop the demo frame</a>
+          <p class="home-upload__feedback" data-upload-feedback role="status" aria-live="polite"></p>
+          <a class="home-demo-link" href="/lab.html" data-demo-link>Or develop the demo frame</a>
         </section>
 
-        <footer><div class="footer-word">INFINITE<br>FILM</div><div class="footer-meta mono">EVERY FRAME<br>DESERVES A MEMORY</div><div class="footer-year mono">© 2026 / ∞</div></footer>
+        <footer class="home-footer"><a class="home-brand" href="/"><b>IF<span>∞</span></b><span>Infinite Film</span></a><p>Every frame deserves a memory.</p><span>Prague / 2026</span></footer>
       </main>
     </div>
     <script type="module" src="/src/main.js"></script>
