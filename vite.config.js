@@ -6,7 +6,9 @@ export default defineConfig({
     rollupOptions: {
       input: {
         home: resolve(import.meta.dirname, 'index.html'),
-        lab: resolve(import.meta.dirname, 'lab.html')
+        lab: resolve(import.meta.dirname, 'lab.html'),
+        process: resolve(import.meta.dirname, 'process.html'),
+        filmLibrary: resolve(import.meta.dirname, 'film-library.html')
       }
     }
   }

@@ -39,7 +39,7 @@ test('landing hierarchy is readable and scroll produces visible GSAP motion', as
   expect(ctaType.size).toBeGreaterThanOrEqual(14);
   expect(ctaType.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('[data-film-strip] .home-film-frame')).toHaveCount(5);
-  await expect(page.locator('.home-editor')).toBeVisible();
+  await expect(callToAction).toHaveCSS('background-color', 'rgb(255, 91, 56)');
 
   const heroLine = page.locator('.home-title__line--first');
   const before = await heroLine.evaluate(element => getComputedStyle(element).transform);
@@ -74,4 +74,16 @@ test('Velvia showcase remains vivid without crushing the source tonality', async
 
   expect(developed.tonalSpread / original.tonalSpread).toBeLessThanOrEqual(1.16);
   expect(developed.meanChroma / original.meanChroma).toBeLessThanOrEqual(1.45);
+});
+
+test('process and film library are real standalone pages', async ({ page }) => {
+  await page.goto('/process.html');
+  await expect(page).toHaveURL(/process\.html$/);
+  await expect(page.getByRole('heading', { name: /One frame/i })).toBeVisible();
+  await expect(page.locator('.process-sequence article')).toHaveCount(3);
+
+  await page.goto('/film-library.html');
+  await expect(page).toHaveURL(/film-library\.html$/);
+  await expect(page.locator('.library-look')).toHaveCount(8);
+  await expect(page.locator('body')).not.toContainText(/ISO\s?\d/i);
 });

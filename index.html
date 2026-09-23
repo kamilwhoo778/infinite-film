@@ -15,69 +15,24 @@
       <main id="main" class="home-page" data-barba="container" data-barba-namespace="home">
         <header class="home-nav">
           <a class="home-brand" href="/" aria-label="Infinite Film home"><b>IF<span>∞</span></b><span>Infinite Film</span></a>
-          <nav aria-label="Primary"><a href="#process">Process</a><a href="#film-library">Film library</a></nav>
-          <a class="home-enter" href="/lab.html">Enter the lab</a>
+          <nav aria-label="Primary"><a href="/process.html">Process</a><a href="/film-library.html">Film library</a></nav>
+          <a class="home-enter" href="/lab.html" data-demo-link>Enter the lab</a>
         </header>
 
         <section class="home-hero" aria-labelledby="hero-title">
           <div class="home-hero__copy">
-            <h1 id="hero-title" class="home-title">
-              <span class="home-title__mask"><span class="home-title__line home-title__line--first">Your light.</span></span>
-              <span class="home-title__mask"><span class="home-title__line">Your film.</span></span>
-            </h1>
+            <h1 id="hero-title" class="home-title"><span class="home-title__mask"><span class="home-title__line home-title__line--first">Your light.</span></span><span class="home-title__mask"><span class="home-title__line">Your film.</span></span></h1>
             <p class="home-intro">Turn one photograph into a repeatable film language. Refine the response, then carry it across the whole roll.</p>
-            <div class="home-actions"><button class="home-primary-action" type="button" data-scroll-to-upload>Load a frame</button><a href="#process">See the process</a></div>
+            <div class="home-actions">
+              <input type="file" accept="image/jpeg,image/png,image/webp" data-file-input hidden />
+              <button class="home-primary-action" type="button" data-upload-zone data-scroll-to-upload>Upload a photograph</button>
+              <a href="/process.html">See the process</a>
+            </div>
+            <p class="home-upload__feedback" data-upload-feedback role="status" aria-live="polite"></p>
           </div>
 
           <div id="film-library" class="home-film-strip" data-film-strip aria-label="Five film responses applied to the same photograph"></div>
-
-          <div class="home-hero__proof" aria-label="Product capabilities">
-            <strong>Eight film responses. One controlled system.</strong>
-            <span>Infinite Film</span>
-          </div>
-        </section>
-
-        <section id="process" class="home-product" aria-labelledby="product-title">
-          <div class="home-product__copy">
-            <p class="home-section-label">The digital darkroom</p>
-            <h2 id="product-title">A look you can repeat.</h2>
-            <p>Start with a considered response, then tune the decisions that matter: density, temperature, grain, bloom and halation. The result stays yours—on the photograph and in Lightroom.</p>
-            <dl class="home-specs"><div><dt>01</dt><dd>Choose a response</dd></div><div><dt>02</dt><dd>Develop with restraint</dd></div><div><dt>03</dt><dd>Export the frame or XMP</dd></div></dl>
-          </div>
-
-          <div class="home-editor" aria-label="Preview of the Infinite Film editor">
-            <div class="home-editor__bar"><span>IF∞ / Develop</span><span>Portra 400</span></div>
-            <div class="home-editor__workspace">
-              <div class="home-editor__photo">
-                <svg class="film-filter-defs" aria-hidden="true" focusable="false"><filter id="home-proof-curve" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0 1" data-proof-curve-r /><feFuncG type="table" tableValues="0 1" data-proof-curve-g /><feFuncB type="table" tableValues="0 1" data-proof-curve-b /></feComponentTransfer></filter></svg>
-                <img src="/assets/editorial-film.png" alt="Portra-inspired development preview in the Infinite Film editor" data-proof-photo />
-              </div>
-              <div class="home-editor__controls">
-                <div class="home-editor__heading"><span>Adjustments</span><span>Reset</span></div>
-                <div class="home-control"><span>Color density</span><b>58%</b><i style="--value:58%"></i></div>
-                <div class="home-control"><span>Exposure</span><b>+0.0</b><i style="--value:50%"></i></div>
-                <div class="home-control"><span>Grain</span><b>25%</b><i style="--value:25%"></i></div>
-                <div class="home-control"><span>Temperature</span><b>Warm +13</b><i style="--value:72%"></i></div>
-                <div class="home-control"><span>Highlight bloom</span><b>36%</b><i style="--value:36%"></i></div>
-              </div>
-            </div>
-            <div class="home-editor__tools"><span>Inspect</span><span>Reroll</span><span>Controls</span><span>Export</span></div>
-          </div>
-        </section>
-
-        <section class="home-method" aria-labelledby="method-title">
-          <div><p class="home-section-label">Built like a photographic tool</p><h2 id="method-title">Fewer effects.<br>Better decisions.</h2></div>
-          <div class="home-method__text"><p>Every response begins with a tonal curve, color separation and film-format grain—not a novelty overlay. Controls use photographic language and remain reversible.</p><p>One frame can become a finished photograph, a reusable Lightroom preset, or the starting point for a complete roll.</p></div>
-        </section>
-
-        <section class="home-upload" id="upload" aria-labelledby="upload-title">
-          <div class="home-upload__meta"><span>JPG / PNG / WEBP</span><span>Up to 24 MB</span></div>
-          <div class="home-upload__zone" tabindex="0" role="button" aria-label="Upload a photograph" data-upload-zone>
-            <input type="file" accept="image/jpeg,image/png,image/webp" data-file-input hidden />
-            <p class="home-section-label">Your first exposure</p><h2 id="upload-title">Bring one frame.</h2><p>Choose a photograph and start developing in the lab.</p><span class="home-upload__button">Choose photograph</span>
-          </div>
-          <p class="home-upload__feedback" data-upload-feedback role="status" aria-live="polite"></p>
-          <a class="home-demo-link" href="/lab.html" data-demo-link>Or develop the demo frame</a>
+          <div class="home-hero__proof"><strong>Eight film responses. One controlled system.</strong><a href="/film-library.html">View the complete library</a></div>
         </section>
 
         <footer class="home-footer"><a class="home-brand" href="/"><b>IF<span>∞</span></b><span>Infinite Film</span></a><p>Every frame deserves a memory.</p></footer>

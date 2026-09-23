@@ -463,6 +463,40 @@ function initHome(container) {
   cleanup = () => ScrollTrigger.getAll().forEach(t => t.kill());
 }
 
+function initInfo(container) {
+  document.body.dataset.theme = 'dark';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0b0c0b');
+
+  const library = container.querySelector('[data-library-grid]');
+  if (library) {
+    library.innerHTML = looks.map((look, index) => `<figure class="library-look">
+      <svg class="film-filter-defs" aria-hidden="true" focusable="false"><filter id="library-curve-${index}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0 1" data-curve-r /><feFuncG type="table" tableValues="0 1" data-curve-g /><feFuncB type="table" tableValues="0 1" data-curve-b /></feComponentTransfer></filter></svg>
+      <div class="library-look__image"><img src="${samplePhoto}" alt="The sample photograph developed as ${look.name}" data-library-photo="${index}" /><div class="home-film-frame__grain" aria-hidden="true"></div></div>
+      <figcaption><strong>${look.name}</strong><p>${look.recipe}</p><a href="/lab.html" data-demo-link>Develop this response</a></figcaption>
+    </figure>`).join('');
+    looks.forEach((look, index) => {
+      const style = buildFilmStyle(look);
+      const curve = buildToneCurve(style.curve);
+      const filter = library.querySelector(`#library-curve-${index}`);
+      filter.querySelector('[data-curve-r]').setAttribute('tableValues', curve.svgTables.r);
+      filter.querySelector('[data-curve-g]').setAttribute('tableValues', curve.svgTables.g);
+      filter.querySelector('[data-curve-b]').setAttribute('tableValues', curve.svgTables.b);
+      library.querySelector(`[data-library-photo="${index}"]`).style.filter = `${style.filter} url(#library-curve-${index})`;
+    });
+  }
+
+  container.querySelectorAll('[data-demo-link]').forEach(link => link.addEventListener('click', () => {
+    sessionStorage.setItem('if-photo-mode', 'demo');
+    sessionStorage.removeItem('if-photo');
+    if (activePhotoUrl) { URL.revokeObjectURL(activePhotoUrl); activePhotoUrl = null; }
+    clearStoredPhoto();
+  }));
+
+  gsap.fromTo(container.querySelectorAll('.subpage-hero > *'), { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .8, stagger: .08, ease: 'power4.out' });
+  gsap.fromTo(container.querySelectorAll('.process-sequence article,.library-look'), { y: 34, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .75, stagger: .06, ease: 'power3.out', delay: .2 });
+  cleanup = () => ScrollTrigger.getAll().forEach(trigger => trigger.kill());
+}
+
 function buildControls(container, state, applyLook) {
   const list = container.querySelector('[data-control-list]');
   const activeTab = container.querySelector('[data-panel-tab].is-active')?.dataset.panelTab || 'basic';
@@ -1012,6 +1046,8 @@ barba.init({
     },
     async enter({ next }) {
       window.scrollTo(0,0);
+      const nextTitle = new DOMParser().parseFromString(next.html, 'text/html').title;
+      if (nextTitle) document.title = nextTitle;
       const curtain = document.querySelector('.page-transition');
       await gsap.to(curtain, { yPercent: -100, duration: .58, ease: 'power4.inOut', onComplete: () => gsap.set(curtain, { display: 'none', yPercent: 100 }) });
       initPage(next.container);
@@ -1021,6 +1057,7 @@ barba.init({
 
 function initPage(container) {
   if (container.dataset.barbaNamespace === 'home') initHome(container);
+  if (container.dataset.barbaNamespace === 'info') initInfo(container);
   if (container.dataset.barbaNamespace === 'lab') initLab(container);
 }
 
