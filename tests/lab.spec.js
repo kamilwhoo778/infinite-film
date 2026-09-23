@@ -38,15 +38,37 @@ test('mobile lab fits and exposes clear photo and preset exports', async ({ page
   await expect(page.locator('[data-export-xmp]')).toContainText('Export Lightroom interpretation');
 });
 
-test('modal panels own focus and return it to their opener', async ({ page }) => {
+test('adjustments dock beside the photograph without blocking the workspace', async ({ page }) => {
   await page.goto('/lab.html');
   const controlsTrigger = page.locator('[data-controls]');
   await controlsTrigger.click();
-  await expect(page.locator('[data-controls-panel]')).toHaveAttribute('role', 'dialog');
-  await expect(page.locator('[data-close-controls]')).toBeFocused();
-  await expect(page.locator('.lab')).toHaveAttribute('inert', '');
+  const panel = page.locator('[data-controls-panel]');
+  const photo = page.locator('.lab-photo-wrap');
+  await expect(panel).toHaveAttribute('aria-hidden', 'false');
+  await expect(controlsTrigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(photo).toBeVisible();
+  const desktopGeometry = await page.evaluate(() => {
+    const photoBox = document.querySelector('.lab-photo-wrap').getBoundingClientRect();
+    const panelBox = document.querySelector('[data-controls-panel]').getBoundingClientRect();
+    return { photoRight: photoBox.right, panelLeft: panelBox.left };
+  });
+  expect(desktopGeometry.photoRight).toBeLessThanOrEqual(desktopGeometry.panelLeft + 1);
   await page.keyboard.press('Escape');
   await expect(controlsTrigger).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await controlsTrigger.click();
+  const mobileGeometry = await page.evaluate(() => {
+    const photoBox = document.querySelector('.lab-photo-wrap').getBoundingClientRect();
+    const panelBox = document.querySelector('[data-controls-panel]').getBoundingClientRect();
+    return { photoBottom: photoBox.bottom, panelTop: panelBox.top, panelBottom: panelBox.bottom, viewportHeight: innerHeight };
+  });
+  expect(mobileGeometry.panelTop).toBeGreaterThanOrEqual(mobileGeometry.photoBottom - 1);
+  expect(mobileGeometry.panelBottom).toBeLessThanOrEqual(mobileGeometry.viewportHeight + 1);
+});
+
+test('modal panels own focus and return it to their opener', async ({ page }) => {
+  await page.goto('/lab.html');
 
   const exportTrigger = page.locator('[data-export]');
   await exportTrigger.click();

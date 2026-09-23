@@ -66,20 +66,20 @@
             <button class="reroll" data-reroll><span>∞</span> Reroll</button>
             <button class="tool" data-six><span class="mono">8 × 35</span>Generate eight</button>
             <button class="tool" data-roll><span class="mono">SERIES</span>Roll</button>
-            <button class="tool" data-controls><span class="mono">ADJUST</span>Controls</button>
+            <button class="tool" data-controls aria-controls="develop-controls" aria-expanded="false"><span class="mono">ADJUST</span>Controls</button>
             <button class="tool" data-export aria-haspopup="dialog"><span class="mono">JPG / XMP</span>Export</button>
           </div>
-        </section>
 
-        <div class="controls-panel" data-controls-panel aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="controls-title" inert>
-          <div class="panel-head"><span class="mono" id="controls-title">DEVELOPMENT CONTROLS</span><div class="panel-head__actions"><button class="panel-reset mono" data-reset-controls>RESET LOOK</button><button data-close-controls aria-label="Close controls">×</button></div></div>
-          <div class="develop-library">
-            <div><span class="mono">NAMED DEVELOPS</span><small>Checkpoints stay available after reload.</small></div>
-            <div class="develop-list" data-develop-list><span class="mono develop-empty">NO SAVED DEVELOPS</span></div>
-          </div>
-          <div class="control-list" data-control-list></div>
-          <div class="panel-note mono">DRAG TO DEVELOP · DOUBLE-CLICK A SLIDER TO RESET · LOCKED VALUES SURVIVE REROLL.</div>
-        </div>
+          <aside class="controls-panel" id="develop-controls" data-controls-panel aria-hidden="true" aria-labelledby="controls-title" inert>
+            <div class="panel-head"><span id="controls-title">Adjustments</span><div class="panel-head__actions"><button class="panel-reset" data-reset-controls>Reset look</button><button data-close-controls aria-label="Close adjustments">Close</button></div></div>
+            <div class="develop-library">
+              <div><span>Saved develops</span><small>Reusable checkpoints for this roll.</small></div>
+              <div class="develop-list" data-develop-list><span class="develop-empty">No saved develops</span></div>
+            </div>
+            <div class="control-list" data-control-list></div>
+            <div class="panel-note">Double-click a slider to reset. Locked values survive reroll.</div>
+          </aside>
+        </section>
 
         <div class="export-panel" data-export-panel aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="export-title" inert>
           <div class="export-panel__card">

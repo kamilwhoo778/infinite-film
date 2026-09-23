@@ -335,14 +335,14 @@ function initHome(container) {
 
 function buildControls(container, state, applyLook) {
   const list = container.querySelector('[data-control-list]');
-  list.innerHTML = controlDefinitions.map(({ label, help = '', group, format, min = 0, max = 100, step = 1 }, i) => `${group ? `<h3 class="control-group">${group}</h3>` : ''}<div class="control-row" data-control="${i}"><button class="lock ${state.locks[i] ? 'is-locked' : ''}" aria-label="${state.locks[i] ? 'Unlock' : 'Lock'} ${label}">${state.locks[i] ? '■' : '□'}</button><label for="range-${i}"><span>${label}</span>${help ? `<small>${help}</small>` : ''}</label><input id="range-${i}" type="range" min="${min}" max="${max}" step="${step}" value="${state.look.values[i]}" aria-valuetext="${format(state.look.values[i])}"/><output>${format(state.look.values[i])}</output></div>`).join('');
+  list.innerHTML = controlDefinitions.map(({ label, help = '', group, format, min = 0, max = 100, step = 1 }, i) => `${group ? `<h3 class="control-group">${group}</h3>` : ''}<div class="control-row" data-control="${i}"><button class="lock ${state.locks[i] ? 'is-locked' : ''}" aria-label="${state.locks[i] ? 'Unlock' : 'Lock'} ${label}">${state.locks[i] ? 'Locked' : 'Lock'}</button><label for="range-${i}"><span>${label}</span>${help ? `<small>${help}</small>` : ''}</label><input id="range-${i}" type="range" min="${min}" max="${max}" step="${step}" value="${state.look.values[i]}" aria-valuetext="${format(state.look.values[i])}"/><output>${format(state.look.values[i])}</output></div>`).join('');
   list.querySelectorAll('.control-row').forEach((row, i) => {
     const range = row.querySelector('input'); const output = row.querySelector('output'); const lock = row.querySelector('.lock');
     const update = value => { state.look.values[i] = +value; output.value = controlDefinitions[i].format(+value); range.setAttribute('aria-valuetext', output.value); applyLook(false); };
     range.addEventListener('input', () => update(range.value));
     range.addEventListener('change', () => state.checkpoint?.());
     range.addEventListener('dblclick', () => { range.value = state.baseValues[i]; update(range.value); showToast(`${controlDefinitions[i].label} RESET`); });
-    lock.addEventListener('click', () => { state.locks[i] = !state.locks[i]; lock.classList.toggle('is-locked'); lock.textContent = state.locks[i] ? '■' : '□'; lock.setAttribute('aria-label', `${state.locks[i] ? 'Unlock' : 'Lock'} ${controlDefinitions[i].label}`); showToast(state.locks[i] ? `${controlDefinitions[i].label} LOCKED` : `${controlDefinitions[i].label} RELEASED`); });
+    lock.addEventListener('click', () => { state.locks[i] = !state.locks[i]; lock.classList.toggle('is-locked'); lock.textContent = state.locks[i] ? 'Locked' : 'Lock'; lock.setAttribute('aria-label', `${state.locks[i] ? 'Unlock' : 'Lock'} ${controlDefinitions[i].label}`); showToast(state.locks[i] ? `${controlDefinitions[i].label} LOCKED` : `${controlDefinitions[i].label} RELEASED`); });
   });
 }
 
@@ -413,7 +413,7 @@ function initLab(container) {
     redoButton.disabled = state.historyIndex >= state.history.length - 1;
   };
   const renderDevelops = () => {
-    if (!state.develops.length) { developList.innerHTML = '<span class="mono develop-empty">NO SAVED DEVELOPS</span>'; return; }
+    if (!state.develops.length) { developList.innerHTML = '<span class="develop-empty">No saved develops</span>'; return; }
     developList.innerHTML = state.develops.map((develop, index) => `<button data-develop="${index}"><span>${develop.name}</span><small class="mono">${develop.id}</small></button>`).join('');
     developList.querySelectorAll('[data-develop]').forEach(button => button.addEventListener('click', () => {
       const develop = state.develops[+button.dataset.develop];
@@ -552,17 +552,27 @@ function initLab(container) {
   ['pointerup','pointerleave','keyup'].forEach(type => hold.addEventListener(type, hideOriginal));
 
   const panel = container.querySelector('[data-controls-panel]');
-  panel.addEventListener('keydown', trapModalFocus);
+  const controlsTrigger = container.querySelector('[data-controls]');
+  let controlsOpener = controlsTrigger;
   const openPanel = opener => {
-    activateModal(panel, opener, container.querySelector('[data-close-controls]'));
-    gsap.fromTo(panel, { transform: 'translateY(105%)' }, { transform: 'translateY(0%)', duration: .65, ease: 'power4.out', overwrite: true });
+    controlsOpener = opener || controlsTrigger;
+    labShell.dataset.controlsOpen = 'true';
+    panel.inert = false;
+    panel.setAttribute('aria-hidden', 'false');
+    controlsTrigger.setAttribute('aria-expanded', 'true');
+    gsap.fromTo(panel, { autoAlpha: 0, x: 18 }, { autoAlpha: 1, x: 0, duration: .28, ease: 'power2.out', overwrite: true, clearProps: 'transform,opacity,visibility' });
   };
   const closePanel = () => {
     if (panel.getAttribute('aria-hidden') === 'true') return;
-    gsap.to(panel, { transform: 'translateY(105%)', duration: .5, ease: 'power3.inOut', overwrite: true, onComplete: () => finishModalClose(panel) });
+    panel.setAttribute('aria-hidden', 'true');
+    panel.inert = true;
+    controlsTrigger.setAttribute('aria-expanded', 'false');
+    delete labShell.dataset.controlsOpen;
+    requestAnimationFrame(() => controlsOpener?.focus());
   };
-  container.querySelector('[data-controls]').addEventListener('click', event => openPanel(event.currentTarget));
+  controlsTrigger.addEventListener('click', event => panel.getAttribute('aria-hidden') === 'true' ? openPanel(event.currentTarget) : closePanel());
   container.querySelector('[data-close-controls]').addEventListener('click', closePanel);
+  panel.addEventListener('keydown', event => { if (event.key === 'Escape') closePanel(); });
   container.querySelector('[data-reset-controls]').addEventListener('click', () => {
     state.look.values = [...state.baseValues];
     state.checkpoint(); buildControls(container, state, render); render(false); showToast('LOOK RESET');
@@ -725,9 +735,9 @@ function initLab(container) {
     if (e.key === 'Escape') {
       if (activeModal === exportPanel) closeExport();
       else if (activeModal === contact) closeContact();
-      else if (activeModal === panel) closePanel();
       else if (activeModal === inspectPanel) closeInspect();
       else if (activeModal === rollPanel) closeRoll();
+      else if (panel.getAttribute('aria-hidden') === 'false') closePanel();
     }
   };
   window.addEventListener('keydown', key);
