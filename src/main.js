@@ -391,7 +391,6 @@ function initHome(container) {
         <div class="home-film-frame__image">
           <img src="${samplePhoto}" alt="The same photograph developed as ${look.name}" data-film-photo="${frameIndex}" />
           <div class="home-film-frame__grain" aria-hidden="true"></div>
-          <span class="home-film-frame__iso">ISO ${look.iso}</span>
         </div>
         <figcaption><strong>${shortName}</strong><span>${treatment}</span></figcaption>
       </figure>`;
@@ -420,7 +419,7 @@ function initHome(container) {
 
   {
     gsap.fromTo(container.querySelectorAll('.home-title__line'), { yPercent: 110 }, { yPercent: 0, duration: 1.05, stagger: .08, ease: 'power4.out', delay: .08 });
-    gsap.fromTo(container.querySelectorAll('.home-eyebrow,.home-intro,.home-actions'), { y: 16, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .7, stagger: .08, ease: 'power3.out', delay: .28 });
+    gsap.fromTo(container.querySelectorAll('.home-intro,.home-actions'), { y: 16, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .7, stagger: .08, ease: 'power3.out', delay: .28 });
     gsap.fromTo(container.querySelectorAll('.home-film-frame'), { y: 42, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .9, stagger: .065, ease: 'power4.out', delay: .4 });
     gsap.to('.home-title__line--first', { xPercent: -4, ease: 'none', scrollTrigger: { trigger: '.home-hero', start: 'top top', end: 'bottom top', scrub: .65 } });
     gsap.fromTo('.home-editor', { y: 70 }, { y: -18, ease: 'none', scrollTrigger: { trigger: '.home-product', start: 'top bottom', end: 'bottom top', scrub: .8 } });
