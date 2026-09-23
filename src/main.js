@@ -73,7 +73,7 @@ const looks = [
   { name: 'UltraMax 400 / Everyday', family: 'KODAK ULTRAMAX 400 — INSPIRED', recipe: 'Bright color · clean skin · high-speed snap', iso: 400, values: [76,48,50,30,66,60,48,70,28,86], grade: { contrast: 1.22, saturation: 1.2, brightness: 1.012, sepia: .035, hue: -1, shadow: '38 54 66', highlight: '255 214 156', bloom: .038, halation: .038 } },
   { name: 'Vision3 500T / Night Scan', family: 'KODAK VISION3 500T — INSPIRED', recipe: 'Tungsten balance · deep shadow detail · held highlight', iso: 500, values: [54,36,50,48,45,30,66,76,30,86], grade: { contrast: 1.1, saturation: 1.02, brightness: 1.0, sepia: .012, hue: 4, shadow: '20 55 72', highlight: '247 181 118', bloom: .065, halation: .025 } },
   { name: 'Tri-X 400 / D-76', family: 'KODAK TRI-X 400 — INSPIRED', recipe: 'Panchromatic mono · rich tone · push-ready grain', iso: 400, values: [35,68,50,32,74,48,50,38,36,90], grade: { contrast: 1.3, saturation: 0, brightness: .995, sepia: 0, hue: 0, shadow: '32 32 30', highlight: '235 229 213', bloom: .025, halation: 0, monochrome: true } },
-  { name: 'Velvia 50 / Chrome', family: 'FUJICHROME VELVIA 50 — INSPIRED', recipe: 'Dense slide · vivid primary · deep neutral shadow', iso: 50, values: [94,12,50,10,82,47,55,42,32,82], grade: { contrast: 1.34, saturation: 1.36, brightness: .975, sepia: 0, hue: 1, shadow: '24 43 55', highlight: '225 231 206', bloom: .015, halation: .012 } },
+  { name: 'Velvia 50 / Chrome', family: 'FUJICHROME VELVIA 50 — INSPIRED', recipe: 'Dense slide · vivid primary · deep neutral shadow', iso: 50, values: [94,12,50,10,82,47,55,42,32,82], grade: { contrast: 1.12, saturation: 1.08, brightness: .975, sepia: 0, hue: 1, shadow: '24 43 55', highlight: '225 231 206', bloom: .015, halation: .012 } },
   { name: 'Provia 100F / Clean Chrome', family: 'FUJICHROME PROVIA 100F — INSPIRED', recipe: 'Faithful color · fine grain · linear highlight', iso: 100, values: [72,10,50,16,67,46,52,66,18,84], grade: { contrast: 1.22, saturation: 1.2, brightness: .99, sepia: 0, hue: 0, shadow: '31 48 59', highlight: '228 232 218', bloom: .012, halation: .01 } }
 ];
 
@@ -146,12 +146,12 @@ function buildFilmStyle(look, analysis = { luminance: .5, contrast: .2 }) {
   const shadowTint = look.grade.shadow.split(' ').map(Number);
   const highlightTint = look.grade.highlight.split(' ').map(Number);
   const curve = {
-    contrastPower: clamp(1 + (cssContrast - 1) * 5.5, .55, 4.2),
+    contrastPower: clamp(1 + (cssContrast - 1) * 2.4, .72, 2.6),
     blackFloor: round(clamp(fade * strength * .03, 0, .03)),
     shadowTint,
     highlightTint,
-    shadowStrength: round(clamp((.06 + colorShift * .09) * strength * 3.8, 0, .55) * (1 - monochrome)),
-    highlightStrength: round(clamp((.05 + warmth * .1) * strength * 3.8, 0, .55) * (1 - monochrome))
+    shadowStrength: round(clamp((.06 + colorShift * .09) * strength * 1.6, 0, .24) * (1 - monochrome)),
+    highlightStrength: round(clamp((.05 + warmth * .1) * strength * 1.6, 0, .24) * (1 - monochrome))
   };
 
   return {
