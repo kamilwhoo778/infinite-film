@@ -81,10 +81,6 @@
           <aside class="controls-panel" id="develop-controls" data-controls-panel aria-hidden="true" aria-labelledby="controls-title" inert>
             <div class="panel-head">
               <span id="controls-title">Adjustments</span>
-              <div class="panel-tabs" role="tablist" aria-label="Adjustment groups">
-                <button type="button" class="panel-tab is-active" role="tab" aria-selected="true" aria-controls="control-list" data-panel-tab="basic">Basic</button>
-                <button type="button" class="panel-tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="control-list" data-panel-tab="film">Film</button>
-              </div>
               <button class="panel-close" data-close-controls aria-label="Close adjustments">Close</button>
             </div>
             <div class="panel-body" data-panel-body>
@@ -92,7 +88,7 @@
                 <div><span>Saved develops</span><small>Reusable checkpoints for this roll.</small></div>
                 <div class="develop-list" data-develop-list><span class="develop-empty">No saved develops</span></div>
               </div>
-              <div class="control-list" id="control-list" role="tabpanel" aria-labelledby="controls-title" data-control-list></div>
+              <div id="develop-controls-react-root" data-react-controls-root></div>
               <div class="panel-note">Double-click a slider to reset. Locked values survive reroll.</div>
             </div>
             <div class="panel-footer">

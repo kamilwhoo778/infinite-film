@@ -7,7 +7,6 @@ import '../src/landing-restored.css';
 import barba from '@barba/core';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { mountFilmPreview, mountLandingMotion } from './components/LandingMotion.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -368,12 +367,14 @@ function downloadBlob(blob, filename) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function initHome(container) {
+async function initHome(container) {
   document.body.dataset.theme = 'light';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#e9e7df');
   const motionRoot = container.querySelector('#landing-motion-root');
-  const destroyLandingMotion = motionRoot ? mountLandingMotion(motionRoot, container) : () => {};
-  const destroyFilmPreview = mountFilmPreview(container.querySelector('#film-preview'));
+  let destroyLandingMotion = () => {};
+  let destroyFilmPreview = () => {};
+  let active = true;
+  cleanup = () => { active = false; destroyLandingMotion(); destroyFilmPreview(); ScrollTrigger.getAll().forEach(t => t.kill()); };
 
   const scrollBtn = container.querySelector('[data-scroll-to-upload]');
   scrollBtn?.addEventListener('click', () => document.querySelector('#upload')?.scrollIntoView({ behavior: 'smooth' }));
@@ -390,6 +391,7 @@ function initHome(container) {
     usePhotoFile(file);
     sessionStorage.setItem('if-photo-mode', 'upload');
     sessionStorage.removeItem('if-photo');
+    sessionStorage.removeItem('if-develop-selection');
     try { await savePhotoFile(file); }
     catch { setFeedback('FRAME LOADED FOR THIS SESSION.'); }
     barba.go('/lab.html');
@@ -407,7 +409,26 @@ function initHome(container) {
     clearStoredPhoto();
   });
 
-  cleanup = () => { destroyLandingMotion(); destroyFilmPreview(); ScrollTrigger.getAll().forEach(t => t.kill()); };
+  const { mountFilmPreview, mountLandingMotion } = await import('./components/LandingMotion.jsx');
+  if (!active || !container.isConnected) return;
+  destroyLandingMotion = motionRoot ? mountLandingMotion(motionRoot, container) : () => {};
+  destroyFilmPreview = mountFilmPreview(container.querySelector('#film-preview'), {
+    looks,
+    renderPhoto: (image, look) => renderPhotoBlob(image, look, analysePhoto(image), 1, 960, .9),
+    onContinue: async (file, index) => {
+      sessionStorage.setItem('if-develop-selection', JSON.stringify({ index }));
+      if (file) {
+        usePhotoFile(file); sessionStorage.setItem('if-photo-mode', 'upload'); sessionStorage.removeItem('if-photo');
+        try { await savePhotoFile(file); } catch { setFeedback('FRAME LOADED FOR THIS SESSION.'); }
+      } else {
+        sessionStorage.setItem('if-photo-mode', 'demo'); sessionStorage.removeItem('if-photo');
+        if (activePhotoUrl) { URL.revokeObjectURL(activePhotoUrl); activePhotoUrl = null; }
+        await clearStoredPhoto();
+      }
+      barba.go('/lab.html');
+    }
+  });
+
 }
 
 function initInfo(container) {
@@ -444,22 +465,10 @@ function initInfo(container) {
   cleanup = () => ScrollTrigger.getAll().forEach(trigger => trigger.kill());
 }
 
-function buildControls(container, state, applyLook) {
-  const list = container.querySelector('[data-control-list]');
-  const activeTab = container.querySelector('[data-panel-tab].is-active')?.dataset.panelTab || 'basic';
-  const isModified = i => state.look.values[i] !== state.baseValues[i];
-  list.innerHTML = controlDefinitions.map(({ label, tab, format, min = 0, max = 100, step = 1 }, i) => `<div class="control-row${isModified(i) ? ' is-modified' : ''}" data-control="${i}" data-tab="${tab}"${tab === activeTab ? '' : ' hidden'}><div class="control-row__top"><button class="lock ${state.locks[i] ? 'is-locked' : ''}" aria-label="${state.locks[i] ? 'Unlock' : 'Lock'} ${label}">${state.locks[i] ? 'Locked' : 'Lock'}</button><label for="range-${i}">${toSentenceCase(label)}</label><output for="range-${i}">${format(state.look.values[i])}</output></div><input id="range-${i}" type="range" min="${min}" max="${max}" step="${step}" value="${state.look.values[i]}" aria-valuetext="${format(state.look.values[i])}"/></div>`).join('');
-  list.querySelectorAll('.control-row').forEach((row, i) => {
-    const range = row.querySelector('input'); const output = row.querySelector('output'); const lock = row.querySelector('.lock');
-    const update = value => { state.look.values[i] = +value; output.value = controlDefinitions[i].format(+value); range.setAttribute('aria-valuetext', output.value); row.classList.toggle('is-modified', isModified(i)); applyLook(false); };
-    range.addEventListener('input', () => update(range.value));
-    range.addEventListener('change', () => state.checkpoint?.());
-    range.addEventListener('dblclick', () => { range.value = state.baseValues[i]; update(range.value); showToast(`${controlDefinitions[i].label} RESET`); });
-    lock.addEventListener('click', () => { state.locks[i] = !state.locks[i]; lock.classList.toggle('is-locked'); lock.textContent = state.locks[i] ? 'Locked' : 'Lock'; lock.setAttribute('aria-label', `${state.locks[i] ? 'Unlock' : 'Lock'} ${controlDefinitions[i].label}`); showToast(state.locks[i] ? `${controlDefinitions[i].label} LOCKED` : `${controlDefinitions[i].label} RELEASED`); });
-  });
-}
-
-function initLab(container) {
+async function initLab(container) {
+  let controlsUI = null;
+  let active = true;
+  cleanup = () => { active = false; controlsUI?.destroy(); };
   document.body.dataset.theme = 'darkroom';
   const photo = container.querySelector('[data-photo]');
   const bloom = container.querySelector('[data-bloom]');
@@ -477,19 +486,23 @@ function initLab(container) {
   };
   let restoredSession = null;
   try { restoredSession = JSON.parse(sessionStorage.getItem('if-develop-session') || 'null'); } catch { /* Start a clean roll. */ }
-  const initialLook = normaliseLook(restoredSession?.look || looks[0]);
+  let landingSelection = null;
+  try { landingSelection = JSON.parse(sessionStorage.getItem('if-develop-selection') || 'null'); } catch { /* Ignore invalid handoff data. */ }
+  const initialIndex = Number.isInteger(landingSelection?.index) ? clamp(landingSelection.index, 0, looks.length - 1) : null;
+  const initialLook = normaliseLook(initialIndex !== null ? looks[initialIndex] : (restoredSession?.look || looks[0]));
   const state = {
-    index: restoredSession?.index ?? 0,
-    frame: restoredSession?.frame ?? 1,
+    index: initialIndex ?? restoredSession?.index ?? 0,
+    frame: initialIndex !== null ? 1 : (restoredSession?.frame ?? 1),
     look: initialLook,
     baseValues: [...initialLook.values],
     locks: restoredSession?.locks?.slice(0, controlDefinitions.length) || Array(controlDefinitions.length).fill(false),
     busy: false,
     analysis: { luminance: .5, contrast: .2, temperatureBias: 0 },
-    history: (restoredSession?.history || []).map(item => ({ ...item, look: normaliseLook(item.look) })),
-    historyIndex: restoredSession?.historyIndex ?? 0,
-    develops: (restoredSession?.develops || []).map(item => ({ ...item, look: normaliseLook(item.look) }))
+    history: initialIndex !== null ? [] : (restoredSession?.history || []).map(item => ({ ...item, look: normaliseLook(item.look) })),
+    historyIndex: initialIndex !== null ? 0 : (restoredSession?.historyIndex ?? 0),
+    develops: initialIndex !== null ? [] : (restoredSession?.develops || []).map(item => ({ ...item, look: normaliseLook(item.look) }))
   };
+  if (initialIndex !== null) sessionStorage.removeItem('if-develop-selection');
   while (state.locks.length < controlDefinitions.length) state.locks.push(false);
   if (!state.history.length) state.history = [{ look: structuredClone(state.look), index: state.index, frame: state.frame }];
   state.historyIndex = clamp(state.historyIndex, 0, state.history.length - 1);
@@ -545,7 +558,7 @@ function initLab(container) {
     developList.querySelectorAll('[data-develop]').forEach(button => button.addEventListener('click', () => {
       const develop = state.develops[+button.dataset.develop];
       state.look = normaliseLook(develop.look); state.index = develop.index; state.baseValues = [...state.look.values]; state.frame += 1;
-      state.checkpoint(); render(false); buildControls(container, state, render); showToast(`${develop.name.toUpperCase()} RESTORED`);
+      state.checkpoint(); render(false); syncControls(); showToast(`${develop.name.toUpperCase()} RESTORED`);
     }));
   };
 
@@ -614,6 +627,27 @@ function initLab(container) {
       .to(name, { yPercent: 0, duration: .5, ease: 'power4.out' }, .25)
       .fromTo([recipe, family, frame], { autoAlpha: .35 }, { autoAlpha: 1, duration: .3 }, .25);
   };
+  const { mountDevelopControls } = await import('./components/DevelopControls.jsx');
+  if (!active || !container.isConnected) return;
+  const controlsRoot = container.querySelector('[data-react-controls-root]');
+  const syncControls = () => controlsUI?.update({
+    look: state.look,
+    baseValues: state.baseValues,
+    locks: state.locks,
+    definitions: controlDefinitions,
+    onChange: (index, value) => { state.look.values[index] = value; render(false); syncControls(); },
+    onCommit: () => state.checkpoint?.(),
+    onToggleLock: index => { state.locks[index] = !state.locks[index]; syncControls(); showToast(state.locks[index] ? `${controlDefinitions[index].label} LOCKED` : `${controlDefinitions[index].label} RELEASED`); },
+    onResetValue: index => { state.look.values[index] = state.baseValues[index]; render(false); syncControls(); showToast(`${controlDefinitions[index].label} RESET`); }
+  });
+  controlsUI = mountDevelopControls(controlsRoot, {
+    look: state.look, baseValues: state.baseValues, locks: state.locks, definitions: controlDefinitions,
+    onChange: (index, value) => { state.look.values[index] = value; render(false); syncControls(); },
+    onCommit: () => state.checkpoint?.(),
+    onToggleLock: index => { state.locks[index] = !state.locks[index]; syncControls(); showToast(state.locks[index] ? `${controlDefinitions[index].label} LOCKED` : `${controlDefinitions[index].label} RELEASED`); },
+    onResetValue: index => { state.look.values[index] = state.baseValues[index]; render(false); syncControls(); showToast(`${controlDefinitions[index].label} RESET`); }
+  });
+
   state.checkpoint = () => {
     state.history = state.history.slice(0, state.historyIndex + 1);
     state.history.push({ look: structuredClone(state.look), index: state.index, frame: state.frame });
@@ -627,7 +661,7 @@ function initLab(container) {
     state.historyIndex = nextIndex;
     const snapshot = state.history[nextIndex];
     state.look = normaliseLook(snapshot.look); state.index = snapshot.index; state.frame = snapshot.frame; state.baseValues = [...state.look.values];
-    render(false); buildControls(container, state, render); updateHistoryButtons();
+    render(false); syncControls(); updateHistoryButtons();
   };
   render(false);
   updateHistoryButtons(); renderDevelops();
@@ -745,7 +779,7 @@ function initLab(container) {
       candidate.values = candidate.values.map((v, index) => clamp(v + Math.round(Math.random() * (index === 11 ? 2 : 8) - (index === 11 ? 1 : 4)), controlDefinitions[index]?.min ?? 0, controlDefinitions[index]?.max ?? 100));
     }
     state.locks.forEach((locked, i) => { if (locked) candidate.values[i] = previous.values[i]; });
-    state.look = candidate; state.baseValues = [...candidate.values]; state.frame += 1; state.checkpoint(); render(); buildControls(container, state, render);
+    state.look = candidate; state.baseValues = [...candidate.values]; state.frame += 1; state.checkpoint(); render(); syncControls();
   };
 
   container.querySelector('[data-reroll]').addEventListener('click', () => chooseLook(false));
@@ -784,35 +818,9 @@ function initLab(container) {
   panel.addEventListener('keydown', event => { if (event.key === 'Escape') closePanel(); });
   container.querySelector('[data-reset-controls]').addEventListener('click', () => {
     state.look.values = [...state.baseValues];
-    state.checkpoint(); buildControls(container, state, render); render(false); showToast('LOOK RESET');
+    state.checkpoint(); syncControls(); render(false); showToast('LOOK RESET');
   });
-  buildControls(container, state, render);
   if (window.matchMedia('(min-width: 1280px)').matches) openPanel(null, { animate: false });
-
-  const panelTabs = [...container.querySelectorAll('[data-panel-tab]')];
-  const setActiveTab = (tab, { focus = false } = {}) => {
-    panelTabs.forEach(button => {
-      const active = button.dataset.panelTab === tab;
-      button.classList.toggle('is-active', active);
-      button.setAttribute('aria-selected', String(active));
-      button.tabIndex = active ? 0 : -1;
-      if (active && focus) button.focus();
-    });
-    container.querySelector('[data-control-list]').querySelectorAll('.control-row').forEach(row => {
-      row.hidden = row.dataset.tab !== tab;
-    });
-  };
-  panelTabs.forEach((button, index) => {
-    button.addEventListener('click', () => setActiveTab(button.dataset.panelTab));
-    button.addEventListener('keydown', event => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-      event.preventDefault();
-      const nextIndex = event.key === 'ArrowLeft' ? (index - 1 + panelTabs.length) % panelTabs.length
-        : event.key === 'ArrowRight' ? (index + 1) % panelTabs.length
-        : event.key === 'Home' ? 0 : panelTabs.length - 1;
-      setActiveTab(panelTabs[nextIndex].dataset.panelTab, { focus: true });
-    });
-  });
 
   const contact = container.querySelector('[data-contact]'); const grid = container.querySelector('[data-contact-grid]');
   contact.addEventListener('keydown', trapModalFocus);
@@ -822,7 +830,7 @@ function initLab(container) {
       return `<button class="contact-frame" data-look="${i}"><span class="mono">${String(i + 1).padStart(2,'0')}A</span><span class="contact-frame__image"><img src="${currentPhotoSource}" alt="${look.name} preview" style="filter:${style.filter}"><i class="contact-frame__grade" style="background:linear-gradient(180deg,rgb(${look.grade.highlight} / ${style.highlightOpacity}),transparent 48%,rgb(${look.grade.shadow} / ${style.shadowOpacity})),rgba(232,218,188,${style.fade})"></i><i class="contact-frame__grain" style="opacity:${style.grain}"></i><i class="contact-frame__vignette" style="box-shadow:inset 0 0 70px rgba(8,8,7,${style.vignette})"></i></span><strong>${look.name}</strong><small>${look.family}</small></button>`;
     }).join('');
     gsap.set(contact, { display: 'block' }); activateModal(contact, event.currentTarget, container.querySelector('[data-close-contact]')); gsap.fromTo(contact, { opacity: 0 }, { opacity: 1, duration: .2 }); gsap.fromTo('.contact-frame', { y: 16, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: .03, duration: .22, ease: 'power2.out' });
-    grid.querySelectorAll('.contact-frame').forEach(button => button.addEventListener('click', () => { state.index = +button.dataset.look; state.look = normaliseLook(looks[state.index]); state.baseValues = [...state.look.values]; state.frame += 1; state.checkpoint(); render(false); buildControls(container, state, render); closeContact(); }));
+    grid.querySelectorAll('.contact-frame').forEach(button => button.addEventListener('click', () => { state.index = +button.dataset.look; state.look = normaliseLook(looks[state.index]); state.baseValues = [...state.look.values]; state.frame += 1; state.checkpoint(); render(false); syncControls(); closeContact(); }));
   });
   const closeContact = () => {
     if (contact.getAttribute('aria-hidden') === 'true') return;
@@ -977,7 +985,7 @@ function initLab(container) {
   };
   window.addEventListener('keydown', key);
   gsap.fromTo('.lab-photo-wrap', { clipPath: 'inset(50% 0)' }, { clipPath: 'inset(0% 0)', duration: .85, ease: 'power4.inOut' });
-  cleanup = () => { window.removeEventListener('keydown', key); photo.removeEventListener('load', analyse); rollUrls.forEach(url => URL.revokeObjectURL(url)); if (inspectRenderUrl) URL.revokeObjectURL(inspectRenderUrl); };
+  cleanup = () => { active = false; window.removeEventListener('keydown', key); photo.removeEventListener('load', analyse); controlsUI?.destroy(); rollUrls.forEach(url => URL.revokeObjectURL(url)); if (inspectRenderUrl) URL.revokeObjectURL(inspectRenderUrl); };
 }
 
 barba.init({
@@ -997,15 +1005,15 @@ barba.init({
       if (nextTitle) document.title = nextTitle;
       const curtain = document.querySelector('.page-transition');
       await gsap.to(curtain, { yPercent: -100, duration: .58, ease: 'power4.inOut', onComplete: () => gsap.set(curtain, { display: 'none', yPercent: 100 }) });
-      initPage(next.container);
+      await initPage(next.container);
     }
   }]
 });
 
-function initPage(container) {
-  if (container.dataset.barbaNamespace === 'home') initHome(container);
+async function initPage(container) {
+  if (container.dataset.barbaNamespace === 'home') await initHome(container);
   if (container.dataset.barbaNamespace === 'info') initInfo(container);
-  if (container.dataset.barbaNamespace === 'lab') initLab(container);
+  if (container.dataset.barbaNamespace === 'lab') await initLab(container);
 }
 
 initPage(document.querySelector('[data-barba="container"]'));

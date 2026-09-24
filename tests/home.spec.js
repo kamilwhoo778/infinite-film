@@ -6,12 +6,12 @@ test('landing explains the product with a working film preview and upload path',
   await expect(page.getByRole('button', { name: 'Upload a photo', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: /One frame.*Three directions/i })).toBeVisible();
 
-  const nightFlash = page.getByRole('button', { name: /Night Flash/ });
-  await nightFlash.click();
-  await expect(nightFlash).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText(/Sample direction: Night Flash/)).toBeVisible();
+  const nightScan = page.getByRole('button', { name: /Vision3 500T/ });
+  await nightScan.click();
+  await expect(nightScan).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.film-preview__selected')).toContainText(/Tungsten balance/);
 
-  const compare = page.getByRole('slider', { name: 'Compare original and look' });
+  const compare = page.getByRole('slider', { name: 'Compare original and developed' });
   await compare.focus();
   await page.keyboard.press('ArrowRight');
   await expect(compare).toHaveValue('53');
@@ -28,7 +28,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }
     await page.setViewportSize(viewport);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /MAKE IT FEEL LIKE FILM/i })).toBeVisible();
-    await expect(page.getByRole('slider', { name: 'Compare original and look' })).toBeVisible();
+    await expect(page.getByRole('slider', { name: 'Compare original and developed' })).toBeVisible();
 
     const measurements = await page.evaluate(() => {
       const selectors = ['.hero-line', '.film-preview__image', '.film-preview__profile-list', '.drop-zone', '.footer-word'];
@@ -62,4 +62,39 @@ test('process and film library remain standalone pages', async ({ page }) => {
   await page.goto('/film-library.html');
   await expect(page.locator('.library-look')).toHaveCount(8);
   await expect(page.locator('body')).not.toContainText(/ISO\s?\d/i);
+});
+
+test('landing photo preview uses the chosen film response in the lab', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Use your own photo').setInputFiles({
+    name: 'portrait.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a4sAAAAASUVORK5CYII=', 'base64')
+  });
+  await expect(page.getByText('portrait.png')).toBeVisible();
+  await expect.poll(() => page.locator('.film-preview__developed img').getAttribute('src')).toMatch(/^blob:/);
+  await page.getByRole('button', { name: /Vision3 500T/ }).click();
+  await page.getByRole('button', { name: 'Edit this photo' }).click();
+  await expect(page).toHaveURL(/lab\.html$/);
+  await expect(page.locator('[data-preset-name]')).toContainText('Vision3 500T');
+  await expect(page.locator('[data-photo]')).toHaveJSProperty('naturalWidth', 1);
+});
+
+test('before/after can be changed from both the range and the photo divider', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.film-preview__developed img')).toHaveAttribute('src', /^blob:/);
+  const range = page.getByRole('slider', { name: 'Compare original and developed' });
+  const developed = page.locator('.film-preview__developed');
+  const divider = page.locator('.film-preview__divider');
+
+  await range.fill('70');
+  await expect.poll(() => divider.evaluate(element => element.style.left)).toBe('70%');
+  await expect.poll(() => developed.evaluate(element => element.style.clipPath)).toContain('70%');
+
+  const box = await divider.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 100, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => range.inputValue()).not.toBe('70');
+  await expect.poll(() => divider.evaluate(element => element.style.left)).not.toBe('70%');
 });

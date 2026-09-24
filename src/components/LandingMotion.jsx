@@ -1,50 +1,105 @@
-import { useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, animate, motion, stagger } from 'motion/react';
 
-const profiles = [
-  { id: 'warm', name: 'Warm Negative', note: 'Warm skin · soft highlights', filter: 'saturate(.82) contrast(.91) sepia(.16) brightness(1.035) hue-rotate(-5deg)' },
-  { id: 'cool', name: 'Night Flash', note: 'Cool shadows · direct color', filter: 'saturate(.9) contrast(1.12) brightness(.96) hue-rotate(12deg)' },
-  { id: 'faded', name: 'Expired Summer', note: 'Faded color · lifted blacks', filter: 'saturate(.68) contrast(.84) sepia(.08) brightness(1.08)' }
-];
-
-function FilmPreview() {
-  const [profile, setProfile] = useState(profiles[0]);
+function FilmPreview({ looks, renderPhoto, onContinue }) {
+  const [lookIndex, setLookIndex] = useState(0);
   const [split, setSplit] = useState(52);
+  const [amount, setAmount] = useState(82);
+  const [file, setFile] = useState(null);
+  const [source, setSource] = useState('/assets/editorial-film.png');
+  const [developed, setDeveloped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const request = useRef(0);
+  const developedRef = useRef('');
+  const previewRef = useRef(null);
+  const look = looks[lookIndex];
+  const setSplitFromPointer = event => {
+    const bounds = previewRef.current?.getBoundingClientRect();
+    if (!bounds?.width) return;
+    setSplit(Math.min(100, Math.max(0, ((event.clientX - bounds.left) / bounds.width) * 100)));
+  };
+
+  useEffect(() => {
+    if (!file) { setSource('/assets/editorial-film.png'); return undefined; }
+    const url = URL.createObjectURL(file);
+    setSource(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  useEffect(() => {
+    const token = ++request.current;
+    let outputUrl = '';
+    let cancelled = false;
+    setBusy(true); setError('');
+    const develop = async () => {
+      try {
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        const previewLook = structuredClone(look);
+        previewLook.values[9] = amount;
+        const result = await renderPhoto(image, previewLook);
+        if (cancelled || token !== request.current) return;
+        outputUrl = URL.createObjectURL(result.blob);
+        if (developedRef.current) URL.revokeObjectURL(developedRef.current);
+        developedRef.current = outputUrl;
+        setDeveloped(outputUrl);
+      } catch {
+        if (!cancelled) setError('This frame could not be developed. Try another image.');
+      } finally { if (!cancelled && token === request.current) setBusy(false); }
+    };
+    const timer = window.setTimeout(develop, 90);
+    return () => { cancelled = true; window.clearTimeout(timer); if (outputUrl && token !== request.current) URL.revokeObjectURL(outputUrl); };
+  }, [source, look, amount, renderPhoto]);
+
+  useEffect(() => () => { if (developedRef.current) URL.revokeObjectURL(developedRef.current); }, []);
+
+  const chooseFile = event => {
+    const selected = event.target.files?.[0];
+    event.target.value = '';
+    if (!selected) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(selected.type)) { setError('Choose a JPG, PNG or WEBP image.'); return; }
+    if (selected.size > 24 * 1024 * 1024) { setError('Image is too large. Maximum file size is 24 MB.'); return; }
+    setError(''); setFile(selected);
+  };
 
   return (
     <section className="film-preview" aria-labelledby="preview-title">
       <div className="film-preview__intro">
         <p className="mono">A LOOK, BEFORE YOU COMMIT</p>
         <h2 id="preview-title">One frame.<br /><em>Three directions.</em></h2>
-        <p className="film-preview__copy">Choose a film response, then drag the comparison to see what changes.</p>
+        <p className="film-preview__copy">Try your own photograph through the same film renderer used by the lab and export.</p>
+        <label className="film-preview__upload">{file ? 'Choose another photo' : 'Use your own photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseFile} /></label>
+        <p className="film-preview__file-note" aria-live="polite">{file ? file.name : 'JPG, PNG or WEBP · up to 24 MB'}</p>
       </div>
       <div className="film-preview__workbench">
-        <div className="film-preview__image">
-          <img src="/assets/editorial-film.png" alt="Portrait photograph in a concrete courtyard, used to preview film responses" />
-          <div className="film-preview__developed" style={{ clipPath: `inset(0 0 0 ${split}%)` }} aria-hidden="true">
-            <img src="/assets/editorial-film.png" alt="" style={{ filter: profile.filter }} />
-          </div>
+        <div className="film-preview__image" ref={previewRef}>
+          <img src={source} alt={file ? 'Your original photograph' : 'Sample portrait photograph'} />
+          {developed && <div className="film-preview__developed" style={{ clipPath: `inset(0 0 0 ${split}%)` }} aria-hidden="true"><img src={developed} alt="" /></div>}
           <span className="film-preview__side film-preview__side--raw">Original</span>
-          <span className="film-preview__side film-preview__side--look">{profile.name}</span>
-          <div className="film-preview__divider" style={{ left: `${split}%` }} aria-hidden="true"><span /></div>
+          <span className="film-preview__side film-preview__side--look">{look.name.split(' / ')[0]}</span>
+          <div className="film-preview__divider" style={{ left: `${split}%` }} aria-hidden="true" onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setSplitFromPointer(event); }} onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) setSplitFromPointer(event); }} onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}><span /></div>
+          {busy && <span className="film-preview__status" role="status">Developing preview…</span>}
         </div>
         <div className="film-preview__controls">
-          <label className="film-preview__compare-label" htmlFor="look-comparison">Compare original and look</label>
+          <label className="film-preview__compare-label" htmlFor="look-comparison">Compare original and developed</label>
           <input id="look-comparison" className="film-preview__range" type="range" min="0" max="100" value={split} onChange={event => setSplit(Number(event.target.value))} aria-valuetext={`${split}% original`} style={{ '--split': `${split}%` }} />
           <div className="film-preview__range-ends" aria-hidden="true"><span>Original</span><span>Developed</span></div>
+          <label className="film-preview__compare-label" htmlFor="look-amount">Look strength <output>{amount}%</output></label>
+          <input id="look-amount" className="film-preview__range" type="range" min="0" max="100" value={amount} onChange={event => setAmount(Number(event.target.value))} aria-valuetext={`${amount}% look strength`} />
           <div className="film-preview__profile-list" role="group" aria-label="Choose a film response">
-            {profiles.map(item => (
-              <motion.button key={item.id} type="button" className={`film-preview__profile${profile.id === item.id ? ' is-active' : ''}`} onClick={() => setProfile(item)} whileTap={{ scale: .98 }} aria-pressed={profile.id === item.id}>
-                <span>{item.name}</span><span>{item.note}</span>
-              </motion.button>
-            ))}
+            {[0, 4, 5].map(index => {
+              const item = looks[index];
+              return <motion.button key={item.name} type="button" className={`film-preview__profile${lookIndex === index ? ' is-active' : ''}`} onClick={() => setLookIndex(index)} whileTap={{ scale: .99 }} aria-pressed={lookIndex === index}>
+                <span>{item.name.split(' / ')[0]}</span><span>{item.recipe}</span>
+              </motion.button>;
+            })}
           </div>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.p key={profile.id} className="film-preview__selected" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: .2 }} aria-live="polite">
-              Sample direction: <strong>{profile.name}</strong>. The lab keeps the full response editable and ready to export for Lightroom.
-            </motion.p>
-          </AnimatePresence>
+          <AnimatePresence mode="wait" initial={false}><motion.p key={look.name} className="film-preview__selected" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }} transition={{ duration: .18 }} aria-live="polite">{look.recipe}</motion.p></AnimatePresence>
+          {error && <p className="film-preview__error" role="alert">{error}</p>}
+          <button className="film-preview__continue" type="button" onClick={() => onContinue(file, lookIndex)} disabled={busy}>{file ? 'Edit this photo' : 'Open this look in the lab'}</button>
         </div>
       </div>
     </section>
@@ -68,9 +123,9 @@ export function mountLandingMotion(element, container) {
   return () => root.unmount();
 }
 
-export function mountFilmPreview(element) {
+export function mountFilmPreview(element, props) {
   if (!element) return () => {};
   const root = createRoot(element);
-  root.render(<FilmPreview />);
+  root.render(<FilmPreview {...props} />);
   return () => root.unmount();
 }
