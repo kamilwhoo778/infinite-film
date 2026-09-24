@@ -72,6 +72,7 @@ test('mobile lab fits and exposes clear photo and preset exports', async ({ page
 });
 
 test('adjustments dock beside the photograph without blocking the workspace', async ({ page }) => {
+  await page.setViewportSize({ width: 1833, height: 880 });
   await page.goto('/lab.html');
   const controlsTrigger = page.locator('[data-controls]');
   const panel = page.locator('[data-controls-panel]');
@@ -83,9 +84,11 @@ test('adjustments dock beside the photograph without blocking the workspace', as
   const desktopGeometry = await page.evaluate(() => {
     const photoBox = document.querySelector('.lab-photo-wrap').getBoundingClientRect();
     const panelBox = document.querySelector('[data-controls-panel]').getBoundingClientRect();
-    return { photoRight: photoBox.right, panelLeft: panelBox.left };
+    return { photoRight: photoBox.right, panelLeft: panelBox.left, photoWidth: photoBox.width, objectFit: getComputedStyle(document.querySelector('.lab-photo')).objectFit };
   });
   expect(desktopGeometry.photoRight).toBeLessThanOrEqual(desktopGeometry.panelLeft + 1);
+  expect(desktopGeometry.photoWidth).toBeLessThanOrEqual(1088);
+  expect(desktopGeometry.objectFit).toBe('contain');
   await page.keyboard.press('Escape');
   await expect(controlsTrigger).toBeFocused();
   await expect(panel).toHaveAttribute('aria-hidden', 'true');
@@ -95,10 +98,11 @@ test('adjustments dock beside the photograph without blocking the workspace', as
   const mobileGeometry = await page.evaluate(() => {
     const photoBox = document.querySelector('.lab-photo-wrap').getBoundingClientRect();
     const panelBox = document.querySelector('[data-controls-panel]').getBoundingClientRect();
-    return { photoBottom: photoBox.bottom, panelTop: panelBox.top, panelBottom: panelBox.bottom, viewportHeight: innerHeight };
+    return { photoBottom: photoBox.bottom, panelTop: panelBox.top, panelBottom: panelBox.bottom, viewportHeight: innerHeight, objectFit: getComputedStyle(document.querySelector('.lab-photo')).objectFit };
   });
   expect(mobileGeometry.panelTop).toBeGreaterThanOrEqual(mobileGeometry.photoBottom - 1);
   expect(mobileGeometry.panelBottom).toBeLessThanOrEqual(mobileGeometry.viewportHeight + 1);
+  expect(mobileGeometry.objectFit).toBe('contain');
 });
 
 test('Basic and Film tabs expose the intended controls without changing values', async ({ page }) => {

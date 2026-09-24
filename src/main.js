@@ -7,7 +7,7 @@ import '../src/landing-restored.css';
 import barba from '@barba/core';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { mountLandingMotion } from './components/LandingMotion.jsx';
+import { mountFilmPreview, mountLandingMotion } from './components/LandingMotion.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -373,6 +373,7 @@ function initHome(container) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#e9e7df');
   const motionRoot = container.querySelector('#landing-motion-root');
   const destroyLandingMotion = motionRoot ? mountLandingMotion(motionRoot, container) : () => {};
+  const destroyFilmPreview = mountFilmPreview(container.querySelector('#film-preview'));
 
   const scrollBtn = container.querySelector('[data-scroll-to-upload]');
   scrollBtn?.addEventListener('click', () => document.querySelector('#upload')?.scrollIntoView({ behavior: 'smooth' }));
@@ -406,7 +407,7 @@ function initHome(container) {
     clearStoredPhoto();
   });
 
-  cleanup = () => { destroyLandingMotion(); ScrollTrigger.getAll().forEach(t => t.kill()); };
+  cleanup = () => { destroyLandingMotion(); destroyFilmPreview(); ScrollTrigger.getAll().forEach(t => t.kill()); };
 }
 
 function initInfo(container) {

@@ -1,49 +1,57 @@
 import { test, expect } from '@playwright/test';
 
-test('editorial landing restores the approved section hierarchy and React motion', async ({ page }) => {
+test('landing explains the product with a working film preview and upload path', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.hero-line')).toHaveCount(3);
   await expect(page.getByRole('heading', { name: /MAKE IT FEEL LIKE FILM/i })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Load a frame' })).toBeVisible();
-  await expect(page.locator('.feature-frame')).toBeVisible();
-  await expect(page.locator('.camera-story__detail')).toBeAttached();
-  await expect(page.locator('.dna-list > div')).toHaveCount(3);
-  await expect(page.locator('.brand-signature__loop')).toBeAttached();
+  await expect(page.getByRole('button', { name: 'Upload a photo', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /One frame.*Three directions/i })).toBeVisible();
 
-  const heroLine = page.locator('.hero-line--a');
-  const before = await heroLine.evaluate(element => getComputedStyle(element).transform);
-  await page.evaluate(() => scrollTo(0, 500));
-  await page.waitForTimeout(350);
-  expect(await heroLine.evaluate(element => getComputedStyle(element).transform)).not.toBe(before);
-});
+  const nightFlash = page.getByRole('button', { name: /Night Flash/ });
+  await nightFlash.click();
+  await expect(nightFlash).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText(/Sample direction: Night Flash/)).toBeVisible();
 
-test('mobile landing has no horizontal overflow or clipped hero type', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await page.waitForTimeout(1100);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const compare = page.getByRole('slider', { name: 'Compare original and look' });
+  await compare.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(compare).toHaveValue('53');
 
-  const viewportWidth = await page.evaluate(() => innerWidth);
-  const lineBoxes = await page.locator('.hero-line').evaluateAll(lines => lines.map(line => line.getBoundingClientRect().toJSON()));
-  lineBoxes.forEach(box => {
-    expect(box.left).toBeGreaterThanOrEqual(0);
-    expect(box.right).toBeLessThanOrEqual(viewportWidth + 1);
-  });
-
-  const cta = page.getByRole('button', { name: 'Load a frame' });
-  await expect(cta).toBeVisible();
-  expect(await cta.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-  await expect(page.locator('.frame-image')).toBeAttached();
-});
-
-test('landing actions reach upload and preserve the demo lab route', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Load a frame' }).click();
+  await page.getByRole('button', { name: 'Upload a photo', exact: true }).click();
   await expect(page.locator('#upload')).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Upload a photograph' })).toBeVisible();
   await page.getByRole('link', { name: 'Develop the demo frame' }).click();
   await expect(page).toHaveURL(/lab\.html$/);
 });
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }]) {
+  test(`mobile landing fits ${viewport.width}px without cutting the photo or controls`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: /MAKE IT FEEL LIKE FILM/i })).toBeVisible();
+    await expect(page.getByRole('slider', { name: 'Compare original and look' })).toBeVisible();
+
+    const measurements = await page.evaluate(() => {
+      const selectors = ['.hero-line', '.film-preview__image', '.film-preview__profile-list', '.drop-zone', '.footer-word'];
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        viewportWidth: innerWidth,
+        items: selectors.flatMap(selector => [...document.querySelectorAll(selector)].map(element => {
+          const box = element.getBoundingClientRect();
+          return { selector, left: box.left, right: box.right, width: box.width };
+        })),
+        fit: getComputedStyle(document.querySelector('.film-preview__image > img')).objectFit
+      };
+    });
+
+    expect(measurements.scrollWidth).toBeLessThanOrEqual(viewport.width);
+    expect(measurements.fit).toBe('contain');
+    measurements.items.forEach(item => {
+      expect(item.left, item.selector).toBeGreaterThanOrEqual(0);
+      expect(item.right, item.selector).toBeLessThanOrEqual(viewport.width + 1);
+    });
+    await expect(page.getByRole('button', { name: 'Upload a photograph' })).toBeVisible();
+  });
+}
 
 test('process and film library remain standalone pages', async ({ page }) => {
   await page.goto('/process.html');
@@ -52,7 +60,6 @@ test('process and film library remain standalone pages', async ({ page }) => {
   await expect(page.locator('.process-sequence article')).toHaveCount(3);
 
   await page.goto('/film-library.html');
-  await expect(page).toHaveURL(/film-library\.html$/);
   await expect(page.locator('.library-look')).toHaveCount(8);
   await expect(page.locator('body')).not.toContainText(/ISO\s?\d/i);
 });

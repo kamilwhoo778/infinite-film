@@ -141,12 +141,12 @@ footer { min-height: 85vh; padding: 9vh var(--gutter) 2rem; background: #11110f;
 .lab-title span { color: var(--muted); }
 .lab-actions { justify-self: end; display: flex; gap: 1.25rem; align-items: center; }
 .lab-stage { min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 25vw); gap: clamp(1.25rem, 2.2vw, 2.25rem); padding: clamp(1rem, 2vw, 2rem) var(--gutter); }
-.lab-photo-wrap { min-height: 0; position: relative; overflow: hidden; background: #252522; color: #ece9df; cursor: zoom-in; }
+.lab-photo-wrap { width: 100%; max-width: 68rem; justify-self: center; min-height: 0; position: relative; overflow: hidden; background: #252522; color: #ece9df; cursor: zoom-in; }
 .lab-photo-wrap[data-zoomed="true"] { cursor: grab; }
 .lab-photo-wrap[data-panning="true"] { cursor: grabbing; }
 .lab-photo-zoom { position: absolute; inset: 0; transform-origin: 50% 50%; touch-action: none; }
 .lab-photo-wrap[data-zoomed="true"] .lab-photo-zoom { will-change: transform; }
-.lab-photo { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; transition: opacity .2s; will-change: transform, filter; }
+.lab-photo { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; transition: opacity .2s; will-change: transform, filter; }
 .film-filter-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .lab-photo--bloom { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; mix-blend-mode: screen; transform: scale(1.015); }
 .halation, .vignette { position: absolute; inset: 0; pointer-events: none; }
