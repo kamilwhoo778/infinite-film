@@ -1544,6 +1544,10 @@ body[data-theme="dark"] { background: #0b0c0b; color: #f2f0e9; }
 .solid-cta { display: inline-flex; min-height: 52px; align-items: center; padding: 0 1.4rem; background: var(--home-orange); color: #11120f !important; font-size: .86rem; font-weight: 620; text-decoration: none; }
 .solid-cta:hover { background: #ff795b; }
 
+/* The lab toolbar is a single command rail: primary and secondary actions share square corners. */
+.lab-toolbar .tool,
+.lab-toolbar .reroll { border-radius: 0; }
+
 @media (max-width: 980px) {
   .home-hero { min-height: auto; }
   .home-hero__copy { grid-template-columns: 1fr; }

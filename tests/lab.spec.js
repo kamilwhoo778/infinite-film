@@ -163,6 +163,14 @@ test('Reroll and Controls use a quiet translucent tint, not a solid fill', async
   await expect(controlsTrigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 
+test('lab toolbar commands share square corners, including the primary Reroll action', async ({ page }) => {
+  await page.goto('/lab.html');
+  const buttons = page.locator('.lab-toolbar button');
+  await expect(buttons).toHaveCount(9);
+  const cornerRadii = await buttons.evaluateAll(elements => elements.map(element => getComputedStyle(element).borderTopLeftRadius));
+  expect(new Set(cornerRadii)).toEqual(new Set(['0px']));
+});
+
 test('no horizontal overflow at 768, 1280 and 1440 px with adjustments open', async ({ page }) => {
   for (const width of [768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
