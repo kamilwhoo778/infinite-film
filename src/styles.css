@@ -1433,13 +1433,23 @@ body[data-theme="dark"] { background: #0b0c0b; color: #f2f0e9; }
 
 .home-film-strip {
   align-self: end;
-  display: grid;
-  grid-template-columns: .9fr .9fr 1.3fr .9fr .9fr;
-  align-items: end;
-  gap: clamp(.55rem, 1.15vw, 1.25rem);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+  outline-offset: 4px;
   width: calc(100% + clamp(1.25rem, 4.6vw, 4.6rem) * 2);
   margin: 1.2rem calc(clamp(1.25rem, 4.6vw, 4.6rem) * -1) 0;
+}
+.home-film-strip:focus-visible { outline: 1px solid var(--home-orange); }
+.home-film-strip.is-dragging { cursor: grabbing; user-select: none; }
+.home-film-track {
+  display: grid;
+  grid-template-columns: repeat(3, .9fr .9fr 1.3fr .9fr .9fr);
+  align-items: end;
+  gap: clamp(.55rem, 1.15vw, 1.25rem);
+  width: 300%;
   padding: 0 .4rem;
+  will-change: transform;
 }
 .home-film-frame { min-width: 0; margin: 0; color: var(--home-muted); }
 .home-film-frame__image, .home-film-frame:nth-child(1) .home-film-frame__image, .home-film-frame:nth-child(5) .home-film-frame__image { position: relative; overflow: hidden; height: clamp(12.5rem, 16.5vw, 16.5rem); background: #191a18; }
@@ -1539,8 +1549,10 @@ body[data-theme="dark"] { background: #0b0c0b; color: #f2f0e9; }
   .home-hero__copy { grid-template-columns: 1fr; }
   .home-intro { margin-top: 1.8rem; }
   .home-actions { grid-column: 1; }
-  .home-film-strip { display: flex; width: auto; margin-right: calc(clamp(1.25rem, 3vw, 3.5rem) * -1); padding-right: clamp(1.25rem, 3vw, 3.5rem); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .home-film-strip { display: block; width: auto; margin-right: calc(clamp(1.25rem, 3vw, 3.5rem) * -1); padding-right: clamp(1.25rem, 3vw, 3.5rem); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; cursor: auto; touch-action: pan-x; }
   .home-film-strip::-webkit-scrollbar { display: none; }
+  .home-film-track { display: flex; width: max-content; padding: 0; transform: none !important; }
+  .home-film-frame[data-marquee-copy="duplicate"] { display: none; }
   .home-film-frame { flex: 0 0 min(46vw, 24rem); scroll-snap-align: center; }
   .home-film-frame__image, .home-film-frame:nth-child(1) .home-film-frame__image, .home-film-frame:nth-child(5) .home-film-frame__image, .home-film-frame.is-active .home-film-frame__image { height: min(58vw, 31rem); }
   .home-product { grid-template-columns: 1fr; }

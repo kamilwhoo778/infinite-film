@@ -6,6 +6,7 @@ import '../src/styles.css';
 import barba from '@barba/core';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { mountFilmMarquee } from './components/FilmMarquee.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -372,39 +373,10 @@ function initHome(container) {
 
   // The landing contact sheet is rendered by the same development pipeline as the lab.
   const filmStrip = container.querySelector('[data-film-strip]');
+  let destroyFilmMarquee = () => {};
   if (filmStrip) {
     const showcaseIndexes = [1, 6, 0, 4, 5];
-    filmStrip.innerHTML = showcaseIndexes.map((lookIndex, frameIndex) => {
-      const look = looks[lookIndex];
-      const shortName = look.name.split(' / ')[0];
-      const treatment = look.name.split(' / ')[1];
-      return `<figure class="home-film-frame${frameIndex === 2 ? ' is-active' : ''}">
-        <svg class="film-filter-defs" aria-hidden="true" focusable="false">
-          <filter id="home-curve-${frameIndex}" color-interpolation-filters="sRGB">
-            <feComponentTransfer>
-              <feFuncR type="table" tableValues="0 1" data-curve-r />
-              <feFuncG type="table" tableValues="0 1" data-curve-g />
-              <feFuncB type="table" tableValues="0 1" data-curve-b />
-            </feComponentTransfer>
-          </filter>
-        </svg>
-        <div class="home-film-frame__image">
-          <img src="${samplePhoto}" alt="The same photograph developed as ${look.name}" data-film-photo="${frameIndex}" />
-          <div class="home-film-frame__grain" aria-hidden="true"></div>
-        </div>
-        <figcaption><strong>${shortName}</strong><span>${treatment}</span></figcaption>
-      </figure>`;
-    }).join('');
-    showcaseIndexes.forEach((lookIndex, frameIndex) => {
-      const look = looks[lookIndex];
-      const style = buildFilmStyle(look);
-      const toneCurve = buildToneCurve(style.curve);
-      const filterRoot = filmStrip.querySelector(`#home-curve-${frameIndex}`);
-      filterRoot.querySelector('[data-curve-r]').setAttribute('tableValues', toneCurve.svgTables.r);
-      filterRoot.querySelector('[data-curve-g]').setAttribute('tableValues', toneCurve.svgTables.g);
-      filterRoot.querySelector('[data-curve-b]').setAttribute('tableValues', toneCurve.svgTables.b);
-      filmStrip.querySelector(`[data-film-photo="${frameIndex}"]`).style.filter = `${style.filter} url(#home-curve-${frameIndex})`;
-    });
+    destroyFilmMarquee = mountFilmMarquee(filmStrip, { looks, indexes: showcaseIndexes, samplePhoto, buildFilmStyle, buildToneCurve });
   }
 
   const proofPhoto = container.querySelector('[data-proof-photo]');
@@ -460,7 +432,7 @@ function initHome(container) {
     clearStoredPhoto();
   });
 
-  cleanup = () => ScrollTrigger.getAll().forEach(t => t.kill());
+  cleanup = () => { destroyFilmMarquee(); ScrollTrigger.getAll().forEach(t => t.kill()); };
 }
 
 function initInfo(container) {

@@ -38,8 +38,16 @@ test('landing hierarchy is readable and scroll produces visible GSAP motion', as
   }));
   expect(ctaType.size).toBeGreaterThanOrEqual(14);
   expect(ctaType.height).toBeGreaterThanOrEqual(44);
-  await expect(page.locator('[data-film-strip] .home-film-frame')).toHaveCount(5);
+  await expect(page.locator('[data-film-strip] .home-film-frame[data-marquee-copy="original"]')).toHaveCount(5);
   await expect(callToAction).toHaveCSS('background-color', 'rgb(255, 91, 56)');
+
+  const filmStrip = page.locator('[data-film-strip]');
+  const filmTrack = page.locator('[data-film-track]');
+  await filmStrip.focus();
+  const trackBefore = await filmTrack.evaluate(element => getComputedStyle(element).transform);
+  await filmStrip.press('ArrowRight');
+  await page.waitForTimeout(500);
+  expect(await filmTrack.evaluate(element => getComputedStyle(element).transform)).not.toBe(trackBefore);
 
   const heroLine = page.locator('.home-title__line--first');
   const before = await heroLine.evaluate(element => getComputedStyle(element).transform);
@@ -56,16 +64,16 @@ test('mobile landing keeps the primary copy and action legible', async ({ page }
   await expect(page.locator('[data-scroll-to-upload]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await page.locator('.home-intro').evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(15);
-  await expect(page.locator('.home-film-frame.is-active')).toBeVisible();
+  await expect(page.locator('.home-film-frame.is-active[data-marquee-copy="original"]')).toBeVisible();
 });
 
 test('Velvia showcase remains vivid without crushing the source tonality', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1200 });
   await page.goto('/');
 
-  const frame = page.locator('.home-film-frame').filter({ hasText: 'Velvia' }).locator('.home-film-frame__image');
-  await frame.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(350);
+  await page.locator('[data-film-strip]').focus();
+  await page.waitForTimeout(1400);
+  const frame = page.locator('.home-film-frame[data-marquee-copy="original"]').filter({ hasText: 'Velvia' }).locator('.home-film-frame__image');
   const developed = await frameMetrics(page, await frame.screenshot({ animations: 'disabled' }));
 
   await frame.locator('img').evaluate(element => { element.style.filter = 'none'; });
