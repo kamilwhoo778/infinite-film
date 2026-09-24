@@ -5,6 +5,9 @@ test('landing explains the product with a working film preview and upload path',
   await expect(page.getByRole('heading', { name: /MAKE IT FEEL LIKE FILM/i })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Choose a photo', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Choose a photo', exact: true })).toHaveCSS('border-radius', '0px');
+  await expect(page.locator('.film-preview__upload')).toHaveCSS('border-radius', '0px');
+  await expect(page.locator('.film-preview__profile').first()).toHaveCSS('border-radius', '0px');
+  await expect(page.locator('.film-preview__continue')).toHaveCSS('border-radius', '0px');
   await expect(page.getByRole('heading', { name: /One frame.*Three directions/i })).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveCount(1);
 
