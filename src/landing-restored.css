@@ -41,21 +41,23 @@
 .film-preview__range{display:block;width:100%;height:2rem;margin:0;accent-color:#ff5738;touch-action:pan-y;cursor:ew-resize;}
 .film-preview__range-ends{display:flex;justify-content:space-between;margin-top:-.15rem;color:#aaa79f;font:.65rem var(--font-mono);}
 .film-preview__profile-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:1.5rem;border-top:1px solid rgba(233,231,223,.28);border-bottom:1px solid rgba(233,231,223,.28);}
-.film-preview__profile{min-width:0;min-height:5.5rem;padding:.8rem .7rem;text-align:left;color:#e9e7df;background:transparent;border:0;border-right:1px solid rgba(233,231,223,.18);font:inherit;cursor:pointer;}
+.film-preview__profile{min-width:0;min-height:3.75rem;padding:.7rem;text-align:left;color:#e9e7df;background:transparent;border:0;border-right:1px solid rgba(233,231,223,.18);font:inherit;cursor:pointer;}
 .film-preview__profile:last-child{border-right:0;}
 .film-preview__profile span{display:block;}
 .film-preview__profile span:first-child{font-size:.86rem;line-height:1.2;}
-.film-preview__profile span:last-child{margin-top:.45rem;color:#aaa79f;font-size:.67rem;line-height:1.3;}
 .film-preview__profile.is-active{background:#e9e7df;color:#11110f;}
-.film-preview__profile.is-active span:last-child{color:#5f5d57;}
-.film-preview__selected{min-height:2.4rem;margin:1rem 0 0;color:#b7b5ae;font-size:.8rem;line-height:1.5;}
+.film-preview__selected{min-height:2.8rem;margin:.7rem 0 0;color:#b7b5ae;font-size:.78rem;line-height:1.4;}
 .film-preview__selected strong{color:#f0eee6;font-weight:600;}
-.film-preview__upload{display:inline-flex;min-height:3rem;align-items:center;margin-top:1rem;padding:.7rem 1rem;border:1px solid rgba(233,231,223,.55);color:#f0eee6;font-size:.88rem;cursor:pointer;}
+.film-preview__upload{display:inline-flex;min-height:2.75rem;align-items:center;margin-top:.65rem;padding:.4rem 0;border:0;border-bottom:1px solid rgba(233,231,223,.5);color:#d2d0c9;font-size:.82rem;cursor:pointer;}
 .film-preview__upload,.film-preview__profile,.film-preview__continue{border-radius:0!important;}
 .film-preview__upload:focus-within,.film-preview__upload:hover{border-color:#ff5738;color:#ff795e;}
 .film-preview__upload input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
 .film-preview__file-note{min-height:1.2em;margin:.5rem 0 0;color:#aaa79f;font-size:.7rem;overflow-wrap:anywhere;}
 .film-preview__compare-label output{float:right;color:#aaa79f;font-variant-numeric:tabular-nums;}
+.film-preview__strength{margin-top:.45rem;border-top:1px solid rgba(233,231,223,.18);}
+.film-preview__strength-toggle{display:flex;width:100%;min-height:2.75rem;align-items:center;justify-content:space-between;padding:0;border:0;border-radius:0;background:transparent;color:#aaa79f;font:inherit;font-size:.76rem;text-align:left;cursor:pointer;}
+.film-preview__strength-toggle output{color:#e9e7df;font-variant-numeric:tabular-nums;}
+.film-preview__strength .film-preview__range{height:2.5rem;}
 .film-preview__status{position:absolute;left:50%;bottom:1rem;z-index:3;transform:translateX(-50%);padding:.5rem .75rem;background:#11110f;color:#f0eee6;font-size:.75rem;}
 .film-preview__error{margin:.8rem 0;color:#ff795e;font-size:.8rem;line-height:1.4;}
 .film-preview__continue{display:flex;width:100%;min-height:3.5rem;align-items:center;justify-content:center;margin-top:.8rem;border:1px solid #ff5738;background:#ff5738;color:#11110f;font:600 .9rem var(--font-sans);cursor:pointer;transition:background-color .18s,color .18s,border-color .18s;}
@@ -83,11 +85,10 @@ footer{min-height:32svh;padding-top:5rem;}
   .film-preview__intro{position:static;}
   .film-preview__intro h2{margin:1rem 0;font-size:clamp(2.8rem,11vw,4rem);}
   .film-preview__copy{max-width:27rem;margin-bottom:0;font-size:.9rem;}
-  .film-preview__upload{width:100%;justify-content:center;margin-top:1rem;}
+  .film-preview__upload{width:max-content;justify-content:flex-start;margin-top:.35rem;}
   .film-preview__image{height:auto;min-height:0;aspect-ratio:3/2;}
-  .film-preview__profile{padding:.75rem .45rem;}
+  .film-preview__profile{min-height:3.5rem;padding:.65rem .45rem;}
   .film-preview__profile span:first-child{font-size:.78rem;}
-  .film-preview__profile span:last-child{font-size:.63rem;}
   .upload-section{min-height:0;padding:1rem;}
   .upload-meta{gap:1rem;font-size:.66rem;}
   .upload-meta span:last-child{display:none;}
@@ -101,5 +102,4 @@ footer{min-height:32svh;padding-top:5rem;}
   .hero-title{font-size:clamp(2.65rem,14vw,3.2rem);}
   .film-preview__profile{padding-inline:.35rem;}
   .film-preview__profile span:first-child{font-size:.71rem;}
-  .film-preview__profile span:last-child{font-size:.58rem;}
 }

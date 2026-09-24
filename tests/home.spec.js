@@ -5,7 +5,6 @@ test('landing explains the product with a working film preview and upload path',
   await expect(page.getByRole('heading', { name: /MAKE IT FEEL LIKE FILM/i })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Choose a photo', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Choose a photo', exact: true })).toHaveCSS('border-radius', '0px');
-  await expect(page.locator('.film-preview__upload')).toHaveCSS('border-radius', '0px');
   await expect(page.locator('.film-preview__profile').first()).toHaveCSS('border-radius', '0px');
   await expect(page.locator('.film-preview__continue')).toHaveCSS('border-radius', '0px');
   await expect(page.getByRole('heading', { name: /One frame.*Three directions/i })).toBeVisible();
@@ -15,6 +14,7 @@ test('landing explains the product with a working film preview and upload path',
   await nightScan.click();
   await expect(nightScan).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.film-preview__selected')).toContainText(/Tungsten balance/);
+  await expect(page.locator('#look-strength-control')).toHaveCount(0);
 
   const compare = page.getByRole('slider', { name: 'Compare original and developed' });
   await compare.focus();
@@ -23,7 +23,7 @@ test('landing explains the product with a working film preview and upload path',
 
   await page.getByRole('button', { name: 'Choose a photo', exact: true }).click();
   await expect(page.locator('#film-preview')).toBeInViewport();
-  await expect(page.getByLabel('Choose your photo')).toBeVisible();
+  await expect(page.getByLabel('Add your photo')).toBeVisible();
   await page.getByRole('button', { name: 'Open this look in the lab' }).click();
   await expect(page).toHaveURL(/lab\.html$/);
 });
@@ -58,7 +58,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }
       expect(item.left, item.selector).toBeGreaterThanOrEqual(0);
       expect(item.right, item.selector).toBeLessThanOrEqual(viewport.width + 1);
     });
-    await expect(page.getByLabel('Choose your photo')).toBeVisible();
+    await expect(page.getByLabel('Add your photo')).toBeVisible();
   });
 }
 
@@ -83,7 +83,7 @@ test('lab uses relevant photo controls without fictional camera metadata or roun
 
 test('landing photo preview uses the chosen film response in the lab', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Choose your photo').setInputFiles({
+  await page.getByLabel('Add your photo').setInputFiles({
     name: 'portrait.png', mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a4sAAAAASUVORK5CYII=', 'base64')
   });
@@ -94,6 +94,19 @@ test('landing photo preview uses the chosen film response in the lab', async ({ 
   await expect(page).toHaveURL(/lab\.html$/);
   await expect(page.locator('[data-preset-name]')).toContainText('Vision3 500T');
   await expect(page.locator('[data-photo]')).toHaveJSProperty('naturalWidth', 1);
+});
+
+test('look strength stays available as an optional refinement', async ({ page }) => {
+  await page.goto('/');
+  const adjustment = page.locator('.film-preview__strength');
+  const toggle = page.getByRole('button', { name: /Look strength/ });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#look-strength-control')).toHaveCount(0);
+  await toggle.click();
+  const range = page.getByRole('slider', { name: 'Look strength' });
+  await expect(range).toBeVisible();
+  await range.fill('65');
+  await expect(adjustment.locator('output')).toHaveText('65%');
 });
 
 test('before/after can be changed from both the range and the photo divider', async ({ page }) => {
