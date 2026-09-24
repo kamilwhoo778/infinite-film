@@ -3,10 +3,11 @@ import '@fontsource-variable/public-sans';
 import '@fontsource/ibm-plex-mono/400.css';
 import '../src/apple-tokens.css';
 import '../src/styles.css';
+import '../src/landing-restored.css';
 import barba from '@barba/core';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { mountFilmMarquee } from './components/FilmMarquee.jsx';
+import { mountLandingMotion } from './components/LandingMotion.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -368,37 +369,10 @@ function downloadBlob(blob, filename) {
 }
 
 function initHome(container) {
-  document.body.dataset.theme = 'dark';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0b0c0b');
-
-  // The landing contact sheet is rendered by the same development pipeline as the lab.
-  const filmStrip = container.querySelector('[data-film-strip]');
-  let destroyFilmMarquee = () => {};
-  if (filmStrip) {
-    const showcaseIndexes = [1, 6, 0, 4, 5];
-    destroyFilmMarquee = mountFilmMarquee(filmStrip, { looks, indexes: showcaseIndexes, samplePhoto, buildFilmStyle, buildToneCurve });
-  }
-
-  const proofPhoto = container.querySelector('[data-proof-photo]');
-  if (proofPhoto) {
-    const style = buildFilmStyle(looks[0]);
-    const toneCurve = buildToneCurve(style.curve);
-    container.querySelector('[data-proof-curve-r]').setAttribute('tableValues', toneCurve.svgTables.r);
-    container.querySelector('[data-proof-curve-g]').setAttribute('tableValues', toneCurve.svgTables.g);
-    container.querySelector('[data-proof-curve-b]').setAttribute('tableValues', toneCurve.svgTables.b);
-    proofPhoto.style.filter = `${style.filter} url(#home-proof-curve)`;
-  }
-
-  {
-    gsap.fromTo(container.querySelectorAll('.home-title__line'), { yPercent: 110 }, { yPercent: 0, duration: 1.05, stagger: .08, ease: 'power4.out', delay: .08 });
-    gsap.fromTo(container.querySelectorAll('.home-intro,.home-actions'), { y: 16, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .7, stagger: .08, ease: 'power3.out', delay: .28 });
-    gsap.fromTo(container.querySelectorAll('.home-film-frame'), { y: 42, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .9, stagger: .065, ease: 'power4.out', delay: .4 });
-    gsap.to('.home-title__line--first', { xPercent: -4, ease: 'none', scrollTrigger: { trigger: '.home-hero', start: 'top top', end: 'bottom top', scrub: .65 } });
-    gsap.fromTo('.home-editor', { y: 70 }, { y: -18, ease: 'none', scrollTrigger: { trigger: '.home-product', start: 'top bottom', end: 'bottom top', scrub: .8 } });
-    gsap.fromTo('.home-specs > div', { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .65, stagger: .09, ease: 'power3.out', scrollTrigger: { trigger: '.home-specs', start: 'top 86%', once: true } });
-    gsap.fromTo('.home-method > *', { y: 36, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .8, stagger: .12, ease: 'power4.out', scrollTrigger: { trigger: '.home-method', start: 'top 78%', once: true } });
-    gsap.fromTo('.home-upload__zone > *', { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .75, stagger: .07, ease: 'power3.out', scrollTrigger: { trigger: '.home-upload', start: 'top 72%', once: true } });
-  }
+  document.body.dataset.theme = 'light';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#e9e7df');
+  const motionRoot = container.querySelector('#landing-motion-root');
+  const destroyLandingMotion = motionRoot ? mountLandingMotion(motionRoot, container) : () => {};
 
   const scrollBtn = container.querySelector('[data-scroll-to-upload]');
   scrollBtn?.addEventListener('click', () => document.querySelector('#upload')?.scrollIntoView({ behavior: 'smooth' }));
@@ -432,7 +406,7 @@ function initHome(container) {
     clearStoredPhoto();
   });
 
-  cleanup = () => { destroyFilmMarquee(); ScrollTrigger.getAll().forEach(t => t.kill()); };
+  cleanup = () => { destroyLandingMotion(); ScrollTrigger.getAll().forEach(t => t.kill()); };
 }
 
 function initInfo(container) {

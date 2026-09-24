@@ -9,3 +9,10 @@ The React film marquee interaction in `src/components/FilmMarquee.jsx` is adapte
 - License: MIT
 
 The adaptation retains the looping, pointer momentum, responsive measurement, hover/focus pause, and keyboard navigation model while using Infinite Film's own imagery, styling, and film-rendering pipeline.
+
+## Motion
+
+The restored editorial landing uses Motion's React-compatible animation runtime for scroll-linked transforms and viewport reveals.
+
+- Project: https://motion.dev/
+- License: MIT
