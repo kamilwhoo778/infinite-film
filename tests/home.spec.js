@@ -3,8 +3,10 @@ import { test, expect } from '@playwright/test';
 test('landing explains the product with a working film preview and upload path', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /MAKE IT FEEL LIKE FILM/i })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Upload a photo', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose a photo', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose a photo', exact: true })).toHaveCSS('border-radius', '0px');
   await expect(page.getByRole('heading', { name: /One frame.*Three directions/i })).toBeVisible();
+  await expect(page.locator('input[type="file"]')).toHaveCount(1);
 
   const nightScan = page.getByRole('button', { name: /Vision3 500T/ });
   await nightScan.click();
@@ -16,10 +18,10 @@ test('landing explains the product with a working film preview and upload path',
   await page.keyboard.press('ArrowRight');
   await expect(compare).toHaveValue('53');
 
-  await page.getByRole('button', { name: 'Upload a photo', exact: true }).click();
-  await expect(page.locator('#upload')).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Upload a photograph' })).toBeVisible();
-  await page.getByRole('link', { name: 'Develop the demo frame' }).click();
+  await page.getByRole('button', { name: 'Choose a photo', exact: true }).click();
+  await expect(page.locator('#film-preview')).toBeInViewport();
+  await expect(page.getByLabel('Choose your photo')).toBeVisible();
+  await page.getByRole('button', { name: 'Open this look in the lab' }).click();
   await expect(page).toHaveURL(/lab\.html$/);
 });
 
@@ -32,7 +34,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }
     await expect.poll(() => page.locator('.film-preview__media > img').evaluateAll(images => images[0]?.naturalWidth || 0)).toBeGreaterThan(0);
 
     const measurements = await page.evaluate(() => {
-      const selectors = ['.hero-line', '.film-preview__image', '.film-preview__profile-list', '.drop-zone', '.footer-word'];
+      const selectors = ['.hero-line', '.film-preview__image', '.film-preview__profile-list', '.footer-word'];
       return {
         scrollWidth: document.documentElement.scrollWidth,
         viewportWidth: innerWidth,
@@ -53,7 +55,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }
       expect(item.left, item.selector).toBeGreaterThanOrEqual(0);
       expect(item.right, item.selector).toBeLessThanOrEqual(viewport.width + 1);
     });
-    await expect(page.getByRole('button', { name: 'Upload a photograph' })).toBeVisible();
+    await expect(page.getByLabel('Choose your photo')).toBeVisible();
   });
 }
 
@@ -68,9 +70,17 @@ test('process and film library remain standalone pages', async ({ page }) => {
   await expect(page.locator('body')).not.toContainText(/ISO\s?\d/i);
 });
 
+test('lab uses relevant photo controls without fictional camera metadata or rounded controls', async ({ page }) => {
+  await page.goto('/lab.html');
+  await expect(page.locator('.stage-meta')).not.toContainText(/ISO|35\s?MM|f\s?\/\s?2\.8|TTL/i);
+  await expect(page.locator('.exposure-meter')).toHaveCount(0);
+  await expect(page.locator('.lab-toolbar .tool').first()).toHaveCSS('border-radius', '0px');
+  await expect(page.locator('.controls-panel')).toHaveCSS('border-radius', '0px');
+});
+
 test('landing photo preview uses the chosen film response in the lab', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Use your own photo').setInputFiles({
+  await page.getByLabel('Choose your photo').setInputFiles({
     name: 'portrait.png', mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a4sAAAAASUVORK5CYII=', 'base64')
   });

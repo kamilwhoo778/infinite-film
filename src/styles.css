@@ -1548,6 +1548,23 @@ body[data-theme="dark"] { background: #0b0c0b; color: #f2f0e9; }
 .lab-toolbar .tool,
 .lab-toolbar .reroll { border-radius: 0; }
 
+/* One shape language across the lab: controls are precise, square-edged instruments. */
+.lab button,
+.lab select,
+.export-panel button,
+.inspect-panel button,
+.roll-panel button,
+.contact-sheet button {
+  border-radius: 0 !important;
+}
+.controls-panel,
+.export-panel__card,
+.export-options,
+.roll-thumb,
+.zoom-readout {
+  border-radius: 0 !important;
+}
+
 @media (max-width: 980px) {
   .home-hero { min-height: auto; }
   .home-hero__copy { grid-template-columns: 1fr; }

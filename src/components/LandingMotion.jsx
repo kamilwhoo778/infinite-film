@@ -10,6 +10,7 @@ function FilmPreview({ looks, renderPhoto, onContinue }) {
   const [source, setSource] = useState('/assets/editorial-film.png');
   const [developed, setDeveloped] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
   const [photoSize, setPhotoSize] = useState(null);
   const [mediaSize, setMediaSize] = useState(null);
@@ -85,14 +86,13 @@ function FilmPreview({ looks, renderPhoto, onContinue }) {
 
   useEffect(() => () => { if (developedRef.current) URL.revokeObjectURL(developedRef.current); }, []);
 
-  const chooseFile = event => {
-    const selected = event.target.files?.[0];
-    event.target.value = '';
+  const useFile = selected => {
     if (!selected) return;
     if (!/^image\/(jpeg|png|webp)$/.test(selected.type)) { setError('Choose a JPG, PNG or WEBP image.'); return; }
     if (selected.size > 24 * 1024 * 1024) { setError('Image is too large. Maximum file size is 24 MB.'); return; }
     setError(''); setFile(selected);
   };
+  const chooseFile = event => { useFile(event.target.files?.[0]); event.target.value = ''; };
 
   return (
     <section className="film-preview" aria-labelledby="preview-title">
@@ -100,11 +100,14 @@ function FilmPreview({ looks, renderPhoto, onContinue }) {
         <p className="mono">A LOOK, BEFORE YOU COMMIT</p>
         <h2 id="preview-title">One frame.<br /><em>Three directions.</em></h2>
         <p className="film-preview__copy">Try your own photograph through the same film renderer used by the lab and export.</p>
-        <label className="film-preview__upload">{file ? 'Choose another photo' : 'Use your own photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseFile} /></label>
+        <label className="film-preview__upload">{file ? 'Choose another photo' : 'Choose your photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseFile} /></label>
         <p className="film-preview__file-note" aria-live="polite">{file ? file.name : 'JPG, PNG or WEBP · up to 24 MB'}</p>
       </div>
       <div className="film-preview__workbench">
-        <div className="film-preview__image" ref={previewRef}>
+        <div className={`film-preview__image${dragging ? ' is-dragging' : ''}`} ref={previewRef}
+          onDragOver={event => { event.preventDefault(); setDragging(true); }}
+          onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false); }}
+          onDrop={event => { event.preventDefault(); setDragging(false); useFile(event.dataTransfer.files?.[0]); }}>
           {mediaSize ? <div className="film-preview__media" ref={mediaRef} style={{ width: `${mediaSize.width}px`, height: `${mediaSize.height}px` }}>
             <img src={source} alt={file ? 'Your original photograph' : 'Sample portrait photograph'} />
             {developed && <div className="film-preview__developed" style={{ clipPath: `inset(0 0 0 ${split}%)` }} aria-hidden="true"><img src={developed} alt="" /></div>}

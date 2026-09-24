@@ -68,14 +68,14 @@ function usePhotoFile(file) {
 }
 
 const looks = [
-  { name: 'Portra 400 / Soft Print', family: 'KODAK PORTRA 400 — INSPIRED', recipe: 'Natural skin · fine grain · forgiving highlight', iso: 400, values: [58,25,50,45,48,63,47,82,20,82], grade: { contrast: 1.08, saturation: 1.04, brightness: 1.018, sepia: .045, hue: -1, shadow: '41 58 60', highlight: '255 216 174', bloom: .04, halation: .035 } },
-  { name: 'Gold 200 / Summer Print', family: 'KODAK GOLD 200 — INSPIRED', recipe: 'Saturated daylight · warm yellow · crisp detail', iso: 200, values: [72,42,50,38,61,76,44,68,24,84], grade: { contrast: 1.16, saturation: 1.14, brightness: 1.015, sepia: .07, hue: -3, shadow: '58 57 42', highlight: '255 198 105', bloom: .045, halation: .045 } },
-  { name: 'Ektar 100 / Vivid Scan', family: 'KODAK EKTAR 100 — INSPIRED', recipe: 'Ultra-vivid color · micro grain · defined edge', iso: 100, values: [85,14,50,18,72,56,52,50,18,88], grade: { contrast: 1.26, saturation: 1.26, brightness: .995, sepia: .018, hue: 1, shadow: '30 48 65', highlight: '246 210 175', bloom: .022, halation: .018 } },
-  { name: 'UltraMax 400 / Everyday', family: 'KODAK ULTRAMAX 400 — INSPIRED', recipe: 'Bright color · clean skin · high-speed snap', iso: 400, values: [76,48,50,30,66,60,48,70,28,86], grade: { contrast: 1.22, saturation: 1.2, brightness: 1.012, sepia: .035, hue: -1, shadow: '38 54 66', highlight: '255 214 156', bloom: .038, halation: .038 } },
-  { name: 'Vision3 500T / Night Scan', family: 'KODAK VISION3 500T — INSPIRED', recipe: 'Tungsten balance · deep shadow detail · held highlight', iso: 500, values: [54,36,50,48,45,30,66,76,30,86], grade: { contrast: 1.1, saturation: 1.02, brightness: 1.0, sepia: .012, hue: 4, shadow: '20 55 72', highlight: '247 181 118', bloom: .065, halation: .025 } },
-  { name: 'Tri-X 400 / D-76', family: 'KODAK TRI-X 400 — INSPIRED', recipe: 'Panchromatic mono · rich tone · push-ready grain', iso: 400, values: [35,68,50,32,74,48,50,38,36,90], grade: { contrast: 1.3, saturation: 0, brightness: .995, sepia: 0, hue: 0, shadow: '32 32 30', highlight: '235 229 213', bloom: .025, halation: 0, monochrome: true } },
-  { name: 'Velvia 50 / Chrome', family: 'FUJICHROME VELVIA 50 — INSPIRED', recipe: 'Dense slide · vivid primary · deep neutral shadow', iso: 50, values: [94,12,50,10,82,47,55,42,32,82], grade: { contrast: 1.12, saturation: 1.08, brightness: .975, sepia: 0, hue: 1, shadow: '24 43 55', highlight: '225 231 206', bloom: .015, halation: .012 } },
-  { name: 'Provia 100F / Clean Chrome', family: 'FUJICHROME PROVIA 100F — INSPIRED', recipe: 'Faithful color · fine grain · linear highlight', iso: 100, values: [72,10,50,16,67,46,52,66,18,84], grade: { contrast: 1.22, saturation: 1.2, brightness: .99, sepia: 0, hue: 0, shadow: '31 48 59', highlight: '228 232 218', bloom: .012, halation: .01 } }
+  { name: 'Portra 400 / Soft Print', family: 'KODAK PORTRA 400 — INSPIRED', recipe: 'Natural skin · fine grain · forgiving highlight', values: [58,25,50,45,48,63,47,82,20,82], grade: { contrast: 1.08, saturation: 1.04, brightness: 1.018, sepia: .045, hue: -1, shadow: '41 58 60', highlight: '255 216 174', bloom: .04, halation: .035 } },
+  { name: 'Gold 200 / Summer Print', family: 'KODAK GOLD 200 — INSPIRED', recipe: 'Saturated daylight · warm yellow · crisp detail', values: [72,42,50,38,61,76,44,68,24,84], grade: { contrast: 1.16, saturation: 1.14, brightness: 1.015, sepia: .07, hue: -3, shadow: '58 57 42', highlight: '255 198 105', bloom: .045, halation: .045 } },
+  { name: 'Ektar 100 / Vivid Scan', family: 'KODAK EKTAR 100 — INSPIRED', recipe: 'Ultra-vivid color · micro grain · defined edge', values: [85,14,50,18,72,56,52,50,18,88], grade: { contrast: 1.26, saturation: 1.26, brightness: .995, sepia: .018, hue: 1, shadow: '30 48 65', highlight: '246 210 175', bloom: .022, halation: .018 } },
+  { name: 'UltraMax 400 / Everyday', family: 'KODAK ULTRAMAX 400 — INSPIRED', recipe: 'Bright color · clean skin · high-speed snap', values: [76,48,50,30,66,60,48,70,28,86], grade: { contrast: 1.22, saturation: 1.2, brightness: 1.012, sepia: .035, hue: -1, shadow: '38 54 66', highlight: '255 214 156', bloom: .038, halation: .038 } },
+  { name: 'Vision3 500T / Night Scan', family: 'KODAK VISION3 500T — INSPIRED', recipe: 'Tungsten balance · deep shadow detail · held highlight', values: [54,36,50,48,45,30,66,76,30,86], grade: { contrast: 1.1, saturation: 1.02, brightness: 1.0, sepia: .012, hue: 4, shadow: '20 55 72', highlight: '247 181 118', bloom: .065, halation: .025 } },
+  { name: 'Tri-X 400 / D-76', family: 'KODAK TRI-X 400 — INSPIRED', recipe: 'Panchromatic mono · rich tone · push-ready grain', values: [35,68,50,32,74,48,50,38,36,90], grade: { contrast: 1.3, saturation: 0, brightness: .995, sepia: 0, hue: 0, shadow: '32 32 30', highlight: '235 229 213', bloom: .025, halation: 0, monochrome: true } },
+  { name: 'Velvia 50 / Chrome', family: 'FUJICHROME VELVIA 50 — INSPIRED', recipe: 'Dense slide · vivid primary · deep neutral shadow', values: [94,12,50,10,82,47,55,42,32,82], grade: { contrast: 1.12, saturation: 1.08, brightness: .975, sepia: 0, hue: 1, shadow: '24 43 55', highlight: '225 231 206', bloom: .015, halation: .012 } },
+  { name: 'Provia 100F / Clean Chrome', family: 'FUJICHROME PROVIA 100F — INSPIRED', recipe: 'Faithful color · fine grain · linear highlight', values: [72,10,50,16,67,46,52,66,18,84], grade: { contrast: 1.22, saturation: 1.2, brightness: .99, sepia: 0, hue: 0, shadow: '31 48 59', highlight: '228 232 218', bloom: .012, halation: .01 } }
 ];
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -377,37 +377,7 @@ async function initHome(container) {
   cleanup = () => { active = false; destroyLandingMotion(); destroyFilmPreview(); ScrollTrigger.getAll().forEach(t => t.kill()); };
 
   const scrollBtn = container.querySelector('[data-scroll-to-upload]');
-  scrollBtn?.addEventListener('click', () => document.querySelector('#upload')?.scrollIntoView({ behavior: 'smooth' }));
-
-  const zone = container.querySelector('[data-upload-zone]');
-  const input = container.querySelector('[data-file-input]');
-  const feedback = container.querySelector('[data-upload-feedback]');
-  const openPicker = () => input?.click();
-  const setFeedback = text => { if (feedback) feedback.textContent = text; };
-  const receiveFile = async file => {
-    if (!file || !file.type.startsWith('image/')) { setFeedback('CHOOSE A JPG, PNG OR WEBP IMAGE.'); return; }
-    if (file.size > 24 * 1024 * 1024) { setFeedback('FRAME TOO LARGE — MAXIMUM 24 MB.'); return; }
-    setFeedback('LOADING FRAME…');
-    usePhotoFile(file);
-    sessionStorage.setItem('if-photo-mode', 'upload');
-    sessionStorage.removeItem('if-photo');
-    sessionStorage.removeItem('if-develop-selection');
-    try { await savePhotoFile(file); }
-    catch { setFeedback('FRAME LOADED FOR THIS SESSION.'); }
-    barba.go('/lab.html');
-  };
-  zone?.addEventListener('click', openPicker);
-  zone?.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPicker(); } });
-  zone?.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('is-dragging'); });
-  zone?.addEventListener('dragleave', () => zone.classList.remove('is-dragging'));
-  zone?.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('is-dragging'); receiveFile(e.dataTransfer.files[0]); });
-  input?.addEventListener('change', () => receiveFile(input.files[0]));
-  container.querySelector('[data-demo-link]')?.addEventListener('click', () => {
-    sessionStorage.setItem('if-photo-mode', 'demo');
-    sessionStorage.removeItem('if-photo');
-    if (activePhotoUrl) { URL.revokeObjectURL(activePhotoUrl); activePhotoUrl = null; }
-    clearStoredPhoto();
-  });
+  scrollBtn?.addEventListener('click', () => container.querySelector('#film-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 
   const { mountFilmPreview, mountLandingMotion } = await import('./components/LandingMotion.jsx');
   if (!active || !container.isConnected) return;
@@ -419,7 +389,7 @@ async function initHome(container) {
       sessionStorage.setItem('if-develop-selection', JSON.stringify({ index }));
       if (file) {
         usePhotoFile(file); sessionStorage.setItem('if-photo-mode', 'upload'); sessionStorage.removeItem('if-photo');
-        try { await savePhotoFile(file); } catch { setFeedback('FRAME LOADED FOR THIS SESSION.'); }
+        try { await savePhotoFile(file); } catch { /* The current object URL remains available for this session. */ }
       } else {
         sessionStorage.setItem('if-photo-mode', 'demo'); sessionStorage.removeItem('if-photo');
         if (activePhotoUrl) { URL.revokeObjectURL(activePhotoUrl); activePhotoUrl = null; }
@@ -510,7 +480,6 @@ async function initLab(container) {
   const recipe = container.querySelector('[data-recipe]');
   const family = container.querySelector('[data-family]');
   const frame = container.querySelector('[data-frame]');
-  const iso = container.querySelector('[data-iso]');
   const grain = container.querySelector('.grain');
   const halation = container.querySelector('[data-halation]');
   const vignette = container.querySelector('[data-vignette]');
@@ -530,7 +499,6 @@ async function initLab(container) {
   };
   if (window.ResizeObserver) new ResizeObserver(applyGrainSize).observe(photoWrap);
   const flash = container.querySelector('.exposure-flash');
-  const meterNeedle = container.querySelector('[data-meter-needle]');
   const advanceState = container.querySelector('[data-advance-state]');
   const advanceLever = container.querySelector('[data-advance-lever]');
   const recipeId = container.querySelector('[data-recipe-id]');
@@ -596,10 +564,8 @@ async function initLab(container) {
       curveFuncR.setAttribute('tableValues', toneCurve.svgTables.r);
       curveFuncG.setAttribute('tableValues', toneCurve.svgTables.g);
       curveFuncB.setAttribute('tableValues', toneCurve.svgTables.b);
-      name.textContent = next.name; recipe.textContent = next.recipe; family.textContent = next.family; frame.textContent = String(state.frame).padStart(2, '0'); iso.textContent = `ISO ${next.iso}`;
+      name.textContent = next.name; recipe.textContent = next.recipe; family.textContent = next.family; frame.textContent = String(state.frame).padStart(2, '0');
       recipeId.textContent = currentRecipeId();
-      const meterPosition = clamp((.5 - state.analysis.luminance) * 180, -46, 46);
-      meterNeedle.style.left = `${50 + meterPosition}%`;
       photo.style.filter = `${style.filter} url(#film-tone-curve)`;
       bloom.style.filter = `${style.filter} url(#film-tone-curve) blur(${style.blur}px) brightness(1.08)`;
       bloom.style.opacity = style.bloom;
@@ -774,7 +740,6 @@ async function initLab(container) {
       candidate.grade = structuredClone(previous.grade);
       candidate.family = previous.family;
       candidate.recipe = previous.recipe;
-      candidate.iso = previous.iso;
     } else {
       candidate.values = candidate.values.map((v, index) => clamp(v + Math.round(Math.random() * (index === 11 ? 2 : 8) - (index === 11 ? 1 : 4)), controlDefinitions[index]?.min ?? 0, controlDefinitions[index]?.max ?? 100));
     }

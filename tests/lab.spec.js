@@ -196,7 +196,9 @@ test('large valid photos bypass sessionStorage and remain the active frame', asy
   const source = readFileSync('public/assets/editorial-film.png');
   const largePng = Buffer.concat([source, Buffer.alloc(4_500_000)]);
   await page.goto('/');
-  await page.locator('[data-file-input]').setInputFiles({ name: 'large-frame.png', mimeType: 'image/png', buffer: largePng });
+  await page.getByLabel('Choose your photo').setInputFiles({ name: 'large-frame.png', mimeType: 'image/png', buffer: largePng });
+  await expect(page.getByRole('button', { name: 'Edit this photo' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Edit this photo' }).click();
   await page.waitForURL('**/lab.html');
   await expect(page.locator('[data-photo]')).toHaveAttribute('src', /^blob:/);
   await expect.poll(() => page.locator('[data-photo]').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
@@ -239,6 +241,7 @@ test('inspect mode gives a precise before and after review surface', async ({ pa
 
 test('develop history can undo, save and restore a named look', async ({ page }) => {
   await page.goto('/lab.html');
+  await expect(page.locator('[data-family]')).toHaveText('KODAK PORTRA 400 — INSPIRED');
   const firstName = await page.locator('[data-preset-name]').textContent();
   await page.locator('[data-reroll]').click();
   await expect(page.locator('[data-advance-state]')).toHaveText('ADV');
@@ -262,6 +265,8 @@ test('roll workspace applies one recipe across multiple frames', async ({ page }
     { name: 'frame-02.png', mimeType: 'image/png', buffer: source }
   ]);
   await expect(page.locator('[data-roll-list] button')).toHaveCount(2);
+  await expect(page.locator('[data-roll-panel]')).toHaveAttribute('aria-hidden', 'false');
+  await expect.poll(() => page.locator('[data-roll-panel]').evaluate(panel => getComputedStyle(panel).opacity)).toBe('1');
   await page.locator('[data-roll-list] button').nth(1).click();
   await expect(page.locator('[data-roll-current]')).toContainText('FRAME 02');
   await page.locator('[data-set-reference]').click();
