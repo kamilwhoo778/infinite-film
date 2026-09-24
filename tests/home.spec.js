@@ -29,6 +29,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /MAKE IT FEEL LIKE FILM/i })).toBeVisible();
     await expect(page.getByRole('slider', { name: 'Compare original and developed' })).toBeVisible();
+    await expect.poll(() => page.locator('.film-preview__media > img').evaluateAll(images => images[0]?.naturalWidth || 0)).toBeGreaterThan(0);
 
     const measurements = await page.evaluate(() => {
       const selectors = ['.hero-line', '.film-preview__image', '.film-preview__profile-list', '.drop-zone', '.footer-word'];
@@ -39,12 +40,15 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }
           const box = element.getBoundingClientRect();
           return { selector, left: box.left, right: box.right, width: box.width };
         })),
-        fit: getComputedStyle(document.querySelector('.film-preview__image > img')).objectFit
+        fit: getComputedStyle(document.querySelector('.film-preview__media > img')).objectFit,
+        mediaRatio: (() => { const media = document.querySelector('.film-preview__media').getBoundingClientRect(); return media.width / media.height; })(),
+        imageRatio: (() => { const image = document.querySelector('.film-preview__media > img'); return image.naturalWidth / image.naturalHeight; })()
       };
     });
 
     expect(measurements.scrollWidth).toBeLessThanOrEqual(viewport.width);
-    expect(measurements.fit).toBe('contain');
+    expect(measurements.fit).toBe('fill');
+    expect(Math.abs(measurements.mediaRatio - measurements.imageRatio)).toBeLessThan(.02);
     measurements.items.forEach(item => {
       expect(item.left, item.selector).toBeGreaterThanOrEqual(0);
       expect(item.right, item.selector).toBeLessThanOrEqual(viewport.width + 1);

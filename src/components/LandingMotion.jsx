@@ -11,12 +11,15 @@ function FilmPreview({ looks, renderPhoto, onContinue }) {
   const [developed, setDeveloped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [photoSize, setPhotoSize] = useState(null);
+  const [mediaSize, setMediaSize] = useState(null);
   const request = useRef(0);
   const developedRef = useRef('');
   const previewRef = useRef(null);
+  const mediaRef = useRef(null);
   const look = looks[lookIndex];
   const setSplitFromPointer = event => {
-    const bounds = previewRef.current?.getBoundingClientRect();
+    const bounds = mediaRef.current?.getBoundingClientRect();
     if (!bounds?.width) return;
     setSplit(Math.min(100, Math.max(0, ((event.clientX - bounds.left) / bounds.width) * 100)));
   };
@@ -27,6 +30,32 @@ function FilmPreview({ looks, renderPhoto, onContinue }) {
     setSource(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
+
+  useEffect(() => {
+    let active = true;
+    const image = new Image();
+    image.src = source;
+    image.decode().then(() => {
+      if (active) setPhotoSize({ width: image.naturalWidth, height: image.naturalHeight });
+    }).catch(() => { if (active) setPhotoSize(null); });
+    return () => { active = false; };
+  }, [source]);
+
+  useLayoutEffect(() => {
+    const stage = previewRef.current;
+    if (!stage || !photoSize?.width || !photoSize?.height) return undefined;
+    const fit = () => {
+      const bounds = stage.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const scale = Math.min(bounds.width / photoSize.width, bounds.height / photoSize.height);
+      const next = { width: photoSize.width * scale, height: photoSize.height * scale };
+      setMediaSize(previous => previous && Math.abs(previous.width - next.width) < .5 && Math.abs(previous.height - next.height) < .5 ? previous : next);
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(stage);
+    fit();
+    return () => observer.disconnect();
+  }, [photoSize, source]);
 
   useEffect(() => {
     const token = ++request.current;
@@ -76,12 +105,14 @@ function FilmPreview({ looks, renderPhoto, onContinue }) {
       </div>
       <div className="film-preview__workbench">
         <div className="film-preview__image" ref={previewRef}>
-          <img src={source} alt={file ? 'Your original photograph' : 'Sample portrait photograph'} />
-          {developed && <div className="film-preview__developed" style={{ clipPath: `inset(0 0 0 ${split}%)` }} aria-hidden="true"><img src={developed} alt="" /></div>}
-          <span className="film-preview__side film-preview__side--raw">Original</span>
-          <span className="film-preview__side film-preview__side--look">{look.name.split(' / ')[0]}</span>
-          <div className="film-preview__divider" style={{ left: `${split}%` }} aria-hidden="true" onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setSplitFromPointer(event); }} onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) setSplitFromPointer(event); }} onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}><span /></div>
-          {busy && <span className="film-preview__status" role="status">Developing preview…</span>}
+          {mediaSize ? <div className="film-preview__media" ref={mediaRef} style={{ width: `${mediaSize.width}px`, height: `${mediaSize.height}px` }}>
+            <img src={source} alt={file ? 'Your original photograph' : 'Sample portrait photograph'} />
+            {developed && <div className="film-preview__developed" style={{ clipPath: `inset(0 0 0 ${split}%)` }} aria-hidden="true"><img src={developed} alt="" /></div>}
+            <span className="film-preview__side film-preview__side--raw">Original</span>
+            <span className="film-preview__side film-preview__side--look">{look.name.split(' / ')[0]}</span>
+            <div className="film-preview__divider" style={{ left: `${split}%` }} aria-hidden="true" onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setSplitFromPointer(event); }} onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) setSplitFromPointer(event); }} onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}><span /></div>
+            {busy && <span className="film-preview__status" role="status">Developing preview…</span>}
+          </div> : <span className="film-preview__status" role="status">Preparing photo preview…</span>}
         </div>
         <div className="film-preview__controls">
           <label className="film-preview__compare-label" htmlFor="look-comparison">Compare original and developed</label>
