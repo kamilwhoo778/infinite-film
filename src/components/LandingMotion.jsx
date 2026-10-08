@@ -116,7 +116,8 @@ function FilmPreview({ looks, renderPhoto, onContinue }) {
           onDrop={event => { event.preventDefault(); setDragging(false); useFile(event.dataTransfer.files?.[0]); }}>
           {mediaSize ? <div className="film-preview__media" ref={mediaRef} style={{ width: `${mediaSize.width}px`, height: `${mediaSize.height}px` }}>
             <img src={source} alt={file ? 'Your original photograph' : 'Sample portrait photograph'} />
-            {developed && <div className="film-preview__developed" style={{ clipPath: `inset(0 0 0 ${split}%)` }} aria-hidden="true"><img src={developed} alt="" /></div>}
+            {developed && <div className="film-preview__developed" style={{ clipPath: `inset(0 0 0 ${split}%)` }} aria-hidden="true"><motion.img key={developed} src={developed} alt="" initial={{ opacity: 0, filter: 'blur(7px)', scale: 1.025 }} animate={{ opacity: 1, filter: 'blur(0px)', scale: 1 }} transition={{ duration: .62, ease: [.2, .7, .2, 1] }} /></div>}
+            <AnimatePresence>{busy && <motion.div key={look.name} className="film-preview__developing" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: .16 } }}><motion.span initial={{ x: '-180%', opacity: 0 }} animate={{ x: '520%', opacity: [0, 1, 0] }} transition={{ duration: .88, ease: [.2, .65, .2, 1] }} /></motion.div>}</AnimatePresence>
             <span className="film-preview__side film-preview__side--raw">Original</span>
             <span className="film-preview__side film-preview__side--look">{look.name.split(' / ')[0]}</span>
             <div className="film-preview__divider" style={{ left: `${split}%` }} aria-hidden="true" onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setSplitFromPointer(event); }} onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) setSplitFromPointer(event); }} onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}><span /></div>
@@ -146,8 +147,8 @@ function LandingMotion({ container }) {
   useLayoutEffect(() => {
     if (!container) return undefined;
     const controls = [];
-    controls.push(animate(container.querySelectorAll('.hero-line'), { transform: ['translateY(105%)', 'translateY(0%)'] }, { duration: .8, delay: stagger(.08), ease: [.16, 1, .3, 1] }));
-    controls.push(animate(container.querySelectorAll('.hero-kicker,.hero-foot'), { opacity: [0, 1], transform: ['translateY(12px)', 'translateY(0px)'] }, { duration: .55, delay: stagger(.08, { startDelay: .2 }), ease: [.16, 1, .3, 1] }));
+    controls.push(animate(container.querySelectorAll('.hero-line'), { transform: ['translateY(118%)', 'translateY(0%)'], opacity: [.3, 1] }, { duration: 1.05, delay: stagger(.14), ease: [.16, 1, .3, 1] }));
+    controls.push(animate(container.querySelectorAll('.hero-kicker,.hero-foot'), { opacity: [0, 1], transform: ['translateY(20px)', 'translateY(0px)'] }, { duration: .7, delay: stagger(.12, { startDelay: .38 }), ease: [.16, 1, .3, 1] }));
     return () => controls.forEach(control => control?.cancel?.());
   }, [container]);
   return null;

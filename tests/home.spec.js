@@ -114,6 +114,17 @@ test('landing preview stays playful and keeps editor controls out of the way', a
   await expect(page.getByRole('button', { name: 'See this look' })).toBeVisible();
 });
 
+test('film animations stay active even when the system requests reduced motion', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Roll another mood' }).click();
+  await expect(page.locator('.film-preview__developing')).toBeVisible();
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await page.getByRole('button', { name: 'Roll another mood' }).click();
+  await expect(page.locator('.film-preview__developing')).toBeVisible();
+});
+
 test('before/after can be changed from both the range and the photo divider', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.film-preview__developed img')).toHaveAttribute('src', /^blob:/);

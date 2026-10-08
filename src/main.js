@@ -409,7 +409,7 @@ async function initHome(container) {
     const motionContext = gsap.context(() => {
       const media = gsap.matchMedia();
       media.add({
-        '(prefers-reduced-motion: no-preference) and (min-width: 761px)': () => {
+        '(min-width: 761px)': () => {
           gsap.fromTo(scene, { rotationX: 12, rotationY: -8, y: 80, scale: .86, transformPerspective: 1500 }, {
             rotationX: 0, rotationY: 0, y: 0, scale: 1, ease: 'none',
             scrollTrigger: { trigger: scene, start: 'top 88%', end: 'center 42%', scrub: .9 }
@@ -419,7 +419,7 @@ async function initHome(container) {
             scrollTrigger: { trigger: scene, start: 'top 90%', end: 'center 38%', scrub: 1 }
           });
         },
-        '(prefers-reduced-motion: no-preference) and (max-width: 760px)': () => {
+        '(max-width: 760px)': () => {
           gsap.fromTo(scene, { rotationX: 5, rotationY: -3, y: 30, scale: .96, transformPerspective: 1000 }, {
             rotationX: 0, rotationY: 0, y: 0, scale: 1, ease: 'none',
             scrollTrigger: { trigger: scene, start: 'top 90%', end: 'center 48%', scrub: .7 }
@@ -427,6 +427,16 @@ async function initHome(container) {
           gsap.fromTo(scene.querySelector('.studio-reel__film'), { rotationY: 8, rotationZ: -4, y: 28, scale: .95 }, {
             rotationY: 0, rotationZ: 0, y: -6, scale: 1, ease: 'none',
             scrollTrigger: { trigger: scene, start: 'top 90%', end: 'center 48%', scrub: .8 }
+          });
+        },
+        '(min-width: 0px)': () => {
+          const film = scene.querySelector('.studio-reel__film');
+          const breathingLight = gsap.to(film, { filter: 'brightness(1.1)', duration: 5.5, ease: 'sine.inOut', repeat: -1, yoyo: true, paused: true });
+          ScrollTrigger.create({
+            trigger: scene,
+            start: 'top bottom',
+            end: 'bottom top',
+            onToggle: self => self.isActive ? breathingLight.play() : breathingLight.pause(0)
           });
         }
       });
