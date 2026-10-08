@@ -405,43 +405,62 @@ async function initHome(container) {
   });
 
   const scene = container.querySelector('[data-studio-reel]');
-  if (scene) {
+  const preview = container.querySelector('.film-preview__media');
+  if (scene || preview) {
     const motionContext = gsap.context(() => {
       const media = gsap.matchMedia();
       media.add({
-        '(min-width: 761px)': () => {
-          gsap.fromTo(scene, { rotationX: 12, rotationY: -8, y: 80, scale: .86, transformPerspective: 1500 }, {
+        '(prefers-reduced-motion: no-preference) and (min-width: 761px)': () => {
+          if (preview) gsap.fromTo(preview, { rotationX: 13, rotationY: -8, z: -100, scale: .9, transformPerspective: 1500 }, {
+            rotationX: 0, rotationY: 0, z: 0, scale: 1, ease: 'none',
+            scrollTrigger: { trigger: '.film-preview', start: 'top 88%', end: 'top 34%', scrub: .9 }
+          });
+          if (!scene) return;
+          gsap.fromTo(scene, { rotationX: 16, rotationY: -11, y: 110, scale: .82, transformPerspective: 1600 }, {
             rotationX: 0, rotationY: 0, y: 0, scale: 1, ease: 'none',
-            scrollTrigger: { trigger: scene, start: 'top 88%', end: 'center 42%', scrub: .9 }
+            scrollTrigger: { trigger: scene, start: 'top 92%', end: 'center 40%', scrub: .9 }
           });
-          gsap.fromTo(scene.querySelector('.studio-reel__film'), { rotationY: 24, rotationZ: -10, y: 90, scale: .84 }, {
-            rotationY: 0, rotationZ: 0, y: -18, scale: 1, ease: 'none',
-            scrollTrigger: { trigger: scene, start: 'top 90%', end: 'center 38%', scrub: 1 }
+          const camera = scene.querySelector('.studio-reel__camera');
+          gsap.fromTo(camera, { z: -180, scale: 1.12, y: 28, rotationY: 5 }, {
+            z: -24, scale: 1.02, y: 0, rotationY: 0, ease: 'none',
+            scrollTrigger: { trigger: scene, start: 'top bottom', end: 'center 40%', scrub: 1 }
           });
-        },
-        '(max-width: 760px)': () => {
-          gsap.fromTo(scene, { rotationX: 5, rotationY: -3, y: 30, scale: .96, transformPerspective: 1000 }, {
-            rotationX: 0, rotationY: 0, y: 0, scale: 1, ease: 'none',
-            scrollTrigger: { trigger: scene, start: 'top 90%', end: 'center 48%', scrub: .7 }
-          });
-          gsap.fromTo(scene.querySelector('.studio-reel__film'), { rotationY: 8, rotationZ: -4, y: 28, scale: .95 }, {
-            rotationY: 0, rotationZ: 0, y: -6, scale: 1, ease: 'none',
-            scrollTrigger: { trigger: scene, start: 'top 90%', end: 'center 48%', scrub: .8 }
-          });
-        },
-        '(min-width: 0px)': () => {
           const film = scene.querySelector('.studio-reel__film');
-          const breathingLight = gsap.to(film, { filter: 'brightness(1.1)', duration: 5.5, ease: 'sine.inOut', repeat: -1, yoyo: true, paused: true });
-          ScrollTrigger.create({
-            trigger: scene,
-            start: 'top bottom',
-            end: 'bottom top',
-            onToggle: self => self.isActive ? breathingLight.play() : breathingLight.pause(0)
+          gsap.fromTo(film, { rotationY: 28, rotationZ: -13, y: 120, z: 30, scale: .78 }, {
+            rotationY: 0, rotationZ: 0, y: -18, z: 110, scale: 1, ease: 'none',
+            scrollTrigger: { trigger: scene, start: 'top 94%', end: 'center 38%', scrub: 1 }
           });
+          const drift = gsap.to(film, { rotationX: 7, duration: 5.8, ease: 'sine.inOut', repeat: -1, yoyo: true, paused: true });
+          const breathingLight = gsap.to(film, { filter: 'brightness(1.1)', duration: 5.5, ease: 'sine.inOut', repeat: -1, yoyo: true, paused: true });
+          ScrollTrigger.create({ trigger: scene, start: 'top bottom', end: 'bottom top', onToggle: self => self.isActive ? (drift.play(), breathingLight.play()) : (drift.pause(0), breathingLight.pause(0)) });
+        },
+        '(prefers-reduced-motion: no-preference) and (max-width: 760px)': () => {
+          if (preview) gsap.fromTo(preview, { rotationX: 6, rotationY: -3, z: -42, scale: .96, transformPerspective: 1000 }, {
+            rotationX: 0, rotationY: 0, z: 0, scale: 1, ease: 'none',
+            scrollTrigger: { trigger: '.film-preview', start: 'top 90%', end: 'top 42%', scrub: .75 }
+          });
+          if (!scene) return;
+          gsap.fromTo(scene, { rotationX: 7, rotationY: -4, y: 38, scale: .94, transformPerspective: 1100 }, {
+            rotationX: 0, rotationY: 0, y: 0, scale: 1, ease: 'none',
+            scrollTrigger: { trigger: scene, start: 'top 96%', end: 'center 48%', scrub: .7 }
+          });
+          const camera = scene.querySelector('.studio-reel__camera');
+          gsap.fromTo(camera, { z: -52, scale: 1.08, y: 10, rotationY: 2 }, {
+            z: -10, scale: 1, y: 0, rotationY: 0, ease: 'none',
+            scrollTrigger: { trigger: scene, start: 'top bottom', end: 'center 48%', scrub: .8 }
+          });
+          const film = scene.querySelector('.studio-reel__film');
+          gsap.fromTo(film, { rotationY: 11, rotationZ: -5, y: 34, z: 8, scale: .92 }, {
+            rotationY: 0, rotationZ: 0, y: -6, z: 68, scale: 1, ease: 'none',
+            scrollTrigger: { trigger: scene, start: 'top 96%', end: 'center 48%', scrub: .8 }
+          });
+          const drift = gsap.to(film, { rotationX: 4, duration: 6.5, ease: 'sine.inOut', repeat: -1, yoyo: true, paused: true });
+          const breathingLight = gsap.to(film, { filter: 'brightness(1.08)', duration: 6, ease: 'sine.inOut', repeat: -1, yoyo: true, paused: true });
+          ScrollTrigger.create({ trigger: scene, start: 'top bottom', end: 'bottom top', onToggle: self => self.isActive ? (drift.play(), breathingLight.play()) : (drift.pause(0), breathingLight.pause(0)) });
         }
       });
     }, container);
-    const image = scene.querySelector('.studio-reel__camera');
+    const image = scene?.querySelector('.studio-reel__camera');
     image?.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
     cleanup = () => { active = false; destroyLandingMotion(); destroyFilmPreview(); motionContext.revert(); ScrollTrigger.getAll().forEach(t => t.kill()); };
   }
