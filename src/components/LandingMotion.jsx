@@ -5,8 +5,6 @@ import { AnimatePresence, animate, motion, stagger } from 'motion/react';
 function FilmPreview({ looks, renderPhoto, onContinue }) {
   const [lookIndex, setLookIndex] = useState(0);
   const [split, setSplit] = useState(52);
-  const [amount, setAmount] = useState(82);
-  const [strengthOpen, setStrengthOpen] = useState(false);
   const [file, setFile] = useState(null);
   const [source, setSource] = useState('/assets/editorial-film.png');
   const [developed, setDeveloped] = useState('');
@@ -69,9 +67,7 @@ function FilmPreview({ looks, renderPhoto, onContinue }) {
         const image = new Image();
         image.src = source;
         await image.decode();
-        const previewLook = structuredClone(look);
-        previewLook.values[9] = amount;
-        const result = await renderPhoto(image, previewLook);
+        const result = await renderPhoto(image, structuredClone(look));
         if (cancelled || token !== request.current) return;
         outputUrl = URL.createObjectURL(result.blob);
         if (developedRef.current) URL.revokeObjectURL(developedRef.current);
@@ -83,24 +79,33 @@ function FilmPreview({ looks, renderPhoto, onContinue }) {
     };
     const timer = window.setTimeout(develop, 90);
     return () => { cancelled = true; window.clearTimeout(timer); if (outputUrl && token !== request.current) URL.revokeObjectURL(outputUrl); };
-  }, [source, look, amount, renderPhoto]);
+  }, [source, look, renderPhoto]);
 
   useEffect(() => () => { if (developedRef.current) URL.revokeObjectURL(developedRef.current); }, []);
 
   const useFile = selected => {
-    if (!selected) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(selected.type)) { setError('Choose a JPG, PNG or WEBP image.'); return; }
-    if (selected.size > 24 * 1024 * 1024) { setError('Image is too large. Maximum file size is 24 MB.'); return; }
+    if (!selected) return false;
+    if (!/^image\/(jpeg|png|webp)$/.test(selected.type)) { setError('Choose a JPG, PNG or WEBP image.'); return false; }
+    if (selected.size > 24 * 1024 * 1024) { setError('Image is too large. Maximum file size is 24 MB.'); return false; }
     setError(''); setFile(selected);
+    return true;
   };
-  const chooseFile = event => { useFile(event.target.files?.[0]); event.target.value = ''; };
+  const chooseFile = event => {
+    const selected = event.target.files?.[0];
+    const shouldDevelopNow = event.currentTarget.dataset.launchAfterUpload === 'true';
+    delete event.currentTarget.dataset.launchAfterUpload;
+    const accepted = useFile(selected);
+    event.target.value = '';
+    if (selected && accepted && shouldDevelopNow) onContinue(selected, Math.floor(Math.random() * looks.length));
+    else if (selected && accepted) requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  };
 
   return (
     <section className="film-preview" aria-labelledby="preview-title">
       <div className="film-preview__intro">
-        <p className="mono">A LOOK, BEFORE YOU COMMIT</p>
-        <h2 id="preview-title">One frame.<br /><em>Three directions.</em></h2>
-        <p className="film-preview__copy">Preview a film look. Add your own frame when you’re ready.</p>
+        <p className="mono">ONE PHOTO / ENDLESS LOOKS</p>
+        <h2 id="preview-title">One frame.<br /><em>Keep rolling.</em></h2>
+        <p className="film-preview__copy">A new film mood each time. Keep the one that feels like yours.</p>
         <label className="film-preview__upload">{file ? 'Change photo' : 'Add your photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseFile} /></label>
         <p className="film-preview__file-note" aria-live="polite">{file ? file.name : 'JPG, PNG or WEBP · up to 24 MB'}</p>
       </div>
@@ -122,23 +127,15 @@ function FilmPreview({ looks, renderPhoto, onContinue }) {
           <label className="film-preview__compare-label" htmlFor="look-comparison">Compare original and developed</label>
           <input id="look-comparison" className="film-preview__range" type="range" min="0" max="100" value={split} onChange={event => setSplit(Number(event.target.value))} aria-valuetext={`${split}% original`} style={{ '--split': `${split}%` }} />
           <div className="film-preview__range-ends" aria-hidden="true"><span>Original</span><span>Developed</span></div>
-          <div className="film-preview__profile-list" role="group" aria-label="Choose a film response">
-            {[0, 4, 5].map(index => {
-              const item = looks[index];
-              return <motion.button key={item.name} type="button" className={`film-preview__profile${lookIndex === index ? ' is-active' : ''}`} onClick={() => setLookIndex(index)} whileTap={{ scale: .99 }} aria-pressed={lookIndex === index}>
-                <span>{item.name.split(' / ')[0]}</span>
-              </motion.button>;
-            })}
-          </div>
-          <AnimatePresence mode="wait" initial={false}><motion.p key={look.name} className="film-preview__selected" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }} transition={{ duration: .18 }} aria-live="polite">{look.recipe}</motion.p></AnimatePresence>
-          <div className="film-preview__strength">
-            <button className="film-preview__strength-toggle" type="button" aria-expanded={strengthOpen} aria-controls="look-strength-control" onClick={() => setStrengthOpen(open => !open)}>
-              <span>Look strength</span><output>{amount}%</output>
-            </button>
-            {strengthOpen && <input id="look-strength-control" aria-label="Look strength" className="film-preview__range" type="range" min="0" max="100" value={amount} onChange={event => setAmount(Number(event.target.value))} aria-valuetext={`${amount}% look strength`} />}
+          <div className="film-preview__roll-row">
+            <AnimatePresence mode="wait" initial={false}><motion.p key={look.name} className="film-preview__selected" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }} transition={{ duration: .18 }} aria-live="polite"><strong>{look.name.split(' / ')[0]}</strong><span>{look.recipe}</span></motion.p></AnimatePresence>
+            <motion.button type="button" className="film-preview__roll" whileTap={{ scale: .98 }} onClick={() => setLookIndex(current => {
+              const offset = 1 + Math.floor(Math.random() * (looks.length - 1));
+              return (current + offset) % looks.length;
+            })}>Roll another mood</motion.button>
           </div>
           {error && <p className="film-preview__error" role="alert">{error}</p>}
-          <button className="film-preview__continue" type="button" onClick={() => onContinue(file, lookIndex)} disabled={busy}>{file ? 'Edit this photo' : 'Open this look in the lab'}</button>
+          <button className="film-preview__continue" type="button" onClick={() => onContinue(file, lookIndex)} disabled={busy}>{file ? 'Keep this photo' : 'See this look'}</button>
         </div>
       </div>
     </section>

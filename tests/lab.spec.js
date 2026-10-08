@@ -1,8 +1,20 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
+async function openMoreActions(page) {
+  const menu = page.locator('.lab-toolbar__more');
+  if (!(await menu.evaluate(element => element.open))) await menu.locator('summary').click();
+}
+
+async function openFineTune(page) {
+  await openMoreActions(page);
+  const trigger = page.locator('[data-controls]');
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+}
+
 test('development controls give immediate, meaningful feedback', async ({ page }) => {
   await page.goto('/lab.html');
+  await openFineTune(page);
   const sliders = page.locator('.control-row input[type="range"]');
   await expect(sliders).toHaveCount(14);
 
@@ -15,6 +27,20 @@ test('development controls give immediate, meaningful feedback', async ({ page }
   await page.locator('[data-panel-tab="film"]').click();
   await sliders.nth(1).fill('100');
   await expect(page.locator('.grain')).toHaveCSS('opacity', '0.152');
+});
+
+test('another look keeps rolling through different film results without opening an editor', async ({ page }) => {
+  await page.goto('/lab.html');
+  const name = page.locator('[data-preset-name]');
+  const reroll = page.locator('[data-reroll]');
+  await expect(page.locator('[data-controls-panel]')).toHaveAttribute('aria-hidden', 'true');
+  let previous = await name.textContent();
+  for (let roll = 0; roll < 4; roll += 1) {
+    await reroll.click();
+    await expect.poll(() => name.textContent()).not.toBe(previous);
+    previous = await name.textContent();
+  }
+  await expect(page.locator('[data-controls-panel]')).toHaveAttribute('aria-hidden', 'true');
 });
 
 test('scroll zooms the canvas toward the cursor and double-click resets it', async ({ page }) => {
@@ -77,7 +103,11 @@ test('adjustments dock beside the photograph without blocking the workspace', as
   const controlsTrigger = page.locator('[data-controls]');
   const panel = page.locator('[data-controls-panel]');
   const photo = page.locator('.lab-photo-wrap');
-  // Adjustments open by default on desktop, matching pro editing tool conventions.
+  // The random-look playground opens on the photograph; fine-tuning is opt-in.
+  await expect(panel).toHaveAttribute('aria-hidden', 'true');
+  await expect(controlsTrigger).toHaveAttribute('aria-expanded', 'false');
+  await openMoreActions(page);
+  await controlsTrigger.click();
   await expect(panel).toHaveAttribute('aria-hidden', 'false');
   await expect(controlsTrigger).toHaveAttribute('aria-expanded', 'true');
   await expect(photo).toBeVisible();
@@ -107,6 +137,7 @@ test('adjustments dock beside the photograph without blocking the workspace', as
 
 test('Basic and Film tabs expose the intended controls without changing values', async ({ page }) => {
   await page.goto('/lab.html');
+  await openFineTune(page);
 
   const basicTab = page.locator('[data-panel-tab="basic"]');
   const filmTab = page.locator('[data-panel-tab="film"]');
@@ -150,7 +181,8 @@ test('Reroll and Controls use a quiet translucent tint, not a solid fill', async
   expect(rerollAlpha).toBeLessThan(.3);
   await expect(reroll).toHaveCSS('color', 'rgb(255, 99, 56)');
 
-  // Controls is open by default on desktop, so its active tinted state already applies.
+  await openMoreActions(page);
+  await controlsTrigger.click();
   await expect(controlsTrigger).toHaveAttribute('aria-expanded', 'true');
   await expect(controlsTrigger).toHaveCSS('color', 'rgb(255, 99, 56)');
   const controlsAlpha = await controlsTrigger.evaluate(el => parseFloat(getComputedStyle(el).backgroundColor.split(',')[3]));
@@ -176,7 +208,7 @@ test('no horizontal overflow at 768, 1280 and 1440 px with adjustments open', as
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/lab.html');
     const trigger = page.locator('[data-controls]');
-    if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+    await openFineTune(page);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   }
@@ -197,8 +229,8 @@ test('large valid photos bypass sessionStorage and remain the active frame', asy
   const largePng = Buffer.concat([source, Buffer.alloc(4_500_000)]);
   await page.goto('/');
   await page.getByLabel('Add your photo').setInputFiles({ name: 'large-frame.png', mimeType: 'image/png', buffer: largePng });
-  await expect(page.getByRole('button', { name: 'Edit this photo' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Edit this photo' }).click();
+  await expect(page.getByRole('button', { name: 'Keep this photo' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Keep this photo' }).click();
   await page.waitForURL('**/lab.html');
   await expect(page.locator('[data-photo]')).toHaveAttribute('src', /^blob:/);
   await expect.poll(() => page.locator('[data-photo]').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
@@ -223,12 +255,13 @@ test('contact sheet selection keeps the controls in sync', async ({ page }) => {
   await page.locator('[data-six]').click();
   await page.locator('.contact-frame').nth(1).click();
   await expect(page.locator('[data-contact]')).toHaveAttribute('aria-hidden', 'true');
-  await page.locator('[data-controls]').click();
+  await openFineTune(page);
   await expect(page.locator('.control-row').first().locator('output')).toHaveText('72%');
 });
 
 test('inspect mode gives a precise before and after review surface', async ({ page }) => {
   await page.goto('/lab.html');
+  await openMoreActions(page);
   await page.locator('[data-inspect]').click();
   await expect(page.locator('[data-inspect-panel]')).toHaveAttribute('aria-hidden', 'false');
   await expect(page.locator('[data-inspect-original]')).toBeVisible();
@@ -246,6 +279,7 @@ test('develop history can undo, save and restore a named look', async ({ page })
   await page.locator('[data-reroll]').click();
   await expect(page.locator('[data-advance-state]')).toHaveText('ADV');
   await expect(page.locator('[data-advance-state]')).toHaveText('READY');
+  await openMoreActions(page);
   await page.locator('[data-undo]').click();
   await expect(page.locator('[data-preset-name]')).toHaveText(firstName);
 
@@ -259,6 +293,7 @@ test('develop history can undo, save and restore a named look', async ({ page })
 test('roll workspace applies one recipe across multiple frames', async ({ page }) => {
   const source = readFileSync('public/assets/editorial-film.png');
   await page.goto('/lab.html');
+  await openMoreActions(page);
   await page.locator('[data-roll]').click();
   await page.locator('[data-roll-input]').setInputFiles([
     { name: 'frame-01.png', mimeType: 'image/png', buffer: source },

@@ -1625,3 +1625,25 @@ body[data-theme="dark"] { background: #0b0c0b; color: #f2f0e9; }
   .library-look figcaption { min-height: 0; }
   .subpage-cta { align-items: flex-start; flex-direction: column; padding: 5rem 1rem; }
 }
+
+/* A small creative tool rail: shuffle and save lead, technical tools stay optional. */
+.lab-toolbar{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:clamp(.5rem,1.5vw,1.5rem);overflow:visible;-webkit-mask-image:none;mask-image:none;padding:.6rem clamp(.7rem,1.5vw,1.5rem);}
+.lab-toolbar__variations{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:.35rem;min-width:0;}
+.lab-toolbar__variations .tool{min-width:0;margin:0;padding-inline:clamp(.45rem,1.2vw,1rem);}
+.lab-toolbar .reroll{min-height:3.25rem;}
+.lab-toolbar__more{position:relative;}
+.lab-toolbar__more>summary{display:flex;min-height:3rem;align-items:center;justify-content:center;padding:0 .9rem;border:1px solid var(--cmd-line);color:var(--cmd-muted);font-size:var(--ui-sm);cursor:pointer;list-style:none;white-space:nowrap;}
+.lab-toolbar__more>summary::-webkit-details-marker{display:none;}
+.lab-toolbar__more>summary::marker{content:"";}
+.lab-toolbar__more[open]>summary{color:var(--cmd-ink);border-color:rgba(236,231,220,.38);}
+.lab-toolbar__more-menu{position:absolute;z-index:12;right:0;bottom:calc(100% + .65rem);display:grid;min-width:13rem;padding:.35rem;border:1px solid var(--cmd-line);background:var(--cmd-graphite);}
+.lab-toolbar__more-menu .tool{width:100%;min-height:2.8rem;justify-content:flex-start;margin:0;padding-inline:.8rem;text-align:left;}
+.lab-toolbar__export{min-width:8rem!important;min-height:3rem!important;border:1px solid rgba(236,231,220,.34)!important;color:var(--cmd-ink)!important;}
+.lab-toolbar__export:hover,.lab-toolbar__export:focus-visible{background:var(--cmd-ink)!important;color:var(--cmd-bg)!important;}
+@media(max-width:700px){
+  .lab-toolbar{grid-template-columns:minmax(0,1fr) auto;gap:.4rem;padding:.5rem .6rem;}
+  .lab-toolbar__variations{grid-column:1/-1;gap:.25rem;}
+  .lab-toolbar__variations .tool{padding-inline:.3rem;font-size:var(--ui-xs);}
+  .lab-toolbar__more>summary{min-height:2.8rem;padding-inline:.75rem;}
+  .lab-toolbar__export{min-width:8rem!important;min-height:2.8rem!important;}
+}

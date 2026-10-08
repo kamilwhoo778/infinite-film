@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#11110f" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2311110f'/%3E%3Ctext x='6' y='23' fill='%23f13c23' font-size='22'%3E∞%3C/text%3E%3C/svg%3E" />
-    <meta name="description" content="Infinite Film preset lab." />
-    <title>Preset Lab — Infinite Film</title>
+    <meta name="description" content="A playful film-look generator. Develop a photo, roll another look, and save the one you love." />
+    <title>Keep rolling — Infinite Film</title>
   </head>
   <body data-theme="darkroom">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -16,7 +16,7 @@
         <section class="lab" aria-label="Preset lab">
           <header class="lab-header">
             <a class="wordmark wordmark--light" href="/"><span>IF</span><b>∞</b></a>
-            <div class="lab-title mono">PRESET LAB / <span data-family>WARM NEGATIVE</span></div>
+            <div class="lab-title mono">INFINITE ROLL / <span data-family>WARM NEGATIVE</span></div>
             <div class="lab-actions"><button data-theme-toggle aria-label="Toggle light and darkroom mode">LIGHT</button><a href="/">EXIT</a></div>
           </header>
 
@@ -59,15 +59,22 @@
           </div>
 
           <div class="lab-toolbar" role="toolbar" aria-label="Film controls">
-            <button class="tool" data-undo disabled aria-label="Undo last develop" title="Undo">Undo</button>
-            <button class="tool" data-redo disabled aria-label="Redo develop" title="Redo">Redo</button>
-            <button class="tool" data-inspect title="Open before/after proof view">Inspect</button>
-            <button class="tool" data-more title="Reroll a nearby variation, keeping the current character">More like this</button>
-            <button class="tool reroll" data-reroll title="Reroll (R)">Reroll<span class="key-hint" aria-hidden="true">R</span></button>
-            <button class="tool" data-six title="Generate eight alternate looks to choose from">Generate eight</button>
-            <button class="tool" data-roll title="Apply this look across multiple frames">Roll</button>
-            <button class="tool" data-controls aria-controls="develop-controls" aria-expanded="false" title="Open adjustments">Controls</button>
-            <button class="tool" data-export aria-haspopup="dialog" title="Export the developed photo or an XMP">Export</button>
+            <div class="lab-toolbar__variations" role="group" aria-label="Explore film looks">
+              <button class="tool" data-more title="Find a new look with a similar character">Similar mood</button>
+              <button class="tool reroll" data-reroll title="Roll a completely new film look">Another look<span class="key-hint" aria-hidden="true">R</span></button>
+              <button class="tool" data-six title="Explore eight more looks for this photograph">Explore eight</button>
+            </div>
+            <details class="lab-toolbar__more">
+              <summary>More</summary>
+              <div class="lab-toolbar__more-menu" role="group" aria-label="More photo actions">
+                <button class="tool" data-undo disabled aria-label="Undo last develop" title="Undo">Undo</button>
+                <button class="tool" data-redo disabled aria-label="Redo develop" title="Redo">Redo</button>
+                <button class="tool" data-inspect title="Open a larger before and after comparison">Compare</button>
+                <button class="tool" data-roll title="Apply this look across multiple frames">Apply to a roll</button>
+                <button class="tool" data-controls aria-controls="develop-controls" aria-expanded="false" title="Open optional fine-tuning controls">Fine-tune</button>
+              </div>
+            </details>
+            <button class="tool lab-toolbar__export" data-export aria-haspopup="dialog" title="Save the developed photo or a Lightroom recipe">Save photo</button>
           </div>
 
           <aside class="controls-panel" id="develop-controls" data-controls-panel aria-hidden="true" aria-labelledby="controls-title" inert>

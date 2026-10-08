@@ -376,8 +376,13 @@ async function initHome(container) {
   let active = true;
   cleanup = () => { active = false; destroyLandingMotion(); destroyFilmPreview(); ScrollTrigger.getAll().forEach(t => t.kill()); };
 
-  const scrollBtn = container.querySelector('[data-scroll-to-upload]');
-  scrollBtn?.addEventListener('click', () => container.querySelector('#film-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  container.querySelectorAll('[data-open-photo]').forEach(button => button.addEventListener('click', () => {
+    const picker = container.querySelector('#film-preview input[type="file"]');
+    if (!picker) return;
+    picker.dataset.launchAfterUpload = 'true';
+    picker.addEventListener('cancel', () => { delete picker.dataset.launchAfterUpload; }, { once: true });
+    picker.click();
+  }));
 
   const { mountFilmPreview, mountLandingMotion } = await import('./components/LandingMotion.jsx');
   if (!active || !container.isConnected) return;
@@ -398,6 +403,38 @@ async function initHome(container) {
       barba.go('/lab.html');
     }
   });
+
+  const scene = container.querySelector('[data-studio-reel]');
+  if (scene) {
+    const motionContext = gsap.context(() => {
+      const media = gsap.matchMedia();
+      media.add({
+        '(prefers-reduced-motion: no-preference) and (min-width: 761px)': () => {
+          gsap.fromTo(scene, { rotationX: 12, rotationY: -8, y: 80, scale: .86, transformPerspective: 1500 }, {
+            rotationX: 0, rotationY: 0, y: 0, scale: 1, ease: 'none',
+            scrollTrigger: { trigger: scene, start: 'top 88%', end: 'center 42%', scrub: .9 }
+          });
+          gsap.fromTo(scene.querySelector('.studio-reel__film'), { rotationY: 24, rotationZ: -10, y: 90, scale: .84 }, {
+            rotationY: 0, rotationZ: 0, y: -18, scale: 1, ease: 'none',
+            scrollTrigger: { trigger: scene, start: 'top 90%', end: 'center 38%', scrub: 1 }
+          });
+        },
+        '(prefers-reduced-motion: no-preference) and (max-width: 760px)': () => {
+          gsap.fromTo(scene, { rotationX: 5, rotationY: -3, y: 30, scale: .96, transformPerspective: 1000 }, {
+            rotationX: 0, rotationY: 0, y: 0, scale: 1, ease: 'none',
+            scrollTrigger: { trigger: scene, start: 'top 90%', end: 'center 48%', scrub: .7 }
+          });
+          gsap.fromTo(scene.querySelector('.studio-reel__film'), { rotationY: 8, rotationZ: -4, y: 28, scale: .95 }, {
+            rotationY: 0, rotationZ: 0, y: -6, scale: 1, ease: 'none',
+            scrollTrigger: { trigger: scene, start: 'top 90%', end: 'center 48%', scrub: .8 }
+          });
+        }
+      });
+    }, container);
+    const image = scene.querySelector('.studio-reel__camera');
+    image?.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
+    cleanup = () => { active = false; destroyLandingMotion(); destroyFilmPreview(); motionContext.revert(); ScrollTrigger.getAll().forEach(t => t.kill()); };
+  }
 
 }
 
@@ -556,6 +593,7 @@ async function initLab(container) {
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   };
 
+  const queuedLooks = [];
   const render = (animate = true) => {
     const next = state.look;
     const commit = () => {
@@ -580,7 +618,12 @@ async function initLab(container) {
     state.busy = true;
     advanceState.textContent = 'ADV';
     advanceState.closest('.film-state')?.classList.add('is-advancing');
-    gsap.timeline({ onComplete: () => { state.busy = false; advanceState.textContent = 'READY'; advanceState.closest('.film-state')?.classList.remove('is-advancing'); } })
+    gsap.timeline({ onComplete: () => {
+      state.busy = false;
+      advanceState.textContent = 'READY';
+      advanceState.closest('.film-state')?.classList.remove('is-advancing');
+      if (queuedLooks.length) chooseLook(queuedLooks.shift());
+    } })
       .to(name, { yPercent: -120, duration: .28, ease: 'power3.in' })
       .to(advanceLever, { rotation: -14, duration: .14, ease: 'power2.in' }, 0)
       .to(photo, { x: -5, scale: 1.006, duration: .16, ease: 'power2.inOut' }, 0)
@@ -729,7 +772,7 @@ async function initLab(container) {
   }
 
   const chooseLook = (nearby = false) => {
-    if (state.busy) return;
+    if (state.busy) { queuedLooks.push(nearby); return; }
     const previous = state.look;
     state.index = nearby ? state.index : (state.index + 1 + Math.floor(Math.random() * (looks.length - 1))) % looks.length;
     const candidate = normaliseLook(looks[state.index]);
@@ -785,8 +828,6 @@ async function initLab(container) {
     state.look.values = [...state.baseValues];
     state.checkpoint(); syncControls(); render(false); showToast('LOOK RESET');
   });
-  if (window.matchMedia('(min-width: 1280px)').matches) openPanel(null, { animate: false });
-
   const contact = container.querySelector('[data-contact]'); const grid = container.querySelector('[data-contact-grid]');
   contact.addEventListener('keydown', trapModalFocus);
   container.querySelector('[data-six]').addEventListener('click', event => {
