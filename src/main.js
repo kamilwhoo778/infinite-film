@@ -1,9 +1,11 @@
 import '@fontsource-variable/libre-bodoni';
+import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/public-sans';
 import '@fontsource/ibm-plex-mono/400.css';
 import '../src/apple-tokens.css';
 import '../src/styles.css';
 import '../src/landing-restored.css';
+import '../src/photobooth.css';
 import barba from '@barba/core';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -75,7 +77,8 @@ const looks = [
   { name: 'Vision3 500T / Night Scan', family: 'KODAK VISION3 500T — INSPIRED', recipe: 'Tungsten balance · deep shadow detail · held highlight', values: [54,36,50,48,45,30,66,76,30,86], grade: { contrast: 1.1, saturation: 1.02, brightness: 1.0, sepia: .012, hue: 4, shadow: '20 55 72', highlight: '247 181 118', bloom: .065, halation: .025 } },
   { name: 'Tri-X 400 / D-76', family: 'KODAK TRI-X 400 — INSPIRED', recipe: 'Panchromatic mono · rich tone · push-ready grain', values: [35,68,50,32,74,48,50,38,36,90], grade: { contrast: 1.3, saturation: 0, brightness: .995, sepia: 0, hue: 0, shadow: '32 32 30', highlight: '235 229 213', bloom: .025, halation: 0, monochrome: true } },
   { name: 'Velvia 50 / Chrome', family: 'FUJICHROME VELVIA 50 — INSPIRED', recipe: 'Dense slide · vivid primary · deep neutral shadow', values: [94,12,50,10,82,47,55,42,32,82], grade: { contrast: 1.12, saturation: 1.08, brightness: .975, sepia: 0, hue: 1, shadow: '24 43 55', highlight: '225 231 206', bloom: .015, halation: .012 } },
-  { name: 'Provia 100F / Clean Chrome', family: 'FUJICHROME PROVIA 100F — INSPIRED', recipe: 'Faithful color · fine grain · linear highlight', values: [72,10,50,16,67,46,52,66,18,84], grade: { contrast: 1.22, saturation: 1.2, brightness: .99, sepia: 0, hue: 0, shadow: '31 48 59', highlight: '228 232 218', bloom: .012, halation: .01 } }
+  { name: 'Provia 100F / Clean Chrome', family: 'FUJICHROME PROVIA 100F — INSPIRED', recipe: 'Faithful color · fine grain · linear highlight', values: [72,10,50,16,67,46,52,66,18,84], grade: { contrast: 1.22, saturation: 1.2, brightness: .99, sepia: 0, hue: 0, shadow: '31 48 59', highlight: '228 232 218', bloom: .012, halation: .01 } },
+  { name: 'Night 800 / Neon Bloom', family: 'TUNGSTEN NIGHT FILM — INSPIRED', recipe: 'Cool shadows · warm lights · glowing grain', values: [62,72,50,35,62,30,64,64,30,90], grade: { contrast: 1.18, saturation: 1.06, brightness: 1.01, sepia: .012, hue: 5, shadow: '20 50 75', highlight: '255 184 123', bloom: .075, halation: .1 } }
 ];
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -344,10 +347,29 @@ async function renderPhotoBlob(image, look, analysis, frame = 1, maxEdge = 0, qu
   context.globalAlpha = 1;
 
   if (style.halation > 0) {
-    const glow = context.createRadialGradient(width * .54, height * .43, 0, width * .54, height * .43, Math.max(width, height) * .2);
-    glow.addColorStop(0, `rgba(255,72,24,${style.halation})`); glow.addColorStop(1, 'rgba(255,72,24,0)');
-    context.globalCompositeOperation = 'screen'; context.fillStyle = glow; context.fillRect(0, 0, width, height);
+    // Film halation belongs around actual bright areas, not at a fixed point in every photo.
+    const glowCanvas = document.createElement('canvas');
+    const glowScale = Math.min(1, 1400 / Math.max(width, height));
+    glowCanvas.width = Math.max(1, Math.round(width * glowScale));
+    glowCanvas.height = Math.max(1, Math.round(height * glowScale));
+    const glowContext = glowCanvas.getContext('2d');
+    glowContext.drawImage(canvas, 0, 0, glowCanvas.width, glowCanvas.height);
+    const highlightData = glowContext.getImageData(0, 0, glowCanvas.width, glowCanvas.height);
+    const pixels = highlightData.data;
+    for (let offset = 0; offset < pixels.length; offset += 4) {
+      const luminance = (.2126 * pixels[offset] + .7152 * pixels[offset + 1] + .0722 * pixels[offset + 2]) / 255;
+      const intensity = clamp((luminance - .72) * 4.2, 0, 1);
+      pixels[offset] = 255; pixels[offset + 1] = 64; pixels[offset + 2] = 24;
+      pixels[offset + 3] = Math.round(intensity * 255);
+    }
+    glowContext.putImageData(highlightData, 0, 0);
+    context.globalCompositeOperation = 'screen';
+    context.globalAlpha = Math.min(.85, style.halation * 6);
+    context.filter = `blur(${Math.max(3, Math.round(Math.min(width, height) * .013))}px)`;
+    context.drawImage(glowCanvas, 0, 0, width, height);
+    context.filter = 'none';
     context.globalCompositeOperation = 'source-over';
+    context.globalAlpha = 1;
   }
 
   const grainTile = await getGrainTile();
@@ -368,8 +390,8 @@ function downloadBlob(blob, filename) {
 }
 
 async function initHome(container) {
-  document.body.dataset.theme = 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#e9e7df');
+  document.body.dataset.theme = 'booth';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#f3efe6');
   const motionRoot = container.querySelector('#landing-motion-root');
   let destroyLandingMotion = () => {};
   let destroyFilmPreview = () => {};
@@ -384,12 +406,12 @@ async function initHome(container) {
     picker.click();
   }));
 
-  const { mountFilmPreview, mountLandingMotion } = await import('./components/LandingMotion.jsx');
+  const { mountFilmPreview } = await import('./components/PhotoBooth.jsx');
   if (!active || !container.isConnected) return;
-  destroyLandingMotion = motionRoot ? mountLandingMotion(motionRoot, container) : () => {};
+  destroyLandingMotion = () => {};
   destroyFilmPreview = mountFilmPreview(container.querySelector('#film-preview'), {
     looks,
-    renderPhoto: (image, look) => renderPhotoBlob(image, look, analysePhoto(image), 1, 960, .9),
+    renderPhoto: (image, look, maxEdge = 1100, quality = .9) => renderPhotoBlob(image, look, analysePhoto(image), 1, maxEdge, quality),
     onContinue: async (file, index) => {
       sessionStorage.setItem('if-develop-selection', JSON.stringify({ index }));
       if (file) {
@@ -468,15 +490,15 @@ async function initHome(container) {
 }
 
 function initInfo(container) {
-  document.body.dataset.theme = 'dark';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0b0c0b');
+  document.body.dataset.theme = 'booth';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#f3efe6');
 
   const library = container.querySelector('[data-library-grid]');
   if (library) {
     library.innerHTML = looks.map((look, index) => `<figure class="library-look">
       <svg class="film-filter-defs" aria-hidden="true" focusable="false"><filter id="library-curve-${index}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0 1" data-curve-r /><feFuncG type="table" tableValues="0 1" data-curve-g /><feFuncB type="table" tableValues="0 1" data-curve-b /></feComponentTransfer></filter></svg>
       <div class="library-look__image"><img src="${samplePhoto}" alt="The sample photograph developed as ${look.name}" data-library-photo="${index}" /><div class="home-film-frame__grain" aria-hidden="true"></div></div>
-      <figcaption><strong>${look.name}</strong><p>${look.recipe}</p><a href="/lab.html" data-demo-link>Develop this response</a></figcaption>
+      <figcaption><strong>${look.name.split(' / ')[0]}</strong><p>${look.recipe}</p><a href="/?look=${index}">Try this look</a></figcaption>
     </figure>`).join('');
     looks.forEach((look, index) => {
       const style = buildFilmStyle(look);

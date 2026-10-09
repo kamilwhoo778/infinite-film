@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#e9e7df" />
+    <meta name="theme-color" content="#f3efe6" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2311110f'/%3E%3Ctext x='6' y='23' fill='%23f13c23' font-size='22'%3E∞%3C/text%3E%3C/svg%3E" />
     <meta name="description" content="Drop in a photo, get a film-inspired look, and keep rolling until it feels right." />
     <title>Infinite Film — Keep rolling</title>
@@ -13,35 +13,12 @@
     <div class="page-transition" aria-hidden="true"><div class="transition-mark">IF<span>∞</span></div></div>
     <div data-barba="wrapper">
       <main id="main" data-barba="container" data-barba-namespace="home">
-        <div id="landing-motion-root" aria-hidden="true"></div>
-        <header class="site-header">
-          <a class="wordmark" href="/" aria-label="Infinite Film home"><span>IF</span><b>∞</b></a>
-          <div class="header-meta">DIGITAL FILM LAB<br />PRG / 2026</div>
-          <nav aria-label="Primary"><a href="#film-preview">Preview</a><a href="/lab.html">Enter lab</a></nav>
+        <header class="booth-header">
+          <a class="booth-wordmark" href="/" aria-label="Infinite Film home">infinite<span>film</span></a>
+          <nav aria-label="Primary"><a href="/film-library.html">Looks</a><a href="/process.html">How it works</a></nav>
         </header>
-        <section class="hero" aria-labelledby="hero-title">
-          <div class="hero-kicker mono">A DIGITAL FILM LAB</div>
-          <h1 id="hero-title" class="hero-title">
-            <span class="line-mask"><span class="hero-line hero-line--a">MAKE IT</span></span>
-            <span class="line-mask"><span class="hero-line hero-line--b">FEEL LIKE</span></span>
-            <span class="line-mask"><span class="hero-line hero-line--c">FILM.</span></span>
-          </h1>
-          <div class="hero-foot"><p>Drop in a photo. Get a film look.<br />Keep rolling until it feels right.</p><button class="text-link" type="button" data-open-photo>Upload a photo</button></div>
-        </section>
         <div id="film-preview"></div>
-        <section class="studio-reel" aria-labelledby="studio-reel-title">
-          <div class="studio-reel__top mono"><span>ANALOG MATERIAL / DIGITAL PROCESS</span><span>INFINITE FILM</span></div>
-          <div class="studio-reel__scene" data-studio-reel aria-hidden="true">
-            <img class="studio-reel__camera" src="/assets/mechanical-camera-editorial.webp" alt="" loading="lazy" />
-            <img class="studio-reel__film" src="/assets/infinite-film-loop.webp" alt="" loading="lazy" />
-          </div>
-          <div class="studio-reel__foot">
-            <h2 id="studio-reel-title">Light leaves<br /><em>a trace.</em></h2>
-            <p>One frame in. A whole roll of possibilities.</p>
-            <button class="text-link" type="button" data-open-photo>Start with your photo</button>
-          </div>
-        </section>
-        <footer><div class="footer-word">INFINITE<br />FILM</div><div class="footer-meta mono">FILM-INSPIRED<br />LIGHTROOM-READY</div><div class="footer-year mono">© 2026</div></footer>
+        <footer class="booth-footer"><span>Made for the photos you almost forgot.</span><a href="/lab.html">Open the advanced lab</a><small>Film-inspired looks, not official film emulations.</small></footer>
       </main>
     </div>
     <script type="module" src="/src/main.js"></script>

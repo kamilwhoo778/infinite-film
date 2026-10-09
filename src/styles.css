@@ -1646,4 +1646,6 @@ body[data-theme="dark"] { background: #0b0c0b; color: #f2f0e9; }
   .lab-toolbar__variations .tool{padding-inline:.3rem;font-size:var(--ui-xs);}
   .lab-toolbar__more>summary{min-height:2.8rem;padding-inline:.75rem;}
   .lab-toolbar__export{min-width:8rem!important;min-height:2.8rem!important;}
+  .lab:not([data-controls-open="true"]){min-height:0;grid-template-rows:3.5rem minmax(0,1fr) auto;}
+  .lab:not([data-controls-open="true"]) .lab-toolbar{height:auto;min-height:0;align-self:stretch;margin:0 .5rem .5rem;grid-template-rows:auto auto;}
 }

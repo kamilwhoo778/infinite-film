@@ -228,9 +228,9 @@ test('large valid photos bypass sessionStorage and remain the active frame', asy
   const source = readFileSync('public/assets/editorial-film.png');
   const largePng = Buffer.concat([source, Buffer.alloc(4_500_000)]);
   await page.goto('/');
-  await page.getByLabel('Add your photo').setInputFiles({ name: 'large-frame.png', mimeType: 'image/png', buffer: largePng });
-  await expect(page.getByRole('button', { name: 'Keep this photo' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Keep this photo' }).click();
+  await page.getByRole('button', { name: 'Choose your photo' }).setInputFiles({ name: 'large-frame.png', mimeType: 'image/png', buffer: largePng });
+  await expect(page.getByRole('button', { name: 'Fine-tune in lab' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Fine-tune in lab' }).click();
   await page.waitForURL('**/lab.html');
   await expect(page.locator('[data-photo]')).toHaveAttribute('src', /^blob:/);
   await expect.poll(() => page.locator('[data-photo]').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);

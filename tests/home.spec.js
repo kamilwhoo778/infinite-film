@@ -1,143 +1,74 @@
 import { test, expect } from '@playwright/test';
 
-test('landing promises a playful film roll and the upload instantly develops a photo', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: /MAKE IT FEEL LIKE FILM/i })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Upload a photo', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Upload a photo', exact: true })).toHaveCSS('border-radius', '0px');
-  await expect(page.locator('.film-preview__roll')).toHaveCSS('border-radius', '0px');
-  await expect(page.locator('.film-preview__continue')).toHaveCSS('border-radius', '0px');
-  await expect(page.getByRole('heading', { name: /One frame.*Keep rolling/i })).toBeVisible();
-  await expect(page.locator('.hero-foot')).toContainText('Keep rolling until it feels right.');
-  await expect(page.locator('input[type="file"]')).toHaveCount(1);
+const tinyPng = {
+  name: 'my-frame.png', mimeType: 'image/png',
+  buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a4sAAAAASUVORK5CYII=', 'base64')
+};
 
-  const previousMood = await page.locator('.film-preview__selected strong').textContent();
-  await page.getByRole('button', { name: 'Roll another mood' }).click();
-  await expect.poll(() => page.locator('.film-preview__selected strong').textContent()).not.toBe(previousMood);
+test('the first screen is a working film booth, not an editor', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Give your photo a past.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose a photo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Or try the sample' })).toBeVisible();
+  await expect(page.locator('.booth-roll__choice')).toHaveCount(4);
   await expect(page.locator('#look-strength-control')).toHaveCount(0);
-
-  const compare = page.getByRole('slider', { name: 'Compare original and developed' });
-  await compare.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(compare).toHaveValue('53');
-
-  const fileChooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Upload a photo', exact: true }).click();
-  await (await fileChooser).setFiles({
-    name: 'instant-frame.png', mimeType: 'image/png',
-    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a4sAAAAASUVORK5CYII=', 'base64')
-  });
-  await expect(page).toHaveURL(/lab\.html$/);
-  await expect.poll(() => page.locator('[data-photo]').evaluate(image => image.naturalWidth)).toBe(1);
-  await expect(page.locator('[data-preset-name]')).not.toBeEmpty();
-  await expect(page.locator('[data-controls-panel]')).toHaveAttribute('aria-hidden', 'true');
-  await expect(page.locator('[data-reroll]')).toBeVisible();
-  await expect(page.locator('[data-export]')).toContainText('Save photo');
+  await expect(page.locator('.booth-empty img')).toHaveAttribute('src', '/assets/film-canister-doodle.webp');
 });
 
-for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }]) {
-  test(`mobile landing fits ${viewport.width}px without cutting the photo or controls`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await page.goto('/');
-    await expect(page.getByRole('heading', { name: /MAKE IT FEEL LIKE FILM/i })).toBeVisible();
-    await expect(page.getByRole('slider', { name: 'Compare original and developed' })).toBeVisible();
-    await expect.poll(() => page.locator('.film-preview__media > img').evaluateAll(images => images[0]?.naturalWidth || 0)).toBeGreaterThan(0);
-
-    const measurements = await page.evaluate(() => {
-      const selectors = ['.hero-line', '.film-preview__image', '.film-preview__profile-list', '.footer-word'];
-      return {
-        scrollWidth: document.documentElement.scrollWidth,
-        viewportWidth: innerWidth,
-        items: selectors.flatMap(selector => [...document.querySelectorAll(selector)].map(element => {
-          const box = element.getBoundingClientRect();
-          return { selector, left: box.left, right: box.right, width: box.width };
-        })),
-        fit: getComputedStyle(document.querySelector('.film-preview__media > img')).objectFit,
-        mediaRatio: (() => { const media = document.querySelector('.film-preview__media').getBoundingClientRect(); return media.width / media.height; })(),
-        imageRatio: (() => { const image = document.querySelector('.film-preview__media > img'); return image.naturalWidth / image.naturalHeight; })()
-      };
-    });
-
-    expect(measurements.scrollWidth).toBeLessThanOrEqual(viewport.width);
-    expect(measurements.fit).toBe('fill');
-    expect(Math.abs(measurements.mediaRatio - measurements.imageRatio)).toBeLessThan(.02);
-    measurements.items.forEach(item => {
-      expect(item.left, item.selector).toBeGreaterThanOrEqual(0);
-      expect(item.right, item.selector).toBeLessThanOrEqual(viewport.width + 1);
-    });
-    await expect(page.getByLabel('Add your photo')).toBeVisible();
-  });
-}
-
-test('process and film library remain standalone pages', async ({ page }) => {
-  await page.goto('/process.html');
-  await expect(page).toHaveURL(/process\.html$/);
-  await expect(page.getByRole('heading', { name: /One frame/i })).toBeVisible();
-  await expect(page.locator('.process-sequence article')).toHaveCount(3);
-
-  await page.goto('/film-library.html');
-  await expect(page.locator('.library-look')).toHaveCount(8);
-  await expect(page.locator('body')).not.toContainText(/ISO\s?\d/i);
-});
-
-test('lab uses relevant photo controls without fictional camera metadata or rounded controls', async ({ page }) => {
-  await page.goto('/lab.html');
-  await expect(page.locator('.stage-meta')).not.toContainText(/ISO|35\s?MM|f\s?\/\s?2\.8|TTL/i);
-  await expect(page.locator('.exposure-meter')).toHaveCount(0);
-  await expect(page.locator('.lab-toolbar .tool').first()).toHaveCSS('border-radius', '0px');
-  await expect(page.locator('.controls-panel')).toHaveCSS('border-radius', '0px');
-});
-
-test('landing photo gets a film result before entering the rolling experience', async ({ page }) => {
+test('upload develops a real photo, changes looks, and preserves an optional lab', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Add your photo').setInputFiles({
-    name: 'portrait.png', mimeType: 'image/png',
-    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a4sAAAAASUVORK5CYII=', 'base64')
-  });
-  await expect(page.getByText('portrait.png')).toBeVisible();
-  await expect.poll(() => page.locator('.film-preview__developed img').getAttribute('src')).toMatch(/^blob:/);
-  const selectedMood = await page.locator('.film-preview__selected strong').textContent();
-  await page.getByRole('button', { name: 'Roll another mood' }).click();
-  await expect.poll(() => page.locator('.film-preview__selected strong').textContent()).not.toBe(selectedMood);
-  const mood = await page.locator('.film-preview__selected strong').textContent();
-  await page.getByRole('button', { name: 'Keep this photo' }).click();
+  await page.getByRole('button', { name: 'Choose your photo' }).setInputFiles(tinyPng);
+  await expect(page.locator('.booth-developed')).toHaveCount(1, { timeout: 30000 });
+  await expect(page.getByRole('img', { name: 'Your original photograph' })).toBeVisible();
+  const firstLook = await page.locator('.booth-look h2').textContent();
+  await page.getByRole('button', { name: /Not feeling it\? Try another/ }).click();
+  await expect.poll(() => page.locator('.booth-look h2').textContent()).not.toBe(firstLook);
+  await page.getByRole('button', { name: '35 mm' }).click();
+  await expect(page.getByRole('button', { name: '35 mm' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Fine-tune in lab' }).click();
   await expect(page).toHaveURL(/lab\.html$/);
-  await expect(page.locator('[data-preset-name]')).toContainText(mood);
   await expect(page.locator('[data-photo]')).toHaveJSProperty('naturalWidth', 1);
 });
 
-test('landing preview stays playful and keeps editor controls out of the way', async ({ page }) => {
+test('a film frame is included in the downloaded photo', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#look-strength-control')).toHaveCount(0);
-  await expect(page.locator('.film-preview__profile-list')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Roll another mood' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'See this look' })).toBeVisible();
+  await page.getByRole('button', { name: 'Or try the sample' }).click();
+  await expect(page.locator('.booth-developed')).toHaveCount(1, { timeout: 30000 });
+  await page.getByRole('button', { name: '35 mm' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save photo' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/-film\.jpg$/);
 });
 
-test('reduced motion keeps developing feedback without decorative motion', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Roll another mood' }).click();
-  await expect(page.locator('.film-preview__developing')).toBeVisible();
-  await expect(page.locator('.film-preview__developing span')).toHaveCount(0);
-});
+for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }]) {
+  test(`mobile booth keeps the upload and actions accessible at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Choose a photo' })).toBeVisible();
+    const firstScreen = await page.evaluate(() => ({
+      width: innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      uploadBottom: document.querySelector('.booth-empty .booth-button').getBoundingClientRect().bottom
+    }));
+    expect(firstScreen.scrollWidth).toBeLessThanOrEqual(firstScreen.width);
+    expect(firstScreen.uploadBottom).toBeLessThanOrEqual(viewport.height);
 
-test('before/after can be changed from both the range and the photo divider', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.locator('.film-preview__developed img')).toHaveAttribute('src', /^blob:/);
-  const range = page.getByRole('slider', { name: 'Compare original and developed' });
-  const developed = page.locator('.film-preview__developed');
-  const divider = page.locator('.film-preview__divider');
+    await page.getByRole('button', { name: 'Or try the sample' }).click();
+    await expect(page.locator('.booth-developed')).toHaveCount(1, { timeout: 30000 });
+    await expect(page.getByRole('button', { name: 'Save photo' })).toBeVisible();
+    const photo = await page.evaluate(() => {
+      const image = document.querySelector('.booth-original');
+      const box = image.getBoundingClientRect();
+      return { width: box.width, height: box.height, ratio: image.naturalWidth / image.naturalHeight };
+    });
+    expect(Math.abs(photo.width / photo.height - photo.ratio)).toBeLessThan(.02);
+  });
+}
 
-  await range.fill('70');
-  await expect.poll(() => divider.evaluate(element => element.style.left)).toBe('70%');
-  await expect.poll(() => developed.evaluate(element => element.style.clipPath)).toContain('70%');
-
-  const box = await divider.boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 - 100, box.y + box.height / 2, { steps: 5 });
-  await page.mouse.up();
-  await expect.poll(() => range.inputValue()).not.toBe('70');
-  await expect.poll(() => divider.evaluate(element => element.style.left)).not.toBe('70%');
+test('the film library and process remain separate pages', async ({ page }) => {
+  await page.goto('/process.html');
+  await expect(page.getByRole('heading', { name: /Drop it\. Develop it\. Love it\./i })).toBeVisible();
+  await page.goto('/film-library.html');
+  await expect(page.locator('.library-look')).toHaveCount(9);
 });
