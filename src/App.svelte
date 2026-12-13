@@ -1,16 +1,37 @@
 <script lang="ts">
   import { fit, paper } from "./layout";
   import type { Look } from "./engine";
+  import Account from "./Account.svelte";
   import { onMount } from "svelte";
   let canvas: HTMLCanvasElement, picker: HTMLInputElement;
   let worker: Worker | undefined;
   let stock = $state(""),
     amount = $state(100),
+    frameEnabled = $state(false),
     busy = $state(""),
     error = $state(""),
     dragging = $state(false),
     fatal = $state(false);
   let pending: File | undefined;
+  let sample = $state(false),
+    loadingSample = false;
+  async function trySample() {
+    if (busy || fatal) return;
+    busy = "Loading…";
+    error = "";
+    try {
+      const response = await fetch("/sample.webp");
+      if (!response.ok) throw Error();
+      const photo = new File([await response.blob()], "sample.webp", {
+        type: "image/webp",
+      });
+      busy = "";
+      load(photo, true);
+    } catch {
+      busy = "";
+      error = "Sample unavailable. Choose a photo from this device.";
+    }
+  }
   let negative:
     { width: number; height: number; frame: Look["frame"] } | undefined;
   let frameWidth = $state(0),
@@ -58,7 +79,7 @@
       negative.width,
       negative.height,
       negative.frame,
-      amount / 100,
+      frameEnabled ? 1 : 0,
     );
     const size = fit(w, h, sheet.aspect);
     frameWidth = Math.min(w, Math.max(48, size.width * 1.05));
@@ -107,8 +128,10 @@
             }
             if (d.type !== "ready" || d.first) busy = "";
             if (d.type === "ready") {
+              if (d.first) sample = loadingSample;
               stock = d.name;
               negative = d;
+              frameEnabled = d.frameEnabled;
               resize();
             }
             if (d.type === "error" && d.action === "init") {
@@ -154,13 +177,15 @@
       battery?.removeEventListener("chargingchange", power);
     };
   });
-  function load(file?: File) {
-    if (!file || busy || fatal) return;
+  function load(file?: File, demo = false) {
+    if (!file || busy || fatal || document.querySelector("dialog[open]"))
+      return;
     if (file.type === "image/svg+xml") {
       error = "Use a JPEG, PNG or WebP photo.";
       return;
     }
     error = "";
+    loadingSample = demo;
     busy = "Loading…";
     if (worker) send("load", { file });
     else pending = file;
@@ -178,6 +203,7 @@
     send("save");
   }
   function keyboard(e: KeyboardEvent) {
+    if (document.querySelector("dialog[open]")) return;
     if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
     if (e.key.toLowerCase() === "s" && stock) {
       e.preventDefault();
@@ -252,8 +278,30 @@
         </svg>Infinite Film
       </h1>
     {:else}
+      {#if sample}
+        <button
+          class="replace"
+          disabled={fatal || !!busy}
+          onclick={() => picker.click()}
+          aria-label="Choose your own photo"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 4v16M4 12h16" />
+          </svg> My photo
+        </button>
+      {/if}
       <h1 aria-live="polite">{stock}</h1>
     {/if}
+    <Account />
   </header>
   <div class="studio">
     <div class="stage" bind:this={area}>
@@ -270,10 +318,36 @@
       ></button>
     </div>
     {#if !stock}
-      <button class="prompt" onclick={roll} disabled={fatal || !!busy}>
-        <span>{dragging ? "Release to load" : busy || "Drop a photo"}</span>
-        {#if !dragging && !busy}<small>or <u>choose a file</u></small>{/if}
-      </button>
+      <section class="intro" aria-labelledby="intro-title">
+        <h2 id="intro-title">A new film look with every tap.</h2>
+        <p>
+          Try warm colour, faded prints or grainy black and white. Save a
+          full-resolution JPEG with or without the frame.
+        </p>
+        <div class="actions">
+          <button class="prompt" onclick={roll} disabled={fatal || !!busy}>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M12 4v16M4 12h16" />
+            </svg>
+            {dragging ? "Drop here" : busy || "Choose photo"}
+          </button>
+          <button class="sample" onclick={trySample} disabled={fatal || !!busy}>
+            <img src="/sample.webp" alt="" width="42" height="28" />Try a sample
+          </button>
+        </div>
+        <small>
+          <span>Drop a photo anywhere. </span>Your photo stays on this device.
+        </small>
+      </section>
     {/if}
   </div>
   {#if stock}
@@ -295,6 +369,20 @@
           disabled={!!busy || fatal}
         /><output>{amount}%</output>
       </label>
+      <button
+        type="button"
+        class="frame"
+        role="switch"
+        aria-checked={frameEnabled}
+        disabled={!!busy || fatal}
+        onclick={() => {
+          frameEnabled = !frameEnabled;
+          hitArea();
+          send("frame", { enabled: frameEnabled });
+        }}
+      >
+        Frame <span aria-hidden="true"></span>
+      </button>
       <button
         class="save"
         disabled={!!busy || fatal}

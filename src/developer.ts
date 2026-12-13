@@ -42,8 +42,14 @@ export class Developer {
   paperTexture?: Texture;
   lastPaper?: Texture;
   frame: Look["frame"] = "clean";
-  layout(strength: number) {
-    return paper(this.source.width, this.source.height, this.frame, strength);
+  frameEnabled = true;
+  layout() {
+    return paper(
+      this.source.width,
+      this.source.height,
+      this.frame,
+      this.frameEnabled ? 1 : 0,
+    );
   }
   aspect: number;
   private constructor(original: ImageBitmap, small: ImageBitmap) {
@@ -95,8 +101,15 @@ export class Developer {
     this.border = dust(l, this.aspect);
     this.lastPaper?.dispose();
     this.lastPaper = this.paperTexture;
-    this.frame = l.frame;
-    this.paperTexture = edge(l, this.source.width, this.source.height);
+    this.frame =
+      l.frame === "clean"
+        ? (["35mm", "instant", "120"] as const)[l.seed % 3]
+        : l.frame;
+    this.paperTexture = edge(
+      { ...l, frame: this.frame },
+      this.source.width,
+      this.source.height,
+    );
     this.layers.reverse();
     this.expose(renderer, this.layers[0], this.preview, {
       ...l,
@@ -114,7 +127,7 @@ export class Developer {
   }
   async save(renderer: WebGLRenderer, strength: number) {
     const { width: w, height: h } = this.source;
-    const sheet = this.layout(strength);
+    const sheet = this.layout();
     const output = new OffscreenCanvas(sheet.width, sheet.height);
     const c = output.getContext("2d", { alpha: false });
     if (!c) throw Error("Insufficient memory");

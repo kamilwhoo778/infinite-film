@@ -31,6 +31,7 @@
     "vitest": "^4.1.12"
   },
   "dependencies": {
+    "@supabase/auth-js": "^2.120.0",
     "three": "^0.171.0"
   }
 }

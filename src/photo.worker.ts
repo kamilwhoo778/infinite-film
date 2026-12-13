@@ -114,6 +114,7 @@ const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const out = (t: number) => 1 - (1 - clamp(t)) ** 3;
 const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
 let seed = crypto.getRandomValues(new Uint32Array(1))[0];
+let framePreference: boolean | undefined;
 function advance(first = false) {
   if (!film) return;
   const prev = look;
@@ -122,6 +123,7 @@ function advance(first = false) {
     look = develop(seed);
   } while (prev && prev.family === look.family);
   film.roll(renderer, look);
+  film.frameEnabled = framePreference ?? look.frame !== "clean";
   start = performance.now();
   motion = first ? "load" : "advance";
   self.postMessage({
@@ -132,6 +134,7 @@ function advance(first = false) {
     width: film.source.width,
     height: film.source.height,
     frame: film.frame,
+    frameEnabled: film.frameEnabled,
   });
   request();
 }
@@ -192,7 +195,7 @@ function draw(now: number) {
     shade.material.uniforms.kind.value = 0;
     shade.material.uniforms.opacity.value = 1;
   } else {
-    const layout = film.layout(opacity);
+    const layout = film.layout();
     const { width: w, height: h } = fit(width, height, layout.aspect);
     const u = rolling
       ? smooth(elapsed / 240)
@@ -342,6 +345,11 @@ onmessage = async ({ data: d }) => {
           ty = d.y;
           request();
         }
+        break;
+      case "frame":
+        framePreference = Boolean(d.enabled);
+        if (film) film.frameEnabled = framePreference;
+        request();
         break;
       case "opacity":
         amount = d.value / 100;
