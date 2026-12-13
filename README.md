@@ -12,7 +12,7 @@ Cloudflare Pages uses the project root, build command `npm run build` and output
 
 Tap the heart under the print (or press L) to save the current look. The saved look keeps its recipe seed, opacity and Frame setting. Open Saved (or Profile when signed in) in the top right and choose Use to replay that exact look on the current photo. With no photo loaded, Use opens the file picker and applies the look to the photo you choose. Rolling afterwards continues with new looks as usual.
 
-Guests keep saved looks in this browser's local storage. After signing in, looks saved as a guest move into the account and sync across devices through the `favorites` table. Apply `supabase/migrations/20261213090000_favorites.sql` to the Supabase project before enabling sign-in. Row level security limits every user to their own rows. Only seeds, look names and settings are stored, never photos.
+Guests keep saved looks in this browser's local storage. After signing in, looks saved as a guest move into the account and sync across devices through the `favorites` table. The production Supabase project (`infinite-film`, eu-central-1) already has this migration applied, and `public/auth.json` points to it. For another project, apply `supabase/migrations/20261213090000_favorites.sql` before enabling sign-in. Row level security limits every user to their own rows. Only seeds, look names and settings are stored, never photos.
 
 ## Optional email sign-in
 

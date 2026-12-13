@@ -303,6 +303,9 @@
   }
   .note {
     margin: 0;
+    padding: 0;
+    max-width: none;
+    text-align: left;
     overflow-wrap: anywhere;
     color: var(--muted);
     font-size: 15px;
