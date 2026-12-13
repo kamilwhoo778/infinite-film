@@ -1,0 +1,178 @@
+import { paper } from "./layout";
+import {
+  Mesh,
+  OrthographicCamera,
+  PlaneGeometry,
+  ShaderMaterial,
+  Texture,
+  LinearFilter,
+  WebGLRenderer,
+  WebGLRenderTarget,
+} from "three";
+import { edge, dust } from "./textures";
+import { film, vertex } from "./shaders";
+import type { Look } from "./engine";
+
+function texture(bitmap: ImageBitmap) {
+  const t = new Texture(bitmap);
+  t.flipY = false;
+  t.generateMipmaps = false;
+  t.minFilter = LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
+camera.position.z = 1;
+const material = new ShaderMaterial({
+  vertexShader: vertex,
+  fragmentShader: film,
+});
+const quad = new Mesh(new PlaneGeometry(2, 2), material);
+function target(w: number, h: number) {
+  return new WebGLRenderTarget(w, h, {
+    depthBuffer: false,
+    stencilBuffer: false,
+  });
+}
+export class Developer {
+  source: ImageBitmap;
+  preview: Texture;
+  layers: WebGLRenderTarget[];
+  border?: Texture;
+  paperTexture?: Texture;
+  lastPaper?: Texture;
+  frame: Look["frame"] = "clean";
+  layout(strength: number) {
+    return paper(this.source.width, this.source.height, this.frame, strength);
+  }
+  aspect: number;
+  private constructor(original: ImageBitmap, small: ImageBitmap) {
+    this.source = original;
+    this.preview = texture(small);
+    this.aspect = original.width / original.height;
+    this.layers = [
+      target(small.width, small.height),
+      target(small.width, small.height),
+    ];
+  }
+  static async load(file: File, max: number) {
+    const original = await createImageBitmap(file, {
+      imageOrientation: "from-image",
+    });
+    const scale = Math.min(1, max / Math.max(original.width, original.height));
+    const small = await createImageBitmap(original, {
+      resizeWidth: Math.max(1, Math.round(original.width * scale)),
+      resizeHeight: Math.max(1, Math.round(original.height * scale)),
+      resizeQuality: "high",
+    });
+    return new Developer(original, small);
+  }
+  dispose() {
+    this.source.close();
+    this.preview.image.close();
+    this.preview.dispose();
+    this.paperTexture?.dispose();
+    this.lastPaper?.dispose();
+    this.border?.dispose();
+    this.layers.forEach((layer) => layer.dispose());
+  }
+  private expose(
+    renderer: WebGLRenderer,
+    destination: WebGLRenderTarget,
+    photo: Texture,
+    params: Record<string, unknown>,
+  ) {
+    for (const [key, value] of Object.entries({ ...params, photo })) {
+      material.uniforms[key] = { value };
+    }
+    material.uniformsNeedUpdate = true;
+    renderer.setRenderTarget(destination);
+    renderer.render(quad, camera);
+    renderer.setRenderTarget(null);
+  }
+  roll(renderer: WebGLRenderer, l: Look) {
+    this.border?.dispose();
+    this.border = dust(l, this.aspect);
+    this.lastPaper?.dispose();
+    this.lastPaper = this.paperTexture;
+    this.frame = l.frame;
+    this.paperTexture = edge(l, this.source.width, this.source.height);
+    this.layers.reverse();
+    this.expose(renderer, this.layers[0], this.preview, {
+      ...l,
+      border: this.border,
+      power: l.gamma,
+      highlights: l.lights,
+      ratio: [Math.max(1, this.aspect), Math.max(1, 1 / this.aspect)],
+      salt: (l.seed % 65536) / 107,
+      strength: 1,
+      offset: [0, 0],
+      span: [1, 1],
+      cropStart: [0, 0],
+      cropSize: [1, 1],
+    });
+  }
+  async save(renderer: WebGLRenderer, strength: number) {
+    const { width: w, height: h } = this.source;
+    const sheet = this.layout(strength);
+    const output = new OffscreenCanvas(sheet.width, sheet.height);
+    const c = output.getContext("2d", { alpha: false });
+    if (!c) throw Error("Insufficient memory");
+    if (this.paperTexture && sheet.height > h)
+      c.drawImage(this.paperTexture.image, 0, 0, sheet.width, sheet.height);
+    // Include the complete halation kernel on all sides of each tile.
+    const side = 1536,
+      pad = Math.ceil(0.02 * Math.min(w, h)) + 2;
+    const tile = target(Math.min(w, side), Math.min(h, side));
+    try {
+      for (let y = 0; y < h; y += side)
+        for (let x = 0; x < w; x += side) {
+          const tw = Math.min(side, w - x),
+            th = Math.min(side, h - y);
+          const left = Math.max(x - pad, 0),
+            top = Math.max(y - pad, 0);
+          const cw = Math.min(w, x + tw + pad) - left,
+            ch = Math.min(h, y + th + pad) - top;
+          // Flatten EXIF orientation before cropping. Bitmap crop rectangles can
+          // otherwise be interpreted in the encoded sensor coordinate system.
+          const region = new OffscreenCanvas(cw, ch);
+          const ctx = region.getContext("2d")!;
+          ctx.drawImage(this.source, -left, -top);
+          const part = region.transferToImageBitmap();
+          region.width = 1;
+          region.height = 1;
+          const t = texture(part);
+          try {
+            tile.setSize(tw, th);
+            this.expose(renderer, tile, t, {
+              strength,
+              cropStart: [left / w, top / h],
+              cropSize: [cw / w, ch / h],
+              offset: [x / w, 1 - y / h],
+              span: [tw / w, -th / h],
+            });
+            const pixels = new Uint8Array(tw * th * 4);
+            await renderer.readRenderTargetPixelsAsync(
+              tile,
+              0,
+              0,
+              tw,
+              th,
+              pixels,
+            );
+            c.putImageData(
+              new ImageData(new Uint8ClampedArray(pixels.buffer), tw, th),
+              x + sheet.left,
+              y + sheet.top,
+            );
+          } finally {
+            t.dispose();
+            part.close();
+          }
+        }
+      return await output.convertToBlob({ type: "image/jpeg", quality: 0.92 });
+    } finally {
+      tile.dispose();
+    }
+  }
+}

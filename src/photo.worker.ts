@@ -1,0 +1,385 @@
+import { fit } from "./layout";
+import {
+  DirectionalLight,
+  HemisphereLight,
+  Mesh,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  ShaderMaterial,
+  WebGLRenderer,
+  Group,
+} from "three";
+import { cartridge } from "./canister";
+import { Developer } from "./developer";
+import { develop, type Look } from "./engine";
+import { vertex, surface } from "./shaders";
+
+let renderer: WebGLRenderer;
+const scene = new Scene();
+const camera = new PerspectiveCamera(25, 1, 0.1, 80);
+camera.position.z = 14;
+const height = 28 * Math.tan((25 * Math.PI) / 360);
+let width = height;
+const windowLight = new DirectionalLight(0xfff8ea, 2.38);
+windowLight.position.set(-4, 6, 5);
+const kicker = new DirectionalLight(0xfff9f3, 3.8);
+kicker.position.set(3, 3, -4);
+const fill = new DirectionalLight(0xffffff, 0.82);
+fill.position.set(4, 1, 3);
+const can = cartridge();
+const unit = new PlaneGeometry(1, 1);
+const shade = new Mesh(
+  unit,
+  new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: vertex,
+    uniforms: { kind: { value: 0 }, opacity: { value: 1 } },
+    fragmentShader: `
+varying vec2 v;
+uniform float kind,opacity;
+void main(){
+ vec2 d=v-.5;
+ float a=exp(-dot(d,d)*19.)*.19+exp(-dot(d,d)*70.)*.125;
+ if(kind>.5){
+   vec2 rim=max(abs(d)-.399,0.);
+   a=exp(-dot(rim,rim)*810.)*.19;
+ }
+ gl_FragColor=vec4(.074,.042,.022,a*opacity);
+}`,
+  }),
+);
+shade.position.z = -2;
+const strip = new Group();
+function frame() {
+  const mesh = new Mesh(
+    unit,
+    new ShaderMaterial({
+      vertexShader: vertex,
+      fragmentShader: surface,
+      uniforms: Object.fromEntries(
+        [
+          "photo",
+          "current",
+          "previous",
+          "strength",
+          "blend",
+          "blur",
+          "shine",
+          "flash",
+          "density",
+          "strip",
+          "drift",
+          "gate",
+          "inset",
+          "paperMap",
+          "travel",
+        ].map((k) => [k, { value: 0 }]),
+      ),
+    }),
+  );
+  strip.add(mesh);
+  return mesh;
+}
+const print = frame(),
+  old = frame();
+scene.add(
+  can,
+  strip,
+  shade,
+  windowLight,
+  kicker,
+  fill,
+  new HemisphereLight(0xfffaf3, 0xe9ddd2, 1.15),
+);
+let film: Developer | undefined, look: Look;
+let flat = false,
+  running = false,
+  paused = false,
+  locked = false;
+let slowGPU = false,
+  frameCount = 0,
+  frameTime = 0;
+let motion = "idle",
+  start = 0,
+  tx = 0,
+  ty = 0,
+  rx = 0,
+  ry = 0,
+  amount = 1,
+  opacity = 1,
+  last = 0;
+const clamp = (n: number) => Math.max(0, Math.min(1, n));
+const out = (t: number) => 1 - (1 - clamp(t)) ** 3;
+const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
+let seed = crypto.getRandomValues(new Uint32Array(1))[0];
+function advance(first = false) {
+  if (!film) return;
+  const prev = look;
+  do {
+    seed = (seed + 0x9e3779b9) >>> 0;
+    look = develop(seed);
+  } while (prev && prev.family === look.family);
+  film.roll(renderer, look);
+  start = performance.now();
+  motion = first ? "load" : "advance";
+  self.postMessage({
+    type: "ready",
+    first,
+    name: look.name + " " + look.iso,
+    code: look.code,
+    width: film.source.width,
+    height: film.source.height,
+    frame: film.frame,
+  });
+  request();
+}
+function request() {
+  if (running || paused || !renderer) return;
+  running = true;
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(draw);
+  else setTimeout(() => draw(performance.now()), 16);
+}
+function draw(now: number) {
+  running = false;
+  if (paused) return;
+  const dt = Math.max(1, Math.min(80, now - last));
+  last = now;
+  // Measure sustained presentation cost instead of fingerprinting the GPU.
+  if (!flat && !locked && motion === "idle" && now > 1400) {
+    frameTime += dt;
+    if (++frameCount === 40) {
+      if (frameTime / frameCount > 40) {
+        slowGPU = flat = true;
+        self.postMessage({ type: "slow" });
+      }
+      frameTime = frameCount = 0;
+    }
+  }
+  const time = now / 1000,
+    elapsed = Math.max(0, now - start);
+  const t = clamp(elapsed / (flat ? 200 : motion === "save" ? 550 : 600));
+  const loading = motion === "load",
+    rolling = motion === "advance",
+    saving = motion === "save";
+  const lift = saving ? Math.sin(Math.PI * t) ** 2 : 0;
+  const ease = 1 - Math.exp(-dt / 52);
+  rx += (tx - rx) * ease;
+  ry += (ty - ry) * ease;
+  opacity += (amount - opacity) * (1 - Math.exp(-dt / 35));
+  if (Math.abs(amount - opacity) < 0.001) opacity = amount;
+  const sway = flat ? 0 : Math.sin(time * 0.43);
+  windowLight.position.x = -4 + sway * 0.68;
+  can.visible = !film || (!flat && loading && t < 0.77);
+  const k = Math.min(1.09, width / 6.92);
+  can.scale.setScalar(k);
+  can.position.set(
+    -1.23 * k - (film ? smooth(t * 1.35) * (width * 0.5 + 3.45 * k) : 0),
+    -0.04 * k,
+    0,
+  );
+  can.rotation.set(
+    0.305 + 0.03 * sway,
+    -0.12 + 0.235 * sway,
+    0.265 + 0.025 * sway,
+    "ZXY",
+  );
+  strip.visible = !!film;
+  if (!film) {
+    shade.scale.set(5.45 * k, 0.78 * k, 1);
+    shade.position.set(-0.42 * k, -2.62 * k, -2);
+    shade.material.uniforms.kind.value = 0;
+    shade.material.uniforms.opacity.value = 1;
+  } else {
+    const layout = film.layout(opacity);
+    const { width: w, height: h } = fit(width, height, layout.aspect);
+    const u = rolling
+      ? smooth(elapsed / 240)
+      : loading
+        ? smooth(elapsed / 450)
+        : 1;
+    const speed = rolling ? Math.sin(u * Math.PI) : 0;
+    const unfold = flat || !loading ? 1 : 0.45 + 0.55 * u;
+    strip.scale.set(w * unfold, h * unfold, 1);
+    strip.rotation.set(
+      flat ? 0 : -ry * 0.069,
+      flat ? 0 : rx * 0.069,
+      flat ? 0 : lift * 0.025,
+    );
+    strip.position.set(0, flat ? 0 : lift * 0.13, flat ? 0 : lift * 0.67);
+    // Check the projected corners at the current tilt and print lift.
+    // The camera is centred on the Z axis. Fit before perspective division.
+    strip.updateMatrix();
+    const m = strip.matrix.elements;
+    let scale = 1;
+    for (const i of [-0.5, 0.5])
+      for (const j of [-0.5, 0.5]) {
+        const z = (m[2] * i + m[6] * j) / camera.position.z;
+        const x = Math.abs(m[0] * i + m[4] * j);
+        const y = Math.abs(m[1] * i + m[5] * j);
+        scale = Math.min(
+          scale,
+          (1 - m[14] / camera.position.z) /
+            Math.max(
+              0.001,
+              z + x / (width * 0.49),
+              z + y / (height * 0.49 - Math.abs(m[13])),
+            ),
+        );
+      }
+    strip.scale.multiplyScalar(scale);
+    shade.material.uniforms.kind.value = 1;
+    shade.material.uniforms.opacity.value = flat
+      ? 0
+      : loading
+        ? u
+        : 1 - lift * 0.38;
+    shade.position.set(0, -0.073 - lift * 0.18, -1.7);
+    shade.scale.set(w * (1.322 + 0.1 * lift), h * (1.322 + 0.1 * lift), 1);
+    const shift = flat ? 0 : (1 - u) * (loading ? 0.5 : 1.018);
+    old.visible = !flat && rolling && u < 1;
+    for (const mesh of [print, old]) {
+      if (!mesh.visible) continue;
+      const fresh = mesh === print;
+      mesh.position.x = shift - (fresh ? 0 : 1.018);
+      const values = {
+        gate: flat || saving || motion === "idle" ? 0 : 1,
+        travel: mesh.position.x,
+        inset: layout.inset,
+        paperMap: fresh ? film.paperTexture : film.lastPaper,
+        photo: film.preview,
+        current: film.layers[fresh ? 0 : 1].texture,
+        previous: film.layers[1].texture,
+        strength: opacity * (flat && loading ? t : 1),
+        blend: flat && rolling ? t : 1,
+        blur: flat ? 0 : 0.012 * speed,
+        strip: flat
+          ? 0
+          : Math.max(speed, loading ? 1 - smooth((u - 0.35) / 0.65) : 0),
+        shine: flat ? 0 : 0.015 + Math.abs(rx) * 0.04,
+        drift: 0.79 + rx * 0.77 + ry * 0.25 + 0.28 * Math.sin(time * 0.21),
+        flash:
+          flat || !fresh || saving || motion === "idle"
+            ? 0
+            : 0.24 * Math.exp(-(((elapsed - 208) / 48) ** 2)),
+        density:
+          !flat && fresh && (loading || rolling)
+            ? out((elapsed - 200) / 400)
+            : 1,
+      };
+      for (const [key, val] of Object.entries(values))
+        mesh.material.uniforms[key].value = val;
+    }
+  }
+  renderer.render(scene, camera);
+  if (t >= 1) motion = "idle";
+  if ((!flat && !locked) || motion !== "idle" || opacity !== amount) request();
+}
+
+async function save() {
+  if (!film || !look || locked) return;
+  locked = true;
+  motion = "save";
+  start = performance.now();
+  request();
+  const filename =
+    look.name.toLowerCase() + "-" + look.iso + "_" + look.code + ".jpg";
+  try {
+    if (!flat) await new Promise((r) => setTimeout(r, 560));
+    const blob = await film.save(renderer, amount);
+    self.postMessage({ type: "download", blob, filename });
+  } finally {
+    locked = false;
+    request();
+  }
+}
+
+onmessage = async ({ data: d }) => {
+  try {
+    switch (d.type) {
+      case "init": {
+        const context = d.canvas.getContext("webgl2", {
+          alpha: true,
+          antialias: true,
+          premultipliedAlpha: true,
+        });
+        if (!context) {
+          self.postMessage({ type: "fatal" });
+          return;
+        }
+        renderer = new WebGLRenderer({
+          canvas: d.canvas,
+          context,
+          alpha: true,
+          antialias: true,
+        });
+        renderer.setClearColor(0, 0);
+        d.canvas.addEventListener("webglcontextlost", () =>
+          self.postMessage({ type: "fatal" }),
+        );
+        break;
+      }
+      case "resize":
+        flat = slowGPU || d.flat;
+        width = (height * d.w) / d.h;
+        camera.aspect = d.w / d.h;
+        camera.updateProjectionMatrix();
+        if (
+          renderer.domElement.width !== d.w ||
+          renderer.domElement.height !== d.h
+        )
+          renderer.setSize(d.w, d.h, false);
+        request();
+        break;
+      case "visible":
+        paused = !d.value;
+        request();
+        break;
+      case "tilt":
+        if (!flat) {
+          tx = d.x;
+          ty = d.y;
+          request();
+        }
+        break;
+      case "opacity":
+        amount = d.value / 100;
+        request();
+        break;
+      case "load": {
+        if (locked) return;
+        locked = true;
+        try {
+          const next = await Developer.load(
+            d.file,
+            flat
+              ? 1120
+              : Math.min(
+                  2048,
+                  Math.max(
+                    1200,
+                    renderer.domElement.width,
+                    renderer.domElement.height,
+                  ),
+                ),
+          );
+          film?.dispose();
+          film = next;
+          advance(true);
+        } finally {
+          locked = false;
+          request();
+        }
+        break;
+      }
+      case "roll":
+        if (!locked) advance();
+        break;
+      case "save":
+        await save();
+    }
+  } catch (e) {
+    self.postMessage({ type: "error", action: d.type, reason: String(e) });
+  }
+};

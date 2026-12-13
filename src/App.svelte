@@ -1,0 +1,322 @@
+<script lang="ts">
+  import { fit, paper } from "./layout";
+  import type { Look } from "./engine";
+  import { onMount } from "svelte";
+  let canvas: HTMLCanvasElement, picker: HTMLInputElement;
+  let worker: Worker | undefined;
+  let stock = $state(""),
+    amount = $state(100),
+    busy = $state(""),
+    error = $state(""),
+    dragging = $state(false),
+    fatal = $state(false);
+  let pending: File | undefined;
+  let negative:
+    { width: number; height: number; frame: Look["frame"] } | undefined;
+  let frameWidth = $state(0),
+    frameHeight = $state(0);
+  let area: HTMLDivElement;
+  const send = (type: string, data: object = {}) =>
+    worker?.postMessage({ type, ...data });
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const lowPower = matchMedia("(update: slow)");
+  const system = navigator as Navigator & {
+    deviceMemory?: number;
+    getBattery?: () => Promise<
+      EventTarget & { level: number; charging: boolean }
+    >;
+  };
+  let batteryLow = false,
+    slowGPU = false,
+    flat = false;
+  function resize() {
+    if (!area) return;
+    const { width: w, height: h } = area.getBoundingClientRect();
+    if (!w || !h) return;
+    flat =
+      slowGPU ||
+      motion.matches ||
+      lowPower.matches ||
+      batteryLow ||
+      navigator.hardwareConcurrency <= 2 ||
+      (system.deviceMemory ?? 8) <= 2;
+    const ratio = Math.min(
+      window.devicePixelRatio,
+      flat ? 1.25 : 2,
+      Math.sqrt((flat ? 1000000 : 2200000) / (w * h)),
+    );
+    send("resize", {
+      w: Math.max(1, Math.round(w * ratio)),
+      h: Math.max(1, Math.round(h * ratio)),
+      flat,
+    });
+    hitArea(w, h);
+  }
+  function hitArea(w = area.clientWidth, h = area.clientHeight) {
+    if (!negative) return;
+    const sheet = paper(
+      negative.width,
+      negative.height,
+      negative.frame,
+      amount / 100,
+    );
+    const size = fit(w, h, sheet.aspect);
+    frameWidth = Math.min(w, Math.max(48, size.width * 1.05));
+    frameHeight = Math.min(h, Math.max(48, size.height * 1.05));
+  }
+  function fail() {
+    fatal = true;
+    busy = "";
+    error =
+      "This browser needs WebGL2 and OffscreenCanvas. Try a recent browser with graphics acceleration.";
+  }
+  onMount(() => {
+    const observer = new ResizeObserver(resize);
+    let battery:
+      Awaited<ReturnType<NonNullable<typeof system.getBattery>>> | undefined;
+    const power = () => {
+      batteryLow = !!battery && !battery.charging && battery.level <= 0.2;
+      resize();
+    };
+    system
+      .getBattery?.()
+      .then((b) => {
+        battery = b;
+        b.addEventListener("levelchange", power);
+        b.addEventListener("chargingchange", power);
+        power();
+      })
+      .catch(() => {});
+    const start = requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        try {
+          const offscreen = canvas.transferControlToOffscreen();
+          worker = new Worker(new URL("./photo.worker.ts", import.meta.url), {
+            type: "module",
+          });
+          worker.onerror = fail;
+          worker.onmessage = ({ data: d }) => {
+            if (d.type === "fatal") {
+              fail();
+              return;
+            }
+            if (d.type === "slow") {
+              slowGPU = true;
+              resize();
+              return;
+            }
+            if (d.type !== "ready" || d.first) busy = "";
+            if (d.type === "ready") {
+              stock = d.name;
+              negative = d;
+              resize();
+            }
+            if (d.type === "error" && d.action === "init") {
+              fail();
+              return;
+            }
+            if (d.type === "error")
+              error =
+                d.action === "load"
+                  ? "Couldn’t open that photo. Try a JPEG, PNG or WebP."
+                  : "Couldn’t process this photo. Try a smaller file.";
+            if (d.type === "download") {
+              const a = document.createElement("a");
+              a.download = d.filename;
+              a.href = URL.createObjectURL(d.blob);
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+            }
+          };
+          worker.postMessage({ type: "init", canvas: offscreen }, [offscreen]);
+          resize();
+          observer.observe(area);
+          if (pending) {
+            send("load", { file: pending });
+            pending = undefined;
+          }
+        } catch {
+          fail();
+        }
+      }),
+    );
+    window.addEventListener("deviceorientation", orient);
+    motion.addEventListener("change", resize);
+    lowPower.addEventListener("change", resize);
+    return () => {
+      cancelAnimationFrame(start);
+      observer.disconnect();
+      worker?.terminate();
+      window.removeEventListener("deviceorientation", orient);
+      motion.removeEventListener("change", resize);
+      lowPower.removeEventListener("change", resize);
+      battery?.removeEventListener("levelchange", power);
+      battery?.removeEventListener("chargingchange", power);
+    };
+  });
+  function load(file?: File) {
+    if (!file || busy || fatal) return;
+    if (file.type === "image/svg+xml") {
+      error = "Use a JPEG, PNG or WebP photo.";
+      return;
+    }
+    error = "";
+    busy = "Loading…";
+    if (worker) send("load", { file });
+    else pending = file;
+  }
+  function roll() {
+    if (busy || fatal) return;
+    error = "";
+    if (stock) send("roll");
+    else picker.click();
+  }
+  function save() {
+    if (busy || !stock || fatal) return;
+    busy = "Saving…";
+    error = "";
+    send("save");
+  }
+  function keyboard(e: KeyboardEvent) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+    if (e.key.toLowerCase() === "s" && stock) {
+      e.preventDefault();
+      save();
+    }
+    if (
+      (e.key === " " || e.key === "Enter") &&
+      !(e.target instanceof HTMLButtonElement)
+    ) {
+      e.preventDefault();
+      roll();
+    }
+  }
+  let neutral: number | undefined;
+  function orient(e: DeviceOrientationEvent) {
+    if (flat || !stock || e.gamma === null || e.beta === null) return;
+    neutral ??= e.beta;
+    const axis = (v: number) => Math.max(-1, Math.min(1, v / 30));
+    send("tilt", { x: axis(e.gamma), y: axis(e.beta - neutral) });
+  }
+  function tilt(e: PointerEvent) {
+    if (!stock || flat || e.pointerType !== "mouse") return;
+    const r = area.getBoundingClientRect();
+    const axis = (a: number) => Math.max(-1, Math.min(1, a));
+    send("tilt", {
+      x: axis(((e.clientX - r.left - r.width / 2) * 2) / frameWidth),
+      y: axis(((e.clientY - r.top - r.height / 2) * 2) / frameHeight),
+    });
+  }
+</script>
+
+<svelte:window
+  onkeydown={keyboard}
+  onpaste={(e) => load(e.clipboardData?.files[0])}
+  ondragover={(e) => {
+    e.preventDefault();
+    dragging = true;
+  }}
+  ondragleave={(e) => {
+    if (!e.relatedTarget) dragging = false;
+  }}
+  ondrop={(e) => {
+    e.preventDefault();
+    dragging = false;
+    load(e.dataTransfer?.files[0]);
+  }}
+/>
+<svelte:document
+  onvisibilitychange={() => send("visible", { value: !document.hidden })}
+/>
+<main class:loaded={!!stock} class:dragging>
+  <input
+    type="file"
+    hidden
+    accept="image/*,.heic,.heif"
+    bind:this={picker}
+    onchange={() => {
+      load(picker.files?.[0]);
+      picker.value = "";
+    }}
+  />
+  <header>
+    {#if !stock}
+      <h1>
+        <svg aria-hidden="true" width="38" height="24" viewBox="0 0 42 26">
+          <path
+            d="M21 13C-3 -21 -3 47 21 13S45 47 21 13"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="4.3"
+          />
+        </svg>Infinite Film
+      </h1>
+    {:else}
+      <h1 aria-live="polite">{stock}</h1>
+    {/if}
+  </header>
+  <div class="studio">
+    <div class="stage" bind:this={area}>
+      <canvas bind:this={canvas} aria-hidden="true"></canvas>
+      <button
+        class="target"
+        aria-label={stock ? "Roll a new film look" : "Choose a photo"}
+        disabled={fatal || !!busy}
+        style:width={stock ? frameWidth + "px" : "100%"}
+        style:height={stock ? frameHeight + "px" : "100%"}
+        onclick={roll}
+        onpointermove={tilt}
+        onpointerleave={() => send("tilt", { x: 0, y: 0 })}
+      ></button>
+    </div>
+    {#if !stock}
+      <button class="prompt" onclick={roll} disabled={fatal || !!busy}>
+        <span>{dragging ? "Release to load" : busy || "Drop a photo"}</span>
+        {#if !dragging && !busy}<small>or <u>choose a file</u></small>{/if}
+      </button>
+    {/if}
+  </div>
+  {#if stock}
+    <div class="tools">
+      <label>
+        <span>Opacity</span><input
+          type="range"
+          aria-label="Opacity"
+          min="0"
+          max="100"
+          step="1"
+          value={amount}
+          aria-valuetext={amount + " percent"}
+          oninput={(e) => {
+            amount = e.currentTarget.valueAsNumber;
+            hitArea();
+            send("opacity", { value: amount });
+          }}
+          disabled={!!busy || fatal}
+        /><output>{amount}%</output>
+      </label>
+      <button
+        class="save"
+        disabled={!!busy || fatal}
+        onclick={save}
+        aria-keyshortcuts="S"
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />
+        </svg>{busy || "Save"}
+      </button>
+    </div>
+  {/if}
+  {#if error}<p role="alert">{error}</p>{/if}
+  <footer>Film-inspired looks, not official film emulations.</footer>
+</main>
