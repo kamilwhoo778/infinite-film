@@ -115,13 +115,18 @@ const out = (t: number) => 1 - (1 - clamp(t)) ** 3;
 const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
 let seed = crypto.getRandomValues(new Uint32Array(1))[0];
 let framePreference: boolean | undefined;
-function advance(first = false) {
+function advance(first = false, fixed?: number) {
   if (!film) return;
   const prev = look;
-  do {
-    seed = (seed + 0x9e3779b9) >>> 0;
+  if (fixed !== undefined) {
+    // Replay a saved look exactly; later rolls continue from its seed.
+    seed = fixed >>> 0;
     look = develop(seed);
-  } while (prev && prev.family === look.family);
+  } else
+    do {
+      seed = (seed + 0x9e3779b9) >>> 0;
+      look = develop(seed);
+    } while (prev && prev.family === look.family);
   film.roll(renderer, look);
   film.frameEnabled = framePreference ?? look.frame !== "clean";
   start = performance.now();
@@ -131,6 +136,7 @@ function advance(first = false) {
     first,
     name: look.name + " " + look.iso,
     code: look.code,
+    seed: look.seed,
     width: film.source.width,
     height: film.source.height,
     frame: film.frame,
@@ -374,7 +380,7 @@ onmessage = async ({ data: d }) => {
           );
           film?.dispose();
           film = next;
-          advance(true);
+          advance(true, typeof d.seed === "number" ? d.seed : undefined);
         } finally {
           locked = false;
           request();
@@ -383,6 +389,9 @@ onmessage = async ({ data: d }) => {
       }
       case "roll":
         if (!locked) advance();
+        break;
+      case "apply":
+        if (!locked && typeof d.seed === "number") advance(false, d.seed);
         break;
       case "save":
         await save();

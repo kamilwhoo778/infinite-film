@@ -2,6 +2,8 @@
   import { fit, paper } from "./layout";
   import type { Look } from "./engine";
   import Account from "./Account.svelte";
+  import { isSaved, toggle } from "./favorites.svelte";
+  import type { Favorite } from "./favorites";
   import { onMount } from "svelte";
   let canvas: HTMLCanvasElement, picker: HTMLInputElement;
   let worker: Worker | undefined;
@@ -11,8 +13,12 @@
     busy = $state(""),
     error = $state(""),
     dragging = $state(false),
-    fatal = $state(false);
+    fatal = $state(false),
+    current = $state<number>();
   let pending: File | undefined;
+  /** A saved look waiting for the next photo. */
+  let queued: Favorite | undefined;
+  const hearted = $derived(isSaved(current));
   let sample = $state(false),
     loadingSample = false;
   async function trySample() {
@@ -130,6 +136,7 @@
             if (d.type === "ready") {
               if (d.first) sample = loadingSample;
               stock = d.name;
+              current = d.seed;
               negative = d;
               frameEnabled = d.frameEnabled;
               resize();
@@ -155,7 +162,8 @@
           resize();
           observer.observe(area);
           if (pending) {
-            send("load", { file: pending });
+            send("load", { file: pending, seed: queued?.seed });
+            queued = undefined;
             pending = undefined;
           }
         } catch {
@@ -187,8 +195,35 @@
     error = "";
     loadingSample = demo;
     busy = "Loading…";
-    if (worker) send("load", { file });
-    else pending = file;
+    if (worker) {
+      send("load", { file, seed: queued?.seed });
+      queued = undefined;
+    } else pending = file;
+  }
+  /** Puts a saved look's settings in place, then replays it on the photo. */
+  function use(favorite: Favorite) {
+    if (fatal) return;
+    error = "";
+    amount = favorite.opacity;
+    frameEnabled = favorite.frame;
+    send("opacity", { value: amount });
+    send("frame", { enabled: frameEnabled });
+    if (stock && !busy) {
+      send("apply", { seed: favorite.seed });
+      return;
+    }
+    // No photo yet: apply the look to the next one the user picks.
+    queued = favorite;
+    if (!busy) picker.click();
+  }
+  function heart() {
+    if (current === undefined || !stock) return;
+    toggle({
+      seed: current,
+      name: stock,
+      opacity: amount,
+      frame: frameEnabled,
+    });
   }
   function roll() {
     if (busy || fatal) return;
@@ -208,6 +243,10 @@
     if (e.key.toLowerCase() === "s" && stock) {
       e.preventDefault();
       save();
+    }
+    if (e.key.toLowerCase() === "l" && stock) {
+      e.preventDefault();
+      heart();
     }
     if (
       (e.key === " " || e.key === "Enter") &&
@@ -301,7 +340,7 @@
       {/if}
       <h1 aria-live="polite">{stock}</h1>
     {/if}
-    <Account />
+    <Account {current} onuse={use} />
   </header>
   <div class="studio">
     <div class="stage" bind:this={area}>
@@ -382,6 +421,21 @@
         }}
       >
         Frame <span aria-hidden="true"></span>
+      </button>
+      <button
+        type="button"
+        class="like"
+        aria-pressed={hearted}
+        aria-label={hearted ? "Remove from saved looks" : "Save this look"}
+        aria-keyshortcuts="L"
+        disabled={!!busy || fatal || current === undefined}
+        onclick={heart}
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 7-6.9l.8.8.8-.8a4.9 4.9 0 0 1 7 6.9Z"
+          />
+        </svg>
       </button>
       <button
         class="save"

@@ -8,6 +8,12 @@ Use Node 22.12+ or 24. Run `npm ci` and `npm run dev`. Use `npm test` for genera
 
 Cloudflare Pages uses the project root, build command `npm run build` and output directory `dist`. Alternatively upload the contents of dist directly. Test offline on HTTPS or localhost after the service worker finishes installing. Use a current browser with WebGL2 and worker OffscreenCanvas. File format support depends on native decoding.
 
+## Saved looks
+
+Tap the heart under the print (or press L) to save the current look. The saved look keeps its recipe seed, opacity and Frame setting. Open Saved (or Profile when signed in) in the top right and choose Use to replay that exact look on the current photo. With no photo loaded, Use opens the file picker and applies the look to the photo you choose. Rolling afterwards continues with new looks as usual.
+
+Guests keep saved looks in this browser's local storage. After signing in, looks saved as a guest move into the account and sync across devices through the `favorites` table. Apply `supabase/migrations/20261213090000_favorites.sql` to the Supabase project before enabling sign-in. Row level security limits every user to their own rows. Only seeds, look names and settings are stored, never photos.
+
 ## Optional email sign-in
 
 Sign in appears once Supabase Auth is configured. The editor and JPEG downloads stay available to guests. Only the email sign-in and session requests go to Supabase. Photos stay on the device. The app uses `@supabase/auth-js` for one-time codes, persisted sessions, token refresh and sign-out on this device.

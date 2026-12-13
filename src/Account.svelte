@@ -1,50 +1,30 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import type { AuthClient } from "@supabase/auth-js";
-  let client: InstanceType<typeof AuthClient> | undefined;
-  let enabled = $state(false),
-    account = $state(""),
-    email = $state(""),
+  import { authClient, connect, session } from "./session.svelte";
+  import { saved, toggle } from "./favorites.svelte";
+  import { code as shortCode, type Favorite } from "./favorites";
+  let {
+    current,
+    onuse,
+  }: { current?: number; onuse: (favorite: Favorite) => void } = $props();
+  let email = $state(""),
     code = $state(""),
     verifying = $state(false),
     pending = $state(false),
     message = $state("");
   let dialog = $state<HTMLDialogElement>()!;
   let field = $state<HTMLInputElement>()!;
+  const account = $derived(session.email);
   onMount(() => {
-    let dispose = () => {};
-    async function connect() {
-      const config = await fetch("/auth.json").then((r) => r.json());
-      const url = import.meta.env.VITE_SUPABASE_URL || config.url;
-      const key =
-        import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || config.publishableKey;
-      if (
-        !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) ||
-        !key?.startsWith("sb_publishable_")
-      )
-        return;
-      const { AuthClient } = await import("@supabase/auth-js");
-      client = new AuthClient({
-        url: url.replace(/\/$/, "") + "/auth/v1",
-        headers: { apikey: key },
-        storageKey: "infinite-film-auth",
-        detectSessionInUrl: false,
-        persistSession: true,
-        autoRefreshToken: true,
-      });
-      const { data } = client.onAuthStateChange((_event, session) => {
-        account = session?.user.email ?? "";
-      });
-      dispose = () => data.subscription.unsubscribe();
-      enabled = true;
-    }
-    connect().catch(() => {
-      enabled = false;
-    });
-    return () => dispose();
+    connect();
   });
+  function use(favorite: Favorite) {
+    dialog.close();
+    onuse(favorite);
+  }
   async function submit(e: SubmitEvent) {
     e.preventDefault();
+    const client = authClient();
     if (!client || pending) return;
     if (!navigator.onLine) {
       message = "Connect to the internet to use your account.";
@@ -75,7 +55,6 @@
         if (result.error || !result.data.session) throw result.error;
         code = "";
         verifying = false;
-        dialog.close();
       }
     } catch (err) {
       message =
@@ -94,15 +73,29 @@
   }
 </script>
 
-{#if enabled}
+{#if session.enabled || saved.list.length}
   <button
     class="account"
+    aria-haspopup="dialog"
     onclick={() => {
       message = "";
       dialog.showModal();
     }}
   >
-    {account ? "Account" : "Sign in"}
+    {#if saved.list.length}<svg
+        class="heart"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <path
+          d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 7-6.9l.8.8.8-.8a4.9 4.9 0 0 1 7 6.9Z"
+        />
+      </svg><span class="count" aria-label="{saved.list.length} saved looks,">
+        {saved.list.length}
+      </span>{/if}
+    {account ? "Profile" : session.enabled ? "Sign in" : "Saved"}
   </button>
   <dialog bind:this={dialog} aria-labelledby="account-title">
     <button class="dismiss" aria-label="Close" onclick={() => dialog.close()}>
@@ -118,68 +111,116 @@
         <path d="M4 4L16 16M16 4L4 16" />
       </svg>
     </button>
-    <form onsubmit={submit}>
-      <h2 id="account-title">
-        {account
-          ? "Signed in"
-          : verifying
-            ? "Check your email"
-            : "Sign in by email"}
-      </h2>
-      {#if account}
-        <div>{account}</div>
-      {:else if verifying}
-        <div>Enter the code sent to {email}.</div>
-        <input
-          bind:this={field}
-          type="text"
-          inputmode="numeric"
-          pattern={"[0-9]{6,10}"}
-          autocomplete="one-time-code"
-          placeholder="Email code"
-          aria-label="Email code"
-          bind:value={code}
-          required
-          disabled={pending}
-        />
+    <h2 id="account-title">{account ? "Your profile" : "Saved looks"}</h2>
+    <section aria-label="Saved looks">
+      {#if saved.list.length}
+        <ul>
+          {#each saved.list as favorite (favorite.seed)}
+            <li class:active={favorite.seed === current}>
+              <button class="use" onclick={() => use(favorite)}>
+                <span class="name">{favorite.name}</span>
+                <span class="meta">
+                  {shortCode(favorite.seed)} · {favorite.opacity}%{favorite.frame
+                    ? " · frame"
+                    : ""}
+                </span>
+                <span class="apply">
+                  {favorite.seed === current ? "On photo" : "Use"}
+                </span>
+              </button>
+              <button
+                class="forget"
+                aria-label="Remove {favorite.name} from saved looks"
+                onclick={() => toggle(favorite)}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
+                >
+                  <path d="M5 5L15 15M15 5L5 15" />
+                </svg>
+              </button>
+            </li>
+          {/each}
+        </ul>
       {:else}
-        <div>
-          We’ll send you a one-time code. Your photos stay on this device.
-        </div>
-        <input
-          bind:this={field}
-          type="email"
-          placeholder="Email address"
-          aria-label="Email address"
-          autocomplete="email"
-          bind:value={email}
-          required
-          disabled={pending}
-        />
+        <p class="note">
+          Tap the heart under a print to save a look you like. Use it again on
+          any photo.
+        </p>
       {/if}
-      {#if message}<div role="alert">{message}</div>{/if}
-      <button class="save" type="submit" disabled={pending}>
-        {pending
-          ? "Please wait…"
-          : account
-            ? "Sign out"
+      {#if saved.error}<p class="note" role="alert">{saved.error}</p>{/if}
+    </section>
+    {#if session.enabled}
+      <form onsubmit={submit}>
+        <h3>
+          {account
+            ? "Signed in"
             : verifying
-              ? "Verify code"
-              : "Send code"}
-      </button>
-      {#if verifying && !account}<button
-          class="again"
-          type="button"
-          disabled={pending}
-          onclick={() => {
-            verifying = false;
-            message = "";
-            code = "";
-          }}
-        >
-          Change email or request a new code
-        </button>{/if}
-    </form>
+              ? "Check your email"
+              : "Keep looks on every device"}
+        </h3>
+        {#if account}
+          <p class="note">{account}</p>
+        {:else if verifying}
+          <p class="note">Enter the code sent to {email}.</p>
+          <input
+            bind:this={field}
+            type="text"
+            inputmode="numeric"
+            pattern={"[0-9]{6,10}"}
+            autocomplete="one-time-code"
+            placeholder="Email code"
+            aria-label="Email code"
+            bind:value={code}
+            required
+            disabled={pending}
+          />
+        {:else}
+          <p class="note">
+            Sign in with a one-time email code to sync your saved looks. Your
+            photos stay on this device.
+          </p>
+          <input
+            bind:this={field}
+            type="email"
+            placeholder="Email address"
+            aria-label="Email address"
+            autocomplete="email"
+            bind:value={email}
+            required
+            disabled={pending}
+          />
+        {/if}
+        {#if message}<p class="note" role="alert">{message}</p>{/if}
+        <button class="save" type="submit" disabled={pending}>
+          {pending
+            ? "Please wait…"
+            : account
+              ? "Sign out"
+              : verifying
+                ? "Verify code"
+                : "Send code"}
+        </button>
+        {#if verifying && !account}<button
+            class="again"
+            type="button"
+            disabled={pending}
+            onclick={() => {
+              verifying = false;
+              message = "";
+              code = "";
+            }}
+          >
+            Change email or request a new code
+          </button>{/if}
+      </form>
+    {/if}
   </dialog>
 {/if}
 
@@ -212,6 +253,8 @@
     border-radius: 20px;
     padding: 32px;
     width: min(400px, 92vw);
+    max-height: 92svh;
+    overflow-y: auto;
     text-align: left;
   }
   dialog::backdrop {
@@ -223,19 +266,106 @@
     display: grid;
     place-items: center;
   }
-  form {
+  .account {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .heart {
+    fill: var(--accent);
+  }
+  .count {
+    margin-right: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  form,
+  section {
     display: grid;
     gap: 16px;
   }
-  h2 {
+  form {
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid var(--rule);
+  }
+  h2,
+  h3 {
     margin: 0;
     letter-spacing: -0.7px;
-    font-size: 24px;
   }
-  div {
+  h2 {
+    font-size: 24px;
+    margin: 0 40px 16px 0;
+  }
+  h3 {
+    font-size: 18px;
+    letter-spacing: -0.4px;
+  }
+  .note {
+    margin: 0;
     overflow-wrap: anywhere;
     color: var(--muted);
     font-size: 15px;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    max-height: min(44svh, 360px);
+    overflow-y: auto;
+  }
+  li {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+  }
+  li.active {
+    border-color: var(--accent);
+  }
+  .use {
+    flex: 1;
+    min-width: 0;
+    min-height: 52px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    column-gap: 12px;
+    align-items: center;
+    padding: 8px 4px 8px 14px;
+    text-align: left;
+  }
+  .name {
+    font-weight: 650;
+    font-size: 15px;
+  }
+  .meta {
+    grid-row: 2;
+    color: var(--muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .apply {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .use:hover .apply {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .forget {
+    min-width: 44px;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+  }
+  .forget:hover {
+    color: var(--ink);
   }
   input {
     width: 100%;
