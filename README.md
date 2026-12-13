@@ -10,17 +10,9 @@ Cloudflare Pages uses the project root, build command `npm run build` and output
 
 ## Saved looks
 
-Tap the heart under the print (or press L) to save the current look. The saved look keeps its recipe seed, opacity and Frame setting. Open Saved (or Profile when signed in) in the top right and choose Use to replay that exact look on the current photo. With no photo loaded, Use opens the file picker and applies the look to the photo you choose. Rolling afterwards continues with new looks as usual.
+Tap the heart under the print (or press L) to save the current look. The saved look keeps its recipe seed, opacity and Frame setting. Open Saved in the top right and choose Use to replay that exact look on the current photo. With no photo loaded, Use opens the file picker and applies the look to the photo you choose. Rolling afterwards continues with new looks as usual.
 
-Guests keep saved looks in this browser's local storage. After signing in, looks saved as a guest move into the account and sync across devices through the `favorites` table. The production Supabase project (`infinite-film`, eu-central-1) already has this migration applied, and `public/auth.json` points to it. For another project, apply `supabase/migrations/20261213090000_favorites.sql` before enabling sign-in. Row level security limits every user to their own rows. Only seeds, look names and settings are stored, never photos.
-
-## Optional email sign-in
-
-Sign in appears once Supabase Auth is configured. The editor and JPEG downloads stay available to guests. Only the email sign-in and session requests go to Supabase. Photos stay on the device. The app uses `@supabase/auth-js` for one-time codes, persisted sessions, token refresh and sign-out on this device.
-
-1. In your Supabase project enable email authentication and new user signups. Under Authentication → Email Templates → Magic Link, include `{{ .Token }}` in the email body, for example `Your Infinite Film sign-in code is {{ .Token }}`. Use a 6–10 digit code. For delivery to users outside the project team, configure a production SMTP sender in Supabase.
-2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in Cloudflare Pages build variables or local `.env.local`. Alternatively fill in `url` and `publishableKey` in `public/auth.json` before building. Use the project URL ending in .supabase.co and a public sb_publishable_ key. Never put secret or service-role credentials in client files.
-3. Build and redeploy. For prebuilt Pages uploads, edit the root auth.json in the deployment ZIP before uploading. Verify sign-in with a real inbox, refresh the page, then choose Account → Sign out.
+Saved looks live in this browser's local storage, with no account and no server. They stay until the browser's site data is cleared, and each browser or device keeps its own list. Only seeds, look names and settings are stored, never photos.
 
 ## Rendering
 

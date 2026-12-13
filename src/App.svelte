@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fit, paper } from "./layout";
   import type { Look } from "./engine";
-  import Account from "./Account.svelte";
+  import Saved from "./Saved.svelte";
   import { isSaved, toggle } from "./favorites.svelte";
   import type { Favorite } from "./favorites";
   import { onMount } from "svelte";
@@ -340,7 +340,7 @@
       {/if}
       <h1 aria-live="polite">{stock}</h1>
     {/if}
-    <Account {current} onuse={use} />
+    <Saved {current} onuse={use} />
   </header>
   <div class="studio">
     <div class="stage" bind:this={area}>
