@@ -42,7 +42,7 @@ struct FileNode: Identifiable {
                 let children = build(child, path: id)
                 nodes.append(FileNode(id: id, name: name, children: children, file: nil,
                                       indexes: children.flatMap(\.indexes),
-                                      length: children.reduce(0) { $0 + $1.length }))
+                                      length: children.reduce(Int64(0)) { $0 + $1.length }))
             }
             nodes.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             let leaves = box.files.map { file in
@@ -83,8 +83,8 @@ struct FileSelectionSheet: View {
         _expanded = State(initialValue: folders.count <= 3 ? Set(folders.map(\.id)) : [])
     }
 
-    private var selectedSize: Int64 { chosen.reduce(0) { $0 + (sizes[$1] ?? 0) } }
-    private var totalSize: Int64 { files.reduce(0) { $0 + $1.Length } }
+    private var selectedSize: Int64 { chosen.reduce(Int64(0)) { $0 + (sizes[$1] ?? 0) } }
+    private var totalSize: Int64 { files.reduce(Int64(0)) { $0 + $1.Length } }
     private var matches: [TorrentFile] {
         let query = filter.trimmingCharacters(in: .whitespaces)
         return files.filter { $0.Path.localizedCaseInsensitiveContains(query) }

@@ -14,13 +14,21 @@ import Foundation
     func update(_ jobs: [Transfer], visible: Bool, running: Bool, enabled: Bool) {
         let active = jobs.filter { $0.snapshot.downloading || ($0.snapshot.Phase == "queued") }
         let measured = active.filter { $0.snapshot.Total > 0 }
-        let percentage: Int? = measured.isEmpty ? nil : Int(100 * min(1,
-            measured.reduce(0.0) { $0 + Double($1.snapshot.Done) } / max(1, measured.reduce(0.0) { $0 + Double($1.snapshot.Total) })))
+        var doneBytes: Double = 0
+        var totalBytes: Double = 0
+        for item in measured {
+            doneBytes += Double(item.snapshot.Done)
+            totalBytes += Double(item.snapshot.Total)
+        }
+        let fraction: Double = totalBytes > 0 ? min(1, doneBytes / totalBytes) : 0
+        let percentage: Int? = measured.isEmpty ? nil : Int(fraction * 100)
+        var rateSum: Double = 0
+        for item in active { rateSum += max(0, item.snapshot.Down) }
         let summary: TransferActivity.ContentState? = active.isEmpty || !enabled ? nil : .init(
             title: active.count == 1 ? active[0].title : "\(active.count) downloads",
             transfers: active.count,
             percent: percentage,
-            rate: running ? Int64(active.reduce(0.0) { $0 + max(0, $1.snapshot.Down) }) : 0,
+            rate: running ? Int64(rateSum) : 0,
             paused: !running
         )
 

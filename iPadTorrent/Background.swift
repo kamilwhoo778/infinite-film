@@ -85,17 +85,30 @@ import UserNotifications
                 finishSystemTask(success: true)
                 return
             }
-            let total = downloading.reduce(Int64(0)) { $0 + max(0, $1.snapshot.Total) }
-            let done = downloading.reduce(Int64(0)) { $0 + max(0, min($1.snapshot.Done, $1.snapshot.Total)) }
-            let permille = total > 0 ? Int64(Double(done) / Double(total) * 1000) : 0
+            var total: Int64 = 0
+            var done: Int64 = 0
+            var rate: Double = 0
+            for item in downloading {
+                let size = max(Int64(0), item.snapshot.Total)
+                total += size
+                done += max(Int64(0), min(item.snapshot.Done, size))
+                rate += max(0.0, item.snapshot.Down)
+            }
+            var permille: Int64 = 0
+            if total > 0 { permille = Int64(Double(done) / Double(total) * 1000) }
             if task.progress.totalUnitCount != 1000 { task.progress.totalUnitCount = 1000 }
             if permille != lastProgress {
                 task.progress.completedUnitCount = permille
                 lastProgress = permille
             }
-            let rate = downloading.reduce(0.0) { $0 + max(0, $1.snapshot.Down) }
-            let title = downloading.count == 1 ? downloading[0].title : (downloading.isEmpty ? "PadTorrent" : "\(downloading.count) downloads")
-            let subtitle = downloading.isEmpty ? "Waiting in queue" : "\(permille / 10)% · " + bytes(rate) + "/s"
+            var title = "PadTorrent"
+            if downloading.count == 1 { title = downloading[0].title }
+            else if downloading.count > 1 { title = "\(downloading.count) downloads" }
+            var subtitle = "Waiting in queue"
+            if !downloading.isEmpty {
+                let speed = bytes(rate)
+                subtitle = "\(permille / 10)% · \(speed)/s"
+            }
             if subtitle != lastSubtitle {
                 task.updateTitle(title, subtitle: subtitle)
                 lastSubtitle = subtitle
