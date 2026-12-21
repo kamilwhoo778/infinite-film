@@ -98,7 +98,7 @@ frameworks = list(dict.fromkeys(frameworks or ["QuartzCore", "CoreText", "AVFoun
                                                "AudioToolbox", "OpenGLES", "CoreGraphics", "VideoToolbox", "CoreMedia"]))
 libraries = list(dict.fromkeys(libraries + ["c++", "xml2", "z", "bz2", "iconv"]))
 flags = [f"-framework {f}" for f in frameworks] + [f"-l{l}" for l in libraries]
-(dest / "linkflags.txt").write_text(" ".join(flags))
+(dest / "linkflags.txt").write_text(" ".join(flags) + "\n")
 (dest / "version.txt").write_text(version)
 print("Link flags:", " ".join(flags))
 

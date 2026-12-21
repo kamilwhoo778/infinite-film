@@ -14,7 +14,7 @@ echo "== $(go version)"
 echo "== VLCKit"
 python3 iPadTorrent/fetch_vlckit.py obj/vlckit
 vlc_dir="$project_root/obj/vlckit"
-read -r -a vlc_link < "$vlc_dir/linkflags.txt"
+read -r -a vlc_link < "$vlc_dir/linkflags.txt" || true
 vlc_kind="$(cat "$vlc_dir/kind.txt")"
 rm -rf obj/Frameworks
 extra_link=()
