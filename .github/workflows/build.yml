@@ -1,0 +1,86 @@
+name: Build PadTorrent IPA
+
+on:
+  push:
+    branches: [main, padtorrent-build]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: padtorrent-ipa-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.13'
+          cache-dependency-path: iPadTorrent/Engine/go.sum
+
+      - name: Cache VLCKit
+        uses: actions/cache@v4
+        with:
+          path: obj/vlckit
+          key: vlckit-${{ hashFiles('iPadTorrent/fetch_vlckit.py') }}
+
+      - name: Engine tests
+        continue-on-error: true
+        working-directory: iPadTorrent/Engine
+        run: |
+          set -o pipefail
+          go test -tags 'nosqlite disable_libutp' -count=1 -timeout 180s ./... 2>&1 | tee ../../engine-tests.log
+
+      - name: Build IPA
+        id: build
+        run: |
+          set -o pipefail
+          bash iPadTorrent/build-on-mac.sh 2>&1 | tee build.log
+
+      - name: Upload IPA artifact
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PadTorrent-unsigned-ipa
+          path: PadTorrent-*.ipa
+          if-no-files-found: error
+
+      - name: Publish release
+        if: steps.build.outcome == 'success' && github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${GITHUB_RUN_NUMBER}" PadTorrent-*.ipa \
+            --title "PadTorrent build ${GITHUB_RUN_NUMBER}" \
+            --notes "Unsigned IPA from ${GITHUB_SHA}. Sign it with Sideloadly, AltStore or your own certificate." \
+            --prerelease
+
+      - name: Publish build results to the builds branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.build.outcome }}
+        run: |
+          mkdir -p out
+          cp build.log engine-tests.log out/ 2>/dev/null || true
+          for ipa in PadTorrent-*.ipa; do
+            [ -f "$ipa" ] || continue
+            size=$(stat -f%z "$ipa")
+            if [ "$size" -lt 95000000 ]; then cp "$ipa" out/; else echo "$ipa is $size bytes, see the release" >> out/notes.txt; fi
+          done
+          printf '%s %s run %s\n' "$OUTCOME" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" > out/status.txt
+          cd out
+          target="builds"
+          [ "$GITHUB_REF_NAME" = "main" ] || target="${GITHUB_REF_NAME}s"
+          git init -q -b "$target"
+          git config user.name "padtorrent-ci"
+          git config user.email "padtorrent-ci@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Build ${GITHUB_RUN_NUMBER}: ${OUTCOME}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$target"
