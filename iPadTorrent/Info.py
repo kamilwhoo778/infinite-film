@@ -1,8 +1,8 @@
 from pathlib import Path
 import plistlib, zipfile, shutil
 
-VERSION = "0.5.1"
-BUILD = "6"
+VERSION = "0.5.2"
+BUILD = "7"
 BUNDLE = "local.kamil.padtorrent"
 
 root = Path("obj/torrent-package")

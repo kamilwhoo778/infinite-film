@@ -87,6 +87,7 @@ Paste a magnet link|Vlož magnet odkaz|Vlož magnet odkaz
 Paste a magnet, open a .torrent file or use the browser.|Vlož magnet, otvor .torrent súbor alebo použi prehliadač.|Vlož magnet, otevři .torrent soubor nebo použij prohlížeč.
 Paste a valid magnet link.|Vlož platný magnet odkaz.|Vlož platný magnet odkaz.
 Paste magnet link|Vložiť magnet zo schránky|Vložit magnet ze schránky
+Other languages|Ostatné jazyky|Ostatní jazyky
 Pause|Pozastaviť|Pozastavit
 Pause a transfer before starting another.|Pred spustením ďalšieho torrentu niektorý pozastav.|Před spuštěním dalšího torrentu některý pozastav.
 Paused|Pozastavené|Pozastaveno

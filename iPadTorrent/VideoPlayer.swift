@@ -440,6 +440,7 @@ struct VideoPlayerScreen: View {
     @State private var draft: Double = 0
     @State private var importing = false
     @State private var searching = false
+    @State private var panel: PlayerPanel?
     @State private var hideTask: Task<Void, Never>?
     @State private var countdown: Int?
     @State private var countdownCancelled = false
@@ -689,52 +690,69 @@ struct VideoPlayerScreen: View {
         dismiss()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { NativePlayer.shared.open(item, at: seconds) }
     }
+    private func showing(_ value: PlayerPanel) -> Binding<Bool> {
+        Binding(get: { panel == value }, set: { open in
+            panel = open ? value : nil
+            if !open { scheduleHide() }
+        })
+    }
+    /// Another sheet can only open once the panel is gone.
+    private func leavePanel(_ action: @escaping () -> Void) {
+        panel = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: action)
+    }
     private var speedMenu: some View {
-        Menu {
-            Section("Speed") {
-                ForEach([0.5, 0.75, 1, 1.25, 1.5, 2] as [Float], id: \.self) { value in
-                    Button { session.setRate(value) } label: { check(String(format: "%g×", value), session.rate == value) }
-                }
+        Button { panel = .speed } label: { icon("speedometer") }
+            .accessibilityLabel("Speed")
+            .popover(isPresented: showing(.speed)) {
+                List {
+                    Section("Speed") {
+                        ForEach([0.5, 0.75, 1, 1.25, 1.5, 2] as [Float], id: \.self) { value in
+                            Button { session.setRate(value) } label: {
+                                HStack {
+                                    Text(verbatim: String(format: "%g×", value)).foregroundStyle(Color.primary)
+                                    Spacer()
+                                    if session.rate == value { Image(systemName: "checkmark").foregroundStyle(.teal) }
+                                }.contentShape(Rectangle())
+                            }
+                        }
+                    }
+                }.frame(minWidth: 260, minHeight: 380)
             }
-        } label: { icon("speedometer") }.accessibilityLabel("Speed")
     }
     private var subtitleMenu: some View {
-        Menu {
-            Section("Subtitles") {
-                Button { session.selectSubtitle(-1) } label: { check(String(localized: "Off"), session.subtitle < 0) }
-                ForEach(session.subtitles) { track in
-                    Button { session.selectSubtitle(track.id) } label: { check(track.name, session.subtitle == track.id) }
-                }
+        Button { panel = .subtitles } label: { icon(session.subtitle >= 0 ? "captions.bubble.fill" : "captions.bubble") }
+            .accessibilityLabel("Subtitles")
+            .popover(isPresented: showing(.subtitles)) {
+                TrackPanel(heading: "Subtitles", tracks: session.subtitles, selected: session.subtitle, allowsOff: true,
+                           stamp: "\(session.delay)|\(subtitleSize)", select: { session.selectSubtitle($0) }) {
+                    Section {
+                        Button { leavePanel { searching = true } } label: { Label("Find subtitles…", systemImage: "magnifyingglass") }
+                        Button { leavePanel { importing = true } } label: { Label("Import from Files…", systemImage: "doc.badge.plus") }
+                        Picker("Subtitle size", selection: $subtitleSize) {
+                            Text("Small").tag(25)
+                            Text("Medium").tag(20)
+                            Text("Large").tag(16)
+                            Text("Very large").tag(12)
+                        }
+                        Stepper("Timing \(String(format: "%+.1f s", session.delay))",
+                                onIncrement: { session.shiftSubtitles(0.5) }, onDecrement: { session.shiftSubtitles(-0.5) })
+                        if session.delay != 0 {
+                            Button { session.shiftSubtitles(-session.delay) } label: { Label("Reset timing", systemImage: "arrow.counterclockwise") }
+                        }
+                    }
+                }.equatable()
             }
-            Button { searching = true } label: { Label("Find subtitles…", systemImage: "magnifyingglass") }
-            Button { importing = true } label: { Label("Import from Files…", systemImage: "doc.badge.plus") }
-            Picker("Subtitle size", selection: $subtitleSize) {
-                Text("Small").tag(25)
-                Text("Medium").tag(20)
-                Text("Large").tag(16)
-                Text("Very large").tag(12)
-            }.pickerStyle(.menu)
-            Section("Timing \(String(format: "%+.1f s", session.delay))") {
-                Button { session.shiftSubtitles(-0.5) } label: { Label("Earlier by 0.5 s", systemImage: "minus") }
-                Button { session.shiftSubtitles(0.5) } label: { Label("Later by 0.5 s", systemImage: "plus") }
-                Button { session.shiftSubtitles(-session.delay) } label: { Label("Reset timing", systemImage: "arrow.counterclockwise") }
-            }
-        } label: { icon(session.subtitle >= 0 ? "captions.bubble.fill" : "captions.bubble") }.accessibilityLabel("Subtitles")
     }
     private var audioMenu: some View {
-        Menu {
-            Section("Audio") {
-                ForEach(session.audio) { track in
-                    Button { session.selectAudio(track.id) } label: { check(track.name, session.audioTrack == track.id) }
-                }
+        Button { panel = .audio } label: { icon("waveform") }
+            .accessibilityLabel("Audio")
+            .disabled(session.audio.count < 2)
+            .opacity(session.audio.count < 2 ? 0.4 : 1)
+            .popover(isPresented: showing(.audio)) {
+                TrackPanel(heading: "Audio", tracks: session.audio, selected: session.audioTrack, allowsOff: false,
+                           stamp: "", select: { session.selectAudio($0) }) { EmptyView() }.equatable()
             }
-        } label: { icon("waveform") }
-        .accessibilityLabel("Audio")
-        .disabled(session.audio.count < 2)
-        .opacity(session.audio.count < 2 ? 0.4 : 1)
-    }
-    @ViewBuilder private func check(_ title: String, _ selected: Bool) -> some View {
-        if selected { Label(title, systemImage: "checkmark") } else { Text(title) }
     }
     private func toggleControls() {
         withAnimation(.easeInOut(duration: 0.2)) { controls.toggle() }
@@ -744,7 +762,7 @@ struct VideoPlayerScreen: View {
         hideTask?.cancel()
         hideTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 4_000_000_000)
-            guard !Task.isCancelled, session.playing, !scrubbing else { return }
+            guard !Task.isCancelled, session.playing, !scrubbing, panel == nil else { return }
             withAnimation(.easeInOut(duration: 0.3)) { controls = false }
         }
     }
