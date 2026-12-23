@@ -608,6 +608,9 @@ private struct EntryScreen: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
+            .task(id: entry.items.map { $0.id + String($0.complete) }) {
+                if entry.isShow || entry.items.count > 1 { await EpisodeStore.shared.load(entry, model: model) }
+            }
         } else {
             ContentUnavailableView("No longer in the library", systemImage: "film")
         }
@@ -640,30 +643,11 @@ private struct EntryScreen: View {
                 if season > 0 { Text("Season \(season)").font(.title3.bold()).accessibilityAddTraits(.isHeader) }
                 VStack(spacing: 0) {
                     ForEach(seasons[season] ?? []) { item in
-                        episodeRow(item)
+                        EpisodeRow(item: item) { model.play(item) }
                         Divider()
                     }
                 }
             }
-        }
-    }
-    private func episodeRow(_ item: MediaItem) -> some View {
-        let seen = watch.entry(item.id)
-        let done = seen?.finished == true
-        return Button { model.play(item) } label: {
-            HStack(spacing: 16) {
-                Image(systemName: done ? "checkmark.circle.fill" : "play.circle").font(.title2).foregroundStyle(.teal)
-                VStack(alignment: .leading, spacing: 5) {
-                    if let number = item.parsed.episode { Text("Episode \(number)").font(.body.weight(.medium)) } else { Text(item.name).lineLimit(2) }
-                    if let seen, !done, seen.position > 0.005 { ProgressView(value: seen.position).tint(.teal).frame(maxWidth: 220) }
-                }
-                Spacer()
-                Text(item.complete ? bytes(Double(item.length)) : "\(Int(item.fraction * 100))%").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            }.padding(.vertical, 12).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .contextMenu {
-            Button(done ? "Mark as unwatched" : "Mark as watched", systemImage: done ? "circle" : "checkmark.circle") { watch.setWatched(item.id, !done) }
         }
     }
 }

@@ -435,7 +435,7 @@ struct SettingsScreen: View {
                     Toggle("Find posters and descriptions online", isOn: $metadata)
                     SecureField("TMDB API key (optional)", text: $tmdb)
                     Link("Get a free key", destination: URL(string: "https://www.themoviedb.org/settings/api")!)
-                    Button("Reload posters") { MetaStore.shared.reset() }
+                    Button("Reload posters") { MetaStore.shared.reset(); EpisodeStore.shared.reset() }
                 } header: { Text("Library") } footer: {
                     Text("Titles from your library are sent to TVmaze and Apple's iTunes catalogue, or to TMDB when you add a key. TMDB also has Slovak and Czech descriptions. This product uses the TMDB API but is not endorsed or certified by TMDB.")
                 }

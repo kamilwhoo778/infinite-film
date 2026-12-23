@@ -18,7 +18,7 @@ targets:
   PadTorrent:
     type: application
     platform: iOS
-    sources: [PadTorrent.swift, App.swift, Library.swift, Shared.swift, Intents.swift, OnlineSubtitles.swift, Browser.swift, VideoPlayer.swift, PlayerPanels.swift, FileSelection.swift, Background.swift, Subtitles.swift, LiveTransfer.swift, Activity/TransferActivity.swift]
+    sources: [PadTorrent.swift, App.swift, Library.swift, Shared.swift, Intents.swift, OnlineSubtitles.swift, Browser.swift, VideoPlayer.swift, PlayerPanels.swift, Episodes.swift, FileSelection.swift, Background.swift, Subtitles.swift, LiveTransfer.swift, Activity/TransferActivity.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.kamil.padtorrent

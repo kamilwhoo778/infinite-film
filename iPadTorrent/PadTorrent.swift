@@ -427,6 +427,7 @@ enum Engine {
             else{banner=String(localized:"The video could not be started. Check that the torrent has active seeds.")}
         }
     }
+    func localURL(_ item:MediaItem)->URL?{localItem(item)?.url}
     private func localItem(_ item:MediaItem)->PlayItem?{
         guard item.complete,let job=jobs.first(where:{$0.id==item.transferID}) else{return nil}
         let file=job.files?.first{$0.Index==item.index}
