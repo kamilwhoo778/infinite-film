@@ -39,6 +39,13 @@ struct SelectionRequest: Identifiable, Equatable {
 let videoExtensions: Set<String> = ["mp4","m4v","mov","mkv","avi","webm","wmv","flv","ts","m2ts","mts","mpg","mpeg","ogv","3gp","divx","vob","f4v","rmvb"]
 func isVideo(_ url: URL) -> Bool { videoExtensions.contains(url.pathExtension.lowercased()) }
 
+struct StreamBufferState: Codable, Sendable, Equatable {
+    var Ready: Int64 = 0, Done: Int64 = 0, Length: Int64 = 0
+    var Down: Double = 0
+    var Peers = 0
+    var Live = false
+}
+
 enum Engine {
     static func decode<T:Decodable>(_ pointer:UnsafeMutablePointer<CChar>?,as: T.Type)->T?{
         guard let pointer else{return nil}
@@ -70,6 +77,14 @@ enum Engine {
         let chosen=selectionArgument(selection)
         return id.withCString{key in chosen.withCString{SelectFiles(UnsafeMutablePointer(mutating:key),UnsafeMutablePointer(mutating:$0)) != 0}}
     }
+    /// Local address the player can read while the file is still downloading, or nil when it isn't ready yet.
+    static func stream(_ id:String,_ index:Int)->URL?{
+        let text=id.withCString{decode(StreamFile(UnsafeMutablePointer(mutating:$0),Int32(clamping:index)),as:String.self)} ?? ""
+        return text.isEmpty ? nil : URL(string:text)
+    }
+    static func buffer(_ id:String,_ index:Int,_ position:Double)->StreamBufferState{
+        id.withCString{decode(StreamBuffer(UnsafeMutablePointer(mutating:$0),Int32(clamping:index),position),as:StreamBufferState.self)} ?? StreamBufferState()
+    }
     static func pause(_ id:String){id.withCString{PauseJob(UnsafeMutablePointer(mutating:$0))}}
 }
 @MainActor final class DownloadModel: ObservableObject{
@@ -77,7 +92,11 @@ enum Engine {
     @Published var banner:String?
     @Published var filtering="All"
     @Published var selectionRequest:SelectionRequest?
-    @Published var playerActive=false {didSet{refreshBackground()}}
+    static let shared=DownloadModel()
+    @Published var playing:PlayItem? {didSet{refreshBackground()}}
+    @Published var preparing:String?
+    private var playerActive:Bool{playing != nil}
+    private var prepareTask:Task<Void,Never>?
     private let liveTransfer = LiveTransfer()
     let background = BackgroundTransfers.shared
     private var foreground = true
@@ -179,14 +198,14 @@ enum Engine {
                 let count=snapshot.Files ?? 0
                 if count>0 && (next[index].files?.count ?? 0) != count {needsFiles.append(snapshot.ID)}
                 if snapshot.Phase=="select" && old.Phase != "select" && !foreground {
-                    background.notify(title:"Choose files",body:next[index].title)
+                    background.notify(title:String(localized:"Choose files"),body:next[index].title)
                 }
             }
         }
         if !snapshots.isEmpty {jobs=next}
         if checkpoint{persist()}
         for id in needsFiles {refreshFiles(id)}
-        if notify {for title in finishedNow {background.notify(title:"Download finished",body:title)}}
+        if notify {for title in finishedNow {background.notify(title:String(localized:"Download finished"),body:title)}}
         schedule()
         presentPendingSelection()
         refreshBackground()
@@ -198,16 +217,17 @@ enum Engine {
             let list=await Task.detached(priority:.utility){Engine.files(id)}.value
             fetching.remove(id)
             guard !list.isEmpty,let index=jobs.firstIndex(where:{$0.id==id}) else{return}
+            let changed=jobs[index].files?.count != list.count || jobs[index].selection==nil
             jobs[index].files=list
             if jobs[index].selection==nil && jobs[index].snapshot.Phase != "select" {
                 jobs[index].selection=list.filter(\.Selected).map(\.Index)
             }
-            persist()
+            if changed {persist()}
             presentPendingSelection()
         }
     }
     private func presentPendingSelection(){
-        guard foreground,selectionRequest==nil else{return}
+        guard foreground,selectionRequest==nil,playing==nil,preparing==nil else{return}
         if let item=jobs.first(where:{$0.snapshot.Phase=="select" && $0.files != nil && !prompted.contains($0.id)}){
             prompted.insert(item.id)
             selectionRequest=SelectionRequest(id:item.id)
@@ -242,8 +262,8 @@ enum Engine {
         background.userStarted(jobs)
     }
     @discardableResult private func append(_ item:Transfer)->Bool{
-        guard jobs.count<30 else{banner="Remove a transfer before adding another.";return false}
-        if jobs.contains(where:{$0.source==item.source}){banner="This torrent is already in your list.";return false}
+        guard jobs.count<30 else{banner=String(localized:"Remove a transfer before adding another.");return false}
+        if jobs.contains(where:{$0.source==item.source}){banner=String(localized:"This torrent is already in your list.");return false}
         jobs.insert(item,at:0)
         persist()
         schedule()
@@ -254,7 +274,7 @@ enum Engine {
     @discardableResult func addMagnet(_ value:String)->Bool{
         let text=value.trimmingCharacters(in:.whitespacesAndNewlines)
         guard text.lowercased().hasPrefix("magnet:"),text.count<=32000,let url=URLComponents(string:text),url.queryItems?.contains(where:{$0.name=="xt"})==true else {
-            banner="Paste a valid magnet link.";return false
+            banner=String(localized:"Paste a valid magnet link.");return false
         }
         let title=url.queryItems?.first(where:{$0.name=="dn"})?.value ?? "Magnet link"
         return append(Transfer(source:text,magnet:true,label:title))
@@ -266,16 +286,16 @@ enum Engine {
             let file=try FileHandle(forReadingFrom:url)
             defer{try? file.close()}
             guard let data=try file.read(upToCount:4*1024*1024+1),!data.isEmpty,data.count<=4*1024*1024 else{
-                banner="The .torrent file must be 4 MB or smaller.";return
+                banner=String(localized:"The .torrent file must be 4 MB or smaller.");return
             }
             append(Transfer(source:data.base64EncodedString(),magnet:false,label:name ?? url.lastPathComponent))
         }catch{banner=error.localizedDescription}
     }
-    func schedule(){
+    func schedule(force:String?=nil){
         let limit=min(4,max(1,maxActive))
         var slots=limit-jobs.filter{$0.snapshot.active && $0.snapshot.Phase != "seeding"}.count
         let up=Int32(clamping:upload),down=Int32(clamping:download),base=root.path,shouldSeed=seed
-        for i in jobs.indices.reversed() where slots>0 && jobs[i].snapshot.Phase=="queued" && !changing.contains(jobs[i].id) {
+        for i in jobs.indices.reversed() where (slots>0 || jobs[i].id==force) && jobs[i].snapshot.Phase=="queued" && !changing.contains(jobs[i].id) {
             let item=jobs[i],id=item.id
             jobs[i].snapshot.Phase="starting"
             changing.insert(id);slots-=1
@@ -323,12 +343,14 @@ enum Engine {
         persist();schedule()
         background.userStarted(jobs)
     }
-    func remove(_ id:String){
-        guard !changing.contains(id),jobs.contains(where:{$0.id==id}) else{return}
+    func remove(_ id:String,deleteFiles:Bool=false){
+        guard !changing.contains(id),let target=jobs.first(where:{$0.id==id}) else{return}
+        let doomed=deleteFiles ? folder(target) : nil
         changing.insert(id)
         Task{
             await Task.detached(priority:.utility){Engine.pause(id)}.value
             changing.remove(id)
+            if let doomed {try? FileManager.default.removeItem(at:doomed)}
             jobs.removeAll{$0.id==id};persist();schedule();refreshBackground()
         }
     }
@@ -354,346 +376,130 @@ enum Engine {
         for case let file as URL in scan where (try? file.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile)==true {list.append(file)}
         return list.sorted{$0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending}
     }
-    /// Playable video files that are fully downloaded, largest first.
-    func videos(_ item:Transfer)->[URL]{
-        if let list=item.files,!list.isEmpty {
-            let ready=item.snapshot.finished
-            let candidates=list.filter{file in
-                file.Selected && file.Length>0 && (ready || file.complete)
-                    && videoExtensions.contains((file.Path as NSString).pathExtension.lowercased())
-            }
-            return candidates.sorted{$0.Length>$1.Length}.prefix(50).compactMap{location(item,$0)}
-        }
-        guard item.snapshot.finished else{return []}
-        func size(_ url:URL)->Int{(try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize) ?? 0}
-        return files(item).filter(isVideo).sorted{size($0)>size($1)}
+    // MARK: Library
+
+    /// Every selected video of every torrent, including ones still downloading.
+    var media:[MediaItem]{
+        var list:[MediaItem]=[]
+        for job in jobs {list.append(contentsOf:media(of:job))}
+        return list
     }
-}
-@main struct PadTorrentApp:App{
-    init(){BackgroundTransfers.shared.registerTasks()}
-    var body:some Scene{WindowGroup{TransferHome()}}
-}
-struct TransferHome:View{
-    @StateObject private var model=DownloadModel()
-    @State private var magnet=""
-    @State private var importing=false
-    @State private var importingMovie=false
-    @State private var movie:MovieSelection?
-    @AppStorage("padtorrent.live") private var liveEnabled=true
-    @State private var browser=false
-    @State private var settings=false
-    @Environment(\.scenePhase) private var scene
-    private let torrentType=UTType(filenameExtension:"torrent") ?? .data
-    private var movieTypes:[UTType]{
-        var list:[UTType]=[.movie,.video,.audiovisualContent]
-        for ext in ["mkv","avi","webm","wmv","flv","ts","m2ts","divx","vob","rmvb"] {
-            if let type=UTType(filenameExtension:ext) {list.append(type)}
+    func media(of job:Transfer)->[MediaItem]{
+        let folderName=job.snapshot.Folder
+        guard !folderName.isEmpty else{return []}
+        let finished=job.snapshot.finished
+        guard let files=job.files,!files.isEmpty else{
+            return self.files(job).filter(isVideo).enumerated().map{offset,url in
+                MediaItem(id:folderName+"#"+url.lastPathComponent,transferID:job.id,index:-1-offset,name:url.lastPathComponent,
+                          torrent:job.title,length:0,fraction:1,complete:true,url:url)
+            }
+        }
+        let choosing=job.snapshot.Phase=="select"
+        var list:[MediaItem]=[]
+        for file in files where (file.Selected || choosing) && file.Length>0 {
+            guard videoExtensions.contains((file.Path as NSString).pathExtension.lowercased()) else{continue}
+            if file.Length<200_000_000,file.name.lowercased().contains("sample"),files.count>1 {continue}
+            let done=finished || (file.Selected && file.complete)
+            let fraction=done ? 1.0 : min(1.0,Double(file.Done)/Double(file.Length))
+            list.append(MediaItem(id:folderName+"#\(file.Index)",transferID:job.id,index:file.Index,name:file.name,
+                                  torrent:job.title,length:file.Length,fraction:fraction,complete:done,url:nil))
         }
         return list
     }
-    private func playAction(_ item:Transfer)->(()->Void)?{
-        guard let url=model.videos(item).first else{return nil}
-        return {movie=MovieSelection(url:url)}
+    /// The video a torrent's Play button should open: what was being watched, else the first episode or the largest file.
+    func mainVideo(_ job:Transfer)->MediaItem?{
+        let list=media(of:job)
+        if let last=list.compactMap({item in WatchStore.shared.entry(item.id).map{(item,$0)}}).filter({!$0.1.finished}).max(by:{$0.1.updated<$1.1.updated}) {return last.0}
+        if let first=list.filter({$0.parsed.episode != nil}).min(by:{$0.order<$1.order}) {return first}
+        return list.max{$0.length<$1.length}
     }
-    private func chooseAction(_ item:Transfer)->(()->Void)?{
-        guard item.snapshot.Phase=="select" else{return nil}
-        let id=item.id
-        return {model.requestSelection(id)}
-    }
-    var body:some View {
-        NavigationStack{
-            List{
-                Section{
-                    LabeledContent("Transfers",value:"\(model.active) active")
-                    HStack{
-                        Label(bytes(model.jobs.reduce(0){$0+$1.snapshot.Down})+"/s",systemImage:"arrow.down")
-                        Spacer()
-                        Label(bytes(model.jobs.reduce(0){$0+$1.snapshot.Up})+"/s",systemImage:"arrow.up")
-                    }.font(.headline.monospacedDigit()).foregroundStyle(.teal)
-                    Picker("Show",selection:$model.filtering){
-                        ForEach(["All","Active","Done"],id:\.self){Text($0)}
-                    }.pickerStyle(.segmented)
-                }
-                Section("Your torrents"){
-                    if model.visible.isEmpty{
-                        ContentUnavailableView("No transfers",systemImage:"arrow.down.circle",description:Text("Paste a magnet, open a .torrent file or use the browser."))
-                    }
-                    ForEach(model.visible){item in
-                        NavigationLink{
-                            Details(id:item.id,model:model,play:{movie=MovieSelection(url:$0)})
-                        } label:{
-                            TransferRow(item:item,play:playAction(item),choose:chooseAction(item))
-                        }.swipeActions(edge:.leading,allowsFullSwipe:true){
-                            if let play=playAction(item){
-                                Button("Play",systemImage:"play.fill",action:play).tint(.teal)
-                            }
-                        }.contextMenu{
-                            if let play=playAction(item){Button("Play",systemImage:"play.fill",action:play)}
-                            if let choose=chooseAction(item){Button("Choose files",systemImage:"checklist",action:choose)}
-                        }.swipeActions(allowsFullSwipe:false){
-                            if item.snapshot.active || item.snapshot.Phase=="queued" {
-                                Button("Pause",systemImage:"pause"){model.pause(item.id)}.tint(.orange)
-                            }else if !item.snapshot.finished {
-                                Button("Resume",systemImage:"play"){model.resume(item.id)}.tint(.teal)
-                            }
-                        }
-                    }
-                }
-                Section("Add torrent"){
-                    TextField("Paste a magnet link",text:$magnet,axis:.vertical)
-                        .lineLimit(1...3).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Add magnet",systemImage:"link"){
-                        if model.addMagnet(magnet){magnet=""}
-                    }.disabled(magnet.isEmpty)
-                    Button("Import .torrent",systemImage:"doc.badge.plus"){importing=true}
-                }
-            }.navigationTitle("PadTorrent")
-                .toolbar{
-                    ToolbarItemGroup(placement:.topBarTrailing){
-                        Button("Open video",systemImage:"play.rectangle"){importingMovie=true}
-                        Button("Browser",systemImage:"safari"){browser=true}
-                        Button("Settings",systemImage:"gearshape"){settings=true}
-                    }
-                }
-                .fileImporter(isPresented:$importing,allowedContentTypes:[torrentType]){result in
-                    switch result {
-                    case let .success(url):model.importTorrent(url)
-                    case let .failure(error):model.banner=error.localizedDescription
-                    }
-                }
-                .fileImporter(isPresented:$importingMovie,allowedContentTypes:movieTypes){result in
-                    switch result {
-                    case let .success(url):movie=MovieSelection(url:url)
-                    case let .failure(error):model.banner=error.localizedDescription
-                    }
-                }
-                .fullScreenCover(item:$movie){selection in
-                    VideoPlayerScreen(movie:selection.url)
-                        .onAppear{model.playerActive=true}
-                        .onDisappear{model.playerActive=false}
-                }
-                .sheet(item:$model.selectionRequest){request in
-                    SelectionSheetHost(id:request.id,model:model)
-                }
-                .sheet(isPresented:$browser){
-                    BrowserView(onMagnet:{model.addMagnet($0)},onTorrent:{model.importTorrent($0,name:$1)},onError:{model.banner=$0})
-                }
-                .sheet(isPresented:$settings){SettingsScreen(model:model)}
-                .alert("PadTorrent",isPresented:Binding(get:{model.banner != nil},set:{if !$0{model.banner=nil}})){
-                    Button("OK"){model.banner=nil}
-                }message:{Text(model.banner ?? "")}
-                .onOpenURL{url in
-                    if url.scheme?.lowercased()=="magnet"{model.addMagnet(url.absoluteString)}
-                    else if url.isFileURL,url.pathExtension.lowercased()=="torrent"{model.importTorrent(url)}
-                    else if url.isFileURL,isVideo(url){movie=MovieSelection(url:url)}
-                }
-                .task{
-                    model.updatePresentation(foreground:scene == .active,live:liveEnabled)
-                    model.run()
-                }
-                .onChange(of:liveEnabled){_,enabled in model.updatePresentation(foreground:scene == .active,live:enabled)}
-                .onChange(of:model.busy,initial:true){_,value in UIApplication.shared.isIdleTimerDisabled=value && scene == .active}
-                .onChange(of:scene){_,phase in
-                    UIApplication.shared.isIdleTimerDisabled=phase == .active && (model.busy || model.playerActive)
-                    model.updatePresentation(foreground:phase == .active,live:liveEnabled)
-                }
-        }.tint(.teal)
-    }
-}
-private struct SelectionSheetHost:View{
-    let id:String
-    @ObservedObject var model:DownloadModel
-    @Environment(\.dismiss) private var dismiss
-    var body:some View{
-        if let item=model.jobs.first(where:{$0.id==id}),let files=item.files,!files.isEmpty{
-            FileSelectionSheet(title:item.title,files:files,
-                               initial:Set(item.selection ?? files.map(\.Index)),
-                               onConfirm:{model.applySelection(id,$0);dismiss()},
-                               onCancel:{dismiss()})
-        }else{
-            NavigationStack{
-                VStack(spacing:14){
-                    ProgressView()
-                    Text("Loading the file list…").foregroundStyle(.secondary)
-                }.frame(maxWidth:.infinity,maxHeight:.infinity)
-                    .toolbar{Button("Close"){dismiss()}}
-            }.onAppear{model.refreshFiles(id)}
+    func play(_ item:MediaItem){
+        prepareTask?.cancel()
+        preparing=nil
+        if let local=localItem(item) {playing=local;return}
+        guard item.index>=0,!item.complete else{banner=String(localized:"The file is no longer on this iPad.");return}
+        preparing=item.transferID
+        prepareTask=Task{
+            let value=await prepare(item)
+            if Task.isCancelled {return}
+            preparing=nil
+            if let value {playing=value}
+            else{banner=String(localized:"The video could not be started. Check that the torrent has active seeds.")}
         }
     }
-}
-private struct TransferRow:View{
-    let item:Transfer
-    var play:(()->Void)?=nil
-    var choose:(()->Void)?=nil
-    private var s:Snapshot{item.snapshot}
-    var body:some View{
-        VStack(alignment:.leading,spacing:9){
-            HStack(alignment:.firstTextBaseline){
-                Text(item.title).font(.headline).lineLimit(2)
-                Spacer(minLength:12)
-                Text(label(s.Phase)).font(.caption.weight(.medium)).foregroundStyle(s.Phase=="select" ? Color.orange : Color.secondary)
-            }
-            if s.Total>0 && s.Phase != "select"{
-                ProgressView(value:s.progress)
-                HStack{
-                    Text(bytes(Double(s.Done))+" of "+bytes(Double(s.Total)))
-                    if let chosen=s.Chosen,let total=s.Files,total>1,chosen<total {
-                        Text("· \(chosen) of \(total) files")
-                    }
-                    Spacer()
-                    Text("\(Int(s.progress * 100))%")
-                }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            }
-            if s.downloading {
-                ViewThatFits(in:.horizontal){
-                    HStack(spacing:16){speed;peers;eta}
-                    VStack(alignment:.leading,spacing:5){speed;peers;eta}
-                }.font(.caption.monospacedDigit())
-            }
-            if choose != nil || play != nil {
-                HStack(spacing:12){
-                    if let choose {
-                        Button(action:choose){Label("Choose files",systemImage:"checklist")}
-                            .buttonStyle(.borderedProminent).tint(.orange)
-                    }
-                    if let play {
-                        Button(action:play){Label("Play",systemImage:"play.fill")}
-                            .buttonStyle(.borderedProminent)
-                    }
-                }.controlSize(.small)
-            }
-            if !s.Message.isEmpty {Text(s.Message).font(.caption).foregroundStyle(.orange)}
-        }.padding(.vertical,6)
+    private func localItem(_ item:MediaItem)->PlayItem?{
+        guard item.complete,let job=jobs.first(where:{$0.id==item.transferID}) else{return nil}
+        let file=job.files?.first{$0.Index==item.index}
+        guard let url=item.url ?? file.flatMap({location(job,$0)}) else{return nil}
+        return PlayItem(item,url:url,streaming:false)
     }
-    private var speed:some View {
-        HStack(spacing:12){Label(bytes(s.Down)+"/s",systemImage:"arrow.down");Label(bytes(s.Up)+"/s",systemImage:"arrow.up")}.foregroundStyle(.teal)
-    }
-    private var peers:some View{Text("\(s.Seeds) seeds · \(s.Peers) peers").foregroundStyle(.secondary)}
-    @ViewBuilder private var eta:some View{
-        if s.Total>s.Done,s.Down>1024{
-            let seconds=min(8_640_000,Double(s.Total-s.Done)/s.Down)
-            Text("ETA "+Duration.seconds(Int(seconds)).formatted(.units(allowed:[.hours,.minutes,.seconds],width:.narrow,maximumUnitCount:2))).foregroundStyle(.secondary)
+    /// Starts the torrent if needed and waits until the engine can serve the file while it downloads.
+    func prepare(_ item:MediaItem) async->PlayItem?{
+        if let local=localItem(item) {return local}
+        let id=item.transferID
+        guard item.index>=0,let index=jobs.firstIndex(where:{$0.id==id}) else{return nil}
+        prompted.insert(id)
+        var wanted=Set(jobs[index].selection ?? [])
+        let known = !wanted.isEmpty
+        if jobs[index].snapshot.Phase=="select" {
+            for file in jobs[index].files ?? [] where subtitleExtensions.contains((file.Path as NSString).pathExtension.lowercased()) {wanted.insert(file.Index)}
+            wanted.insert(item.index)
+            applySelection(id,wanted)
+        }else if known,!wanted.contains(item.index) {
+            wanted.insert(item.index)
+            applySelection(id,wanted)
         }
-    }
-}
-private struct MovieSelection: Identifiable {
-    let url: URL
-    var id: URL { url }
-}
-private struct Details:View{
-    let id:String
-    @ObservedObject var model:DownloadModel
-    let play:(URL)->Void
-    @Environment(\.dismiss) private var dismiss
-    var body:some View{
-        if let item=model.jobs.first(where:{$0.id==id}){
-            let s=item.snapshot
-            List{
-                Section{TransferRow(item:item)}
-                Section("Connections"){
-                    LabeledContent("Connected peers",value:String(s.Peers))
-                    LabeledContent("Connected seeds",value:String(s.Seeds))
-                    LabeledContent("Known peers",value:String(s.Known))
-                    LabeledContent("Pending",value:String(s.Pending))
-                    LabeledContent("Uploaded",value:bytes(Double(s.Uploaded)))
-                }
-                Section{
-                    if s.Phase=="select" || item.files != nil {
-                        Button(s.Phase=="select" ? "Choose files to download" : "Change file selection",systemImage:"checklist"){model.requestSelection(id)}
-                    }
-                    if s.active || s.Phase=="queued"{Button("Pause",systemImage:"pause"){model.pause(id)}}
-                    else if !s.finished{Button("Resume",systemImage:"play"){model.resume(id)}}
-                    Button("Remove from list",systemImage:"trash",role:.destructive){model.remove(id);dismiss()}
-                }footer:{Text("Removing a transfer keeps its files on your iPad.")}
-                if s.finished{
-                    Section("Files"){
-                        ForEach(model.files(item).prefix(1000),id:\.self){url in
-                            FileLine(url:url,ready:true,progress:1,play:play)
-                        }
-                    }
-                }else if let files=item.files?.filter(\.Selected),!files.isEmpty{
-                    Section("Files"){
-                        ForEach(files.prefix(400),id:\.Index){file in
-                            let url=model.location(item,file)
-                            FileLine(url:url ?? URL(fileURLWithPath:file.name),name:file.name,
-                                     ready:url != nil && file.complete && file.Length>0,
-                                     progress:file.Length>0 ? Double(file.Done)/Double(file.Length) : 1,play:play)
-                        }
-                    }
-                }
-            }.navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
-                .task(id:id){
-                    while !Task.isCancelled {
-                        if let current=model.jobs.first(where:{$0.id==id}),current.snapshot.active {model.refreshFiles(id)}
-                        try? await Task.sleep(nanoseconds:2_000_000_000)
-                    }
-                }
+        if let row=jobs.firstIndex(where:{$0.id==id}),!jobs[row].snapshot.active,!changing.contains(id) {
+            jobs[row].snapshot.Phase="queued";jobs[row].snapshot.Message=""
+            persist()
         }
-    }
-}
-private struct FileLine:View{
-    let url:URL
-    var name:String?=nil
-    let ready:Bool
-    let progress:Double
-    let play:(URL)->Void
-    var body:some View{
-        HStack(spacing:12){
-            if ready && isVideo(url){
-                Button{play(url)}label:{Label(name ?? url.lastPathComponent,systemImage:"play.circle.fill")}
-                    .buttonStyle(.borderless)
-            }else{
-                Label(name ?? url.lastPathComponent,systemImage:ready ? "doc" : "arrow.down.circle")
-                    .foregroundStyle(ready ? Color.primary : Color.secondary)
-            }
-            Spacer()
-            if ready{
-                ShareLink(item:url).labelStyle(.iconOnly).buttonStyle(.borderless)
-            }else{
-                Text("\(Int(min(1,max(0,progress))*100))%").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            }
-        }.lineLimit(2)
-    }
-}
-private struct SettingsScreen:View {
-    @ObservedObject var model:DownloadModel
-    @AppStorage("padtorrent.live") private var liveEnabled=true
-    @Environment(\.dismiss) private var dismiss
-    var body:some View{
-        NavigationStack{
-            Form{
-                Section {
-                    Toggle("Download in background",isOn:Binding(get:{model.keepAlive},set:{model.keepAlive=$0;model.tune()}))
-                    Toggle("Notify when finished",isOn:Binding(get:{model.notify},set:{model.notify=$0;if $0{model.background.requestNotifications()};model.objectWillChange.send()}))
-                } footer: {
-                    Text("Transfers keep running after you leave PadTorrent. On iPadOS 26 the system shows their progress as a Live Activity. Closing PadTorrent in the app switcher stops all transfers.")
-                }
-                if Bundle.main.object(forInfoDictionaryKey:"NSSupportsLiveActivities") as? Bool == true {
-                    Section {
-                        Toggle("Live Activity",isOn:$liveEnabled)
-                    } footer: {
-                        Text("Shows overall download progress on the Lock Screen when the system background task isn't available.")
-                    }
-                }
-                Section("Transfer limits"){
-                    Stepper("Active downloads \(model.maxActive)",value:Binding(get:{model.maxActive},set:{model.maxActive=$0;model.tune()}),in:1...4)
-                    Picker("Upload limit",selection:Binding(get:{model.upload},set:{model.upload=$0;model.tune()})){
-                        ForEach([128,256,512,1024,2048,0],id:\.self){Text($0==0 ? "Unlimited":"\($0) KiB/s")}
-                    }
-                    Picker("Download limit",selection:Binding(get:{model.download},set:{model.download=$0;model.tune()})){
-                        ForEach([0,1024,4096,8192,16384],id:\.self){Text($0==0 ? "Unlimited":"\($0) KiB/s")}
-                    }
-                }
-                Section{
-                    Toggle("Seed after completion",isOn:Binding(get:{model.seed},set:{model.seed=$0;model.objectWillChange.send()}))
-                }footer:{Text("Applies to new transfers. Active transfers can upload pieces to peers.")}
-            }.navigationTitle("Settings").toolbar{Button("Done"){dismiss()}}
+        schedule(force:id)
+        background.userStarted(jobs)
+        let file=item.index
+        for _ in 0..<80 {
+            let url=await Task.detached(priority:.userInitiated){Engine.stream(id,file)}.value
+            if Task.isCancelled {return nil}
+            if let url {return PlayItem(item,url:url,streaming:true)}
+            guard let job=jobs.first(where:{$0.id==id}),job.snapshot.Phase != "error" else{return nil}
+            try? await Task.sleep(nanoseconds:500_000_000)
+            if Task.isCancelled {return nil}
         }
+        return nil
+    }
+    func cancelPreparing(){prepareTask?.cancel();preparing=nil}
+    func playFile(_ url:URL){
+        let size=(try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize) ?? 0
+        playing=PlayItem(id:"file:\(url.lastPathComponent):\(size)",url:url,title:ParsedTitle(url.lastPathComponent).display,
+                         transferID:nil,index:nil,streaming:false)
+    }
+    func play(key:String){
+        if let item=media.first(where:{$0.id==key}) {play(item)}
+    }
+    /// The following episode of the same show.
+    func next(after item:PlayItem)->MediaItem?{
+        guard let current=media.first(where:{$0.id==item.id}),current.parsed.episode != nil else{return nil}
+        return media.filter{$0.entryID==current.entryID && $0.order>current.order}.min{$0.order<$1.order}
+    }
+    var continueWatching:[(MediaItem,WatchEntry)]{
+        var list:[(MediaItem,WatchEntry)]=[]
+        for item in media {
+            if let entry=WatchStore.shared.entry(item.id),!entry.finished,entry.position>0.005 {list.append((item,entry))}
+        }
+        return list.sorted{$0.1.updated>$1.1.updated}
+    }
+    /// Subtitle files of the same torrent that are completely downloaded.
+    func subtitleFiles(for item:PlayItem)->[URL]{
+        guard let id=item.transferID,let job=jobs.first(where:{$0.id==id}),let files=job.files else{return []}
+        guard let video=files.first(where:{$0.Index==item.index}) else{return []}
+        let single=files.filter{videoExtensions.contains(($0.Path as NSString).pathExtension.lowercased()) && $0.Selected}.count<=1
+        let base=((video.name as NSString).deletingPathExtension).lowercased()
+        var list:[URL]=[]
+        for file in files where file.Selected && (file.complete || job.snapshot.finished) && file.Length>0 {
+            guard subtitleExtensions.contains((file.Path as NSString).pathExtension.lowercased()) else{continue}
+            guard single || file.Path.lowercased().contains(base) else{continue}
+            if let url=location(job,file) {list.append(url)}
+        }
+        return list
     }
 }
-func bytes(_ value:Double)->String{
-    ByteCountFormatter.string(fromByteCount:Int64(max(0,min(value,9e15))),countStyle:.file)
-}
-private func label(_ phase:String)->String{
-    ["queued":"Queued","starting":"Starting","metadata":"Finding metadata","select":"Choose files","download":"Downloading","seeding":"Seeding","complete":"Finished","paused":"Paused","error":"Error"][phase] ?? phase
-}
+let subtitleExtensions:Set<String>=["srt","vtt","ass","ssa"]

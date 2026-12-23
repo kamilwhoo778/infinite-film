@@ -1,8 +1,8 @@
 from pathlib import Path
 import plistlib, zipfile, shutil
 
-VERSION = "0.4.0"
-BUILD = "4"
+VERSION = "0.5.0"
+BUILD = "5"
 BUNDLE = "local.kamil.padtorrent"
 
 root = Path("obj/torrent-package")
@@ -24,6 +24,7 @@ info = dict(
     CFBundleShortVersionString=VERSION,
     CFBundleVersion=BUILD,
     CFBundleDevelopmentRegion='en',
+    CFBundleLocalizations=['en', 'sk', 'cs'],
     CFBundleSupportedPlatforms=['iPhoneOS'],
     MinimumOSVersion='18.0',
     UIDeviceFamily=[1,2],
@@ -33,7 +34,7 @@ info = dict(
     LSSupportsOpeningDocumentsInPlace=True,
     NSLocalNetworkUsageDescription='PadTorrent can discover and connect to BitTorrent peers on your local network.',
     UILaunchScreen={},
-    NSAppTransportSecurity={'NSAllowsArbitraryLoadsInWebContent': True},
+    NSAppTransportSecurity={'NSAllowsArbitraryLoadsInWebContent': True, 'NSAllowsLocalNetworking': True},
     UIApplicationSceneManifest={'UIApplicationSupportsMultipleScenes': False, 'UISceneConfigurations': {}},
     # Background transfers: silent audio keep-alive and the iPadOS 26 continued processing task.
     UIBackgroundModes=['audio', 'processing'],
@@ -76,6 +77,18 @@ if vlc_license.exists():
     notices += f"\n\nMobileVLCKit {version} (VideoLAN) · LGPL-2.1-or-later\n\n" + vlc_license.read_text(errors="replace")
 (app / "THIRD-PARTY-NOTICES.txt").write_text(notices)
 
+from strings import TRANSLATIONS
+def localize(target):
+    for position, language in enumerate(['sk', 'cs']):
+        folder = target / f'{language}.lproj'
+        folder.mkdir(exist_ok=True)
+        table = {key: values[position] for key, values in TRANSLATIONS.items()}
+        (folder / 'Localizable.strings').write_bytes(plistlib.dumps(table, fmt=plistlib.FMT_BINARY))
+    (target / 'en.lproj').mkdir(exist_ok=True)
+    (target / 'en.lproj/Localizable.strings').write_bytes(plistlib.dumps({key: key for key in TRANSLATIONS}, fmt=plistlib.FMT_BINARY))
+localize(app)
+shutil.copytree("obj/Metadata.appintents", app / "Metadata.appintents")
+
 def archive(filename):
     with zipfile.ZipFile(filename, "w", zipfile.ZIP_DEFLATED) as z:
         for item in sorted(app.rglob("*")):
@@ -106,6 +119,20 @@ extension.update(
     NSExtension={"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"},
 )
 (widget / "Info.plist").write_bytes(plistlib.dumps(extension, fmt=plistlib.FMT_BINARY))
+localize(widget)
 info["NSSupportsLiveActivities"] = True
 (app / "Info.plist").write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
 archive(f"PadTorrent-{VERSION}-unsigned.ipa")
+
+# Second copy with entitlements in the signature, for signing with a paid developer account
+# that has the App Group and iCloud key-value storage enabled.
+import subprocess
+Path("obj/app.entitlements").write_bytes(plistlib.dumps({
+    "com.apple.security.application-groups": ["group." + BUNDLE],
+    "com.apple.developer.ubiquity-kvstore-identifier": "$(TeamIdentifierPrefix)" + BUNDLE,
+}))
+Path("obj/widget.entitlements").write_bytes(plistlib.dumps({"com.apple.security.application-groups": ["group." + BUNDLE]}))
+subprocess.run(["codesign", "-f", "-s", "-", str(app / "Frameworks/MobileVLCKit.framework")], check=True)
+subprocess.run(["codesign", "-f", "-s", "-", "--entitlements", "obj/widget.entitlements", str(widget)], check=True)
+subprocess.run(["codesign", "-f", "-s", "-", "--entitlements", "obj/app.entitlements", str(app)], check=True)
+archive(f"PadTorrent-{VERSION}-paid-account.ipa")

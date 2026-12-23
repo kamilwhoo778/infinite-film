@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26, macos-26-intel]
+        runner: [macos-26-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 50
     steps:
@@ -35,7 +35,6 @@ jobs:
           key: vlckit-${{ matrix.runner }}-${{ hashFiles('iPadTorrent/fetch_vlckit.py') }}
 
       - name: Engine tests
-        continue-on-error: true
         working-directory: iPadTorrent/Engine
         run: |
           set -o pipefail

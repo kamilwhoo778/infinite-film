@@ -85,6 +85,10 @@ type job struct {
 	selected map[int]bool
 	wantAll  bool
 	applied  bool
+	// streams counts open player connections, streamed is when one was last open.
+	// A finished torrent stays loaded while a player still reads from it.
+	streams  int
+	streamed time.Time
 }
 type status struct {
 	ID       string
@@ -115,6 +119,7 @@ type fileEntry struct {
 var state struct {
 	sync.Mutex
 	client           *torrent.Client
+	root             string
 	store            guardedStorage
 	jobs             map[string]*job
 	upload, download *rate.Limiter
@@ -153,7 +158,7 @@ func makeClient(root string) error {
 		_ = store.Close()
 		return err
 	}
-	state.client, state.store = client, store
+	state.client, state.store, state.root = client, store, root
 	state.jobs = make(map[string]*job)
 	return nil
 }
@@ -252,7 +257,15 @@ func startJob(id, source string, magnet bool, root string, seed bool, up, down i
 		return failure(errors.New("Pause a transfer before starting another."))
 	}
 	if item := state.jobs[id]; item != nil {
-		return item.known
+		// Still loaded because a player reads from it: only the selection can change.
+		if chosen, decided := parseSelection(selection); decided && chosen != nil {
+			item.selected, item.wantAll = chosen, false
+			if item.t.Info() != nil {
+				applySelection(item)
+			}
+		}
+		delete(state.finished, id)
+		return sample(id, item, time.Now())
 	}
 	delete(state.finished, id)
 	spec, err := makeSpec(source, magnet)
@@ -384,8 +397,10 @@ func jobStatuses() []status {
 	state.Lock()
 	defer state.Unlock()
 	values := make([]status, 0, len(state.jobs)+len(state.finished))
-	for _, value := range state.finished {
-		values = append(values, value)
+	for id, value := range state.finished {
+		if state.jobs[id] == nil {
+			values = append(values, value)
+		}
 	}
 	now := time.Now()
 	for id, item := range state.jobs {
@@ -396,7 +411,9 @@ func jobStatuses() []status {
 				state.finished = make(map[string]status)
 			}
 			state.finished[id] = value
-			dropJob(id)
+			if item.streams == 0 && now.Sub(item.streamed) > 30*time.Second {
+				dropJob(id)
+			}
 		}
 	}
 	return values

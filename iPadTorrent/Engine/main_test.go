@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/base64"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -244,4 +246,106 @@ func TestFileSelection(t *testing.T) {
 		}
 	}
 	t.Fatalf("selective download timed out: %+v", jobStatuses())
+}
+
+func TestStreamsWhileDownloading(t *testing.T) {
+	seedRoot := t.TempDir()
+	folder := filepath.Join(seedRoot, "Show")
+	if err := os.MkdirAll(folder, 0700); err != nil {
+		t.Fatal(err)
+	}
+	movie := make([]byte, 3<<20)
+	for i := range movie {
+		movie[i] = byte(i * 7 / 3)
+	}
+	for name, data := range map[string][]byte{"Movie.mkv": movie, "Other.mkv": movie[:1<<20]} {
+		if err := os.WriteFile(filepath.Join(folder, name), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	info := metainfo.Info{PieceLength: 65536}
+	if err := info.BuildFromFilePath(folder); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := bencode.Marshal(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mi := metainfo.MetaInfo{InfoBytes: raw}
+	cfg := torrent.NewDefaultClientConfig()
+	cfg.DataDir, cfg.Seed, cfg.NoDHT = seedRoot, true, true
+	cfg.DisableWebtorrent, cfg.NoDefaultPortForwarding, cfg.DisableTrackers = true, true, true
+	cfg.ListenPort = 0
+	seeder, err := torrent.NewClient(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer seeder.Close()
+	seed, err := seeder.AddTorrent(&mi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seed.VerifyData()
+	first := startJob("stream", mi.Magnet(nil, &info).String(), true, t.TempDir(), false, 0, 0, "")
+	if first.Phase == "error" {
+		t.Fatal(first.Message)
+	}
+	defer func() { state.Lock(); dropJob("stream"); state.Unlock() }()
+	state.Lock()
+	state.jobs["stream"].t.AddClientPeer(seeder)
+	state.Unlock()
+	link := ""
+	for deadline := time.Now().Add(15 * time.Second); link == "" && time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		for _, file := range jobFiles("stream") {
+			if strings.HasSuffix(file.Path, "Movie.mkv") {
+				link = streamFile("stream", file.Index)
+			}
+		}
+	}
+	if link == "" {
+		t.Fatal("no stream address")
+	}
+	get := func(header string) (int, []byte) {
+		request, _ := http.NewRequest("GET", link, nil)
+		if header != "" {
+			request.Header.Set("Range", header)
+		}
+		response, err := (&http.Client{Timeout: 20 * time.Second}).Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		data, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return response.StatusCode, data
+	}
+	if code, data := get("bytes=2000000-2099999"); code != 206 || !bytes.Equal(data, movie[2000000:2100000]) {
+		t.Fatalf("seek returned %d with %d bytes", code, len(data))
+	}
+	if code, data := get(""); code != 200 || !bytes.Equal(data, movie) {
+		t.Fatalf("full read returned %d with %d bytes", code, len(data))
+	}
+	// The torrent finishes while the player is open and must keep playing.
+	done := false
+	for deadline := time.Now().Add(15 * time.Second); !done && time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		for _, value := range jobStatuses() {
+			done = done || value.Phase == "complete"
+		}
+	}
+	if !done {
+		t.Fatal("streamed file never completed")
+	}
+	state.Lock()
+	dropJob("stream")
+	state.Unlock()
+	if code, data := get("bytes=100-199"); code != 206 || !bytes.Equal(data, movie[100:200]) {
+		t.Fatalf("after completion: %d with %d bytes", code, len(data))
+	}
+	response, err := http.Get(link[:strings.Index(link, "/s/")] + "/s/wrong/stream/0/x.mkv")
+	if err != nil || response.StatusCode != 404 {
+		t.Fatalf("a wrong token must be refused: %v", err)
+	}
+	response.Body.Close()
 }

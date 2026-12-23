@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 import ActivityKit
 
-@main struct PadTorrentActivityWidget: Widget {
+struct PadTorrentActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TransferActivity.self) { context in
             let status = context.state

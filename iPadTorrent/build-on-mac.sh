@@ -33,23 +33,23 @@ echo "== Go engine"
 )
 xcrun ranlib obj/libPadTorrent.a
 
-echo "== App"
-xcrun --sdk iphoneos swiftc -sdk "$IPAD_SDK" -target arm64-apple-ios18.0 -O -wmo \
- -parse-as-library -module-name PadTorrent -import-objc-header iPadTorrent/Bridge.h \
- -F "$vlc_dir" -framework MobileVLCKit "${vlc_link[@]}" ${extra_link[@]+"${extra_link[@]}"} \
- -Xlinker -ObjC -Xlinker -no_adhoc_codesign -Xlinker -dead_strip \
- -lresolv -framework Security -framework SystemConfiguration -framework BackgroundTasks \
- -framework AVFoundation -framework UserNotifications \
- iPadTorrent/PadTorrent.swift iPadTorrent/Browser.swift iPadTorrent/VideoPlayer.swift \
- iPadTorrent/FileSelection.swift iPadTorrent/Background.swift \
- iPadTorrent/Subtitles.swift iPadTorrent/LiveTransfer.swift iPadTorrent/Activity/TransferActivity.swift \
- obj/libPadTorrent.a -o obj/PadTorrent
-
-echo "== Live Activity extension"
-xcrun --sdk iphoneos swiftc -sdk "$IPAD_SDK" -target arm64-apple-ios18.0 -O \
- -parse-as-library -module-name PadTorrentActivity -application-extension \
- -Xlinker -no_adhoc_codesign -Xlinker -rpath -Xlinker @executable_path/../../Frameworks \
- iPadTorrent/Activity/TransferActivity.swift iPadTorrent/Activity/ActivityWidget.swift -o obj/PadTorrentActivity
+echo "== App and extension"
+command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+(cd iPadTorrent && xcodegen generate --quiet)
+rm -rf obj/products
+for target in PadTorrent PadTorrentActivity; do
+  xcodebuild -project iPadTorrent/PadTorrent.xcodeproj -target "$target" -configuration Release -sdk iphoneos \
+    SYMROOT="$project_root/obj/products" OBJROOT="$project_root/obj/intermediates" VLC_LINK="${vlc_link[*]}" build > "obj/$target.log" 2>&1 \
+    || { grep -E "error:|Undefined|ld:|\"_" "obj/$target.log" | sort -u | head -80; tail -25 "obj/$target.log"; exit 1; }
+done
+products="$project_root/obj/products/Release-iphoneos"
+cp "$products/PadTorrent.app/PadTorrent" obj/PadTorrent
+cp "$products/PadTorrentActivity.appex/PadTorrentActivity" obj/PadTorrentActivity
+rm -rf obj/Metadata.appintents
+cp -R "$products/PadTorrent.app/Metadata.appintents" obj/Metadata.appintents
+xcrun strip -x obj/PadTorrent obj/PadTorrentActivity
+codesign --remove-signature obj/PadTorrent || true
+codesign --remove-signature obj/PadTorrentActivity || true
 
 echo "== Package"
 python3 iPadTorrent/Info.py
