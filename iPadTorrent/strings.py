@@ -3,6 +3,23 @@ RAW = """
 Active downloads: %lld|Súčasné sťahovania: %lld|Současná stahování: %lld
 Add|Pridať|Přidat
 Add a torrent in Downloads. Its videos appear here right away and you can watch them while they download.|Pridaj torrent v Sťahovaní. Videá sa tu objavia hneď a môžeš ich pozerať už počas sťahovania.|Přidej torrent ve Stahování. Videa se tu objeví hned a můžeš je sledovat už během stahování.
+Add to watchlist|Chcem vidieť|Chci vidět
+Data from TMDB, streaming availability from JustWatch.|Údaje z TMDB, dostupnosť v službách z JustWatch.|Údaje z TMDB, dostupnost ve službách z JustWatch.
+Discover|Objavovať|Objevovat
+Free|Zadarmo|Zdarma
+In cinemas|V kinách|V kinech
+Not on any streaming service in your region yet.|Zatiaľ nie je v žiadnej streamovacej službe v tvojej krajine.|Zatím není v žádné streamovací službě ve tvé zemi.
+On your watchlist|V zozname Chcem vidieť|V seznamu Chci vidět
+Open the offers|Otvoriť ponuky|Otevřít nabídky
+Rent or buy|Požičať alebo kúpiť|Půjčit nebo koupit
+Subscription|V predplatnom|V předplatném
+TMDB API key|TMDB API kľúč|TMDB API klíč
+Trailer|Trailer|Trailer
+Trending films|Populárne filmy|Populární filmy
+Trending films and shows come from TMDB. Sign up there for free, copy the API key and paste it here once.|Populárne filmy a seriály sú z TMDB. Zadarmo sa tam zaregistruj, skopíruj API kľúč a raz ho sem vlož.|Populární filmy a seriály jsou z TMDB. Zdarma se tam zaregistruj, zkopíruj API klíč a jednou ho sem vlož.
+Trending shows|Populárne seriály|Populární seriály
+Watchlist|Chcem vidieť|Chci vidět
+Where to watch|Kde to pozerať|Kde to sledovat
 Add (%lld)|Pridať (%lld)|Přidat (%lld)
 Add from web page|Pridať zo stránky|Přidat ze stránky
 Add from web page…|Pridať zo stránky…|Přidat ze stránky…

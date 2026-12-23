@@ -7,7 +7,8 @@ import UniformTypeIdentifiers
     var body: some Scene { WindowGroup { RootScreen() } }
 }
 
-enum AppTab: String { case library, downloads, settings }
+enum AppTab: String { case library, discover, downloads, settings }
+struct PageRequest: Identifiable { let id = UUID(); let address: String }
 
 struct RootScreen: View {
     @ObservedObject private var model = DownloadModel.shared
@@ -31,6 +32,7 @@ struct RootScreen: View {
             Tab("Library", systemImage: "film.stack", value: AppTab.library) {
                 LibraryScreen(model: model, path: $libraryPath, openVideo: { importing = true })
             }
+            Tab("Discover", systemImage: "sparkles.tv", value: AppTab.discover) { DiscoverScreen() }
             Tab("Downloads", systemImage: "arrow.down.circle", value: AppTab.downloads) {
                 DownloadsScreen(model: model, importFile: { importing = true }, openBrowser: { browser = true }, openLibrary: { tab = .library })
             }.badge(model.jobs.filter { $0.snapshot.downloading }.count)
@@ -160,8 +162,7 @@ struct DownloadsScreen: View {
     let openLibrary: () -> Void
     @State private var magnet = ""
     @State private var removing: Transfer?
-    @State private var pageImport = false
-    @State private var pageStart = ""
+    @State private var pageImport: PageRequest?
 
     var body: some View {
         NavigationStack {
@@ -188,12 +189,12 @@ struct DownloadsScreen: View {
                 }
             }
             .navigationTitle("Downloads")
-            .sheet(isPresented: $pageImport) { PageImportSheet(model: model, start: pageStart, finished: openLibrary) }
+            .sheet(item: $pageImport) { request in PageImportSheet(model: model, start: request.address, finished: openLibrary) }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button("Browser", systemImage: "safari", action: openBrowser).keyboardShortcut("b")
                     Menu("Add torrent", systemImage: "plus") {
-                        Button("Add from web page…", systemImage: "globe") { pageStart = ""; pageImport = true }
+                        Button("Add from web page…", systemImage: "globe") { pageImport = PageRequest(address: "") }
                         Button("Import .torrent", systemImage: "doc.badge.plus", action: importFile)
                         Button("Paste magnet link", systemImage: "doc.on.clipboard") { model.addMagnet(UIPasteboard.general.string ?? "") }
                     }
@@ -215,9 +216,8 @@ struct DownloadsScreen: View {
     }
     private func add() {
         if !magnet.lowercased().hasPrefix("magnet:"), PageReader.address(magnet) != nil {
-            pageStart = magnet
+            pageImport = PageRequest(address: magnet)
             magnet = ""
-            pageImport = true
         } else if model.addMagnet(magnet) { magnet = "" }
     }
     private func playAction(_ item: Transfer) -> (() -> Void)? {
