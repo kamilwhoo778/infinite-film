@@ -7,8 +7,9 @@ Add to watchlist|Chcem vidieť|Chci vidět
 Data from TMDB, streaming availability from JustWatch.|Údaje z TMDB, dostupnosť v službách z JustWatch.|Údaje z TMDB, dostupnost ve službách z JustWatch.
 Discover|Objavovať|Objevovat
 Free|Zadarmo|Zdarma
-In cinemas|V kinách|V kinech
-Not on any streaming service in your region yet.|Zatiaľ nie je v žiadnej streamovacej službe v tvojej krajine.|Zatím není v žádné streamovací službě ve tvé zemi.
+New on VOD|Novinky na VOD|Novinky na VOD
+Other countries: %lld|Ostatné krajiny: %lld|Ostatní země: %lld
+Not on any streaming service yet.|Zatiaľ nie je v žiadnej streamovacej službe.|Zatím není v žádné streamovací službě.
 On your watchlist|V zozname Chcem vidieť|V seznamu Chci vidět
 Open the offers|Otvoriť ponuky|Otevřít nabídky
 Rent or buy|Požičať alebo kúpiť|Půjčit nebo koupit
