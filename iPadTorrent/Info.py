@@ -1,8 +1,8 @@
 from pathlib import Path
 import plistlib, zipfile, shutil
 
-VERSION = "0.5.0"
-BUILD = "5"
+VERSION = "0.5.1"
+BUILD = "6"
 BUNDLE = "local.kamil.padtorrent"
 
 root = Path("obj/torrent-package")
@@ -124,15 +124,3 @@ info["NSSupportsLiveActivities"] = True
 (app / "Info.plist").write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
 archive(f"PadTorrent-{VERSION}-unsigned.ipa")
 
-# Second copy with entitlements in the signature, for signing with a paid developer account
-# that has the App Group and iCloud key-value storage enabled.
-import subprocess
-Path("obj/app.entitlements").write_bytes(plistlib.dumps({
-    "com.apple.security.application-groups": ["group." + BUNDLE],
-    "com.apple.developer.ubiquity-kvstore-identifier": "$(TeamIdentifierPrefix)" + BUNDLE,
-}))
-Path("obj/widget.entitlements").write_bytes(plistlib.dumps({"com.apple.security.application-groups": ["group." + BUNDLE]}))
-subprocess.run(["codesign", "-f", "-s", "-", str(app / "Frameworks/MobileVLCKit.framework")], check=True)
-subprocess.run(["codesign", "-f", "-s", "-", "--entitlements", "obj/widget.entitlements", str(widget)], check=True)
-subprocess.run(["codesign", "-f", "-s", "-", "--entitlements", "obj/app.entitlements", str(app)], check=True)
-archive(f"PadTorrent-{VERSION}-paid-account.ipa")

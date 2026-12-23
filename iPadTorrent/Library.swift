@@ -16,9 +16,10 @@ struct ParsedTitle: Hashable {
         text = text.replacingOccurrences(of: "[._]+", with: " ", options: .regularExpression)
         text = text.replacingOccurrences(of: "^\\s*(\\[[^\\]]*\\]\\s*)+", with: "", options: .regularExpression)
         var cut = text.endIndex
-        func numbers(_ pattern: String) -> (Range<String.Index>, [Int])? {
+        func numbers(_ pattern: String, last: Bool = false) -> (Range<String.Index>, [Int])? {
             guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
-                  let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                  case let matches = regex.matches(in: text, range: NSRange(text.startIndex..., in: text)),
+                  let match = last ? matches.last : matches.first,
                   let whole = Range(match.range, in: text) else { return nil }
             var values: [Int] = []
             for group in 1..<match.numberOfRanges {
@@ -31,7 +32,7 @@ struct ParsedTitle: Hashable {
             episode = values[1]
             cut = min(cut, range.lowerBound)
         }
-        if let (range, values) = numbers("(?<=\\S)\\s*[\\(\\[]?\\b((?:19|20)\\d{2})\\b(?!p)"), let value = values.first {
+        if let (range, values) = numbers("(?<=\\S)\\s*[\\(\\[]?\\b((?:19|20)\\d{2})\\b(?!p)", last: true), let value = values.first {
             year = value
             cut = min(cut, range.lowerBound)
         }
