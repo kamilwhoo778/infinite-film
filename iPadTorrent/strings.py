@@ -5,6 +5,30 @@ Add|Pridať|Přidat
 Add a torrent in Downloads. Its videos appear here right away and you can watch them while they download.|Pridaj torrent v Sťahovaní. Videá sa tu objavia hneď a môžeš ich pozerať už počas sťahovania.|Přidej torrent ve Stahování. Videa se tu objeví hned a můžeš je sledovat už během stahování.
 Add to watchlist|Chcem vidieť|Chci vidět
 Data from TMDB, streaming availability from JustWatch.|Údaje z TMDB, dostupnosť v službách z JustWatch.|Údaje z TMDB, dostupnost ve službách z JustWatch.
+Picture|Obraz|Obraz
+Original|Originál|Originál
+Vivid|Živý|Živý
+Pop|Pop|Pop
+Cinema|Kino|Kino
+Warm|Teplý|Teplý
+Cool|Studený|Studený
+Night|Nočný|Noční
+Noir|Noir|Noir
+Custom|Vlastný|Vlastní
+The picture as it was made|Obraz tak, ako bol natočený|Obraz tak, jak byl natočen
+Slightly richer colors|O niečo sýtejšie farby|O něco sytější barvy
+Strong colors and contrast|Výrazné farby a kontrast|Výrazné barvy a kontrast
+Deeper shadows, softer colors|Hlbšie tiene, jemnejšie farby|Hlubší stíny, jemnější barvy
+Golden, cozy tone|Zlatistý, útulný tón|Zlatavý, útulný tón
+Clean, bluish tone|Čistý, modrastý tón|Čistý, namodralý tón
+Darker and warmer for evenings|Tmavší a teplejší na večer|Tmavší a teplejší na večer
+Black and white|Čiernobiely|Černobílý
+Your own settings|Tvoje vlastné nastavenie|Tvoje vlastní nastavení
+Colors|Farby|Barvy
+Contrast|Kontrast|Kontrast
+Brightness|Jas|Jas
+Temperature|Teplota|Teplota
+Reset|Obnoviť pôvodné|Obnovit původní
 Discover|Objavovať|Objevovat
 Free|Zadarmo|Zdarma
 New on VOD|Novinky na VOD|Novinky na VOD

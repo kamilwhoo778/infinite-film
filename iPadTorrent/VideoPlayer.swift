@@ -460,7 +460,7 @@ struct VideoPlayerScreen: View {
         GeometryReader { area in
             ZStack {
                 Color.black.ignoresSafeArea()
-                VideoSurface(player: session.player).ignoresSafeArea()
+                VideoSurface(player: session.player).modifier(ColorLookModifier()).ignoresSafeArea()
                 Color.clear.contentShape(Rectangle()).ignoresSafeArea()
                     .gesture(taps(area.size))
                     .simultaneousGesture(drags(area.size))
@@ -634,6 +634,7 @@ struct VideoPlayerScreen: View {
                     Button(action: openNative) { icon("pip.enter") }.accessibilityLabel("Picture in Picture and AirPlay")
                 }
                 Button { session.toggleFill(size) } label: { icon(session.filling ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel("Fill the screen")
+                colorMenu
                 speedMenu
                 audioMenu
                 subtitleMenu
@@ -700,6 +701,11 @@ struct VideoPlayerScreen: View {
     private func leavePanel(_ action: @escaping () -> Void) {
         panel = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: action)
+    }
+    private var colorMenu: some View {
+        Button { panel = .color } label: { icon("camera.filters") }
+            .accessibilityLabel("Picture")
+            .popover(isPresented: showing(.color)) { ColorPanel() }
     }
     private var speedMenu: some View {
         Button { panel = .speed } label: { icon("speedometer") }

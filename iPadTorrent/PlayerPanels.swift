@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum PlayerPanel { case subtitles, audio, speed }
+enum PlayerPanel { case subtitles, audio, speed, color }
 
 /// A VLC track name such as "SDH - [Czech]" split into a language in the user's own language and a note.
 struct TrackLabel {
