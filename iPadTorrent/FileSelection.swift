@@ -59,7 +59,6 @@ struct FileSelectionSheet: View {
     let title: String
     let files: [TorrentFile]
     let onConfirm: (Set<Int>) -> Void
-    let onWatch: ((Set<Int>) -> Void)?
     let onCancel: () -> Void
     @State private var chosen: Set<Int>
     @State private var expanded: Set<String>
@@ -67,11 +66,10 @@ struct FileSelectionSheet: View {
     private let nodes: [FileNode]
     private let sizes: [Int: Int64]
 
-    init(title: String, files: [TorrentFile], initial: Set<Int>, onConfirm: @escaping (Set<Int>) -> Void, onWatch: ((Set<Int>) -> Void)? = nil, onCancel: @escaping () -> Void) {
+    init(title: String, files: [TorrentFile], initial: Set<Int>, onConfirm: @escaping (Set<Int>) -> Void, onCancel: @escaping () -> Void) {
         self.title = title
         self.files = files
         self.onConfirm = onConfirm
-        self.onWatch = onWatch
         self.onCancel = onCancel
         let valid = Set(files.map(\.Index))
         _chosen = State(initialValue: initial.intersection(valid))
@@ -129,11 +127,6 @@ struct FileSelectionSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel) }
-                if let onWatch {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Watch now", systemImage: "play.fill") { onWatch(chosen) }.labelStyle(.titleAndIcon).disabled(chosen.isEmpty)
-                    }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Download") { onConfirm(chosen) }.disabled(chosen.isEmpty).bold()
                 }

@@ -261,8 +261,12 @@ struct SelectionSheetHost: View {
     var body: some View {
         if let item = model.jobs.first(where: { $0.id == id }), let files = item.files, !files.isEmpty {
             FileSelectionSheet(title: item.title, files: files, initial: Set(item.selection ?? files.map(\.Index)),
-                               onConfirm: { model.applySelection(id, $0); dismiss() },
-                               onWatch: item.snapshot.Phase == "select" ? watch(item) : nil,
+                               onConfirm: { chosen in
+                                   // Download only downloads. Playback starts only from a Play or Watch now button.
+                                   model.cancelPreparing()
+                                   model.applySelection(id, chosen)
+                                   dismiss()
+                               },
                                onCancel: { dismiss() })
         } else {
             NavigationStack {
@@ -271,18 +275,6 @@ struct SelectionSheetHost: View {
                     Text("Loading the file list…").foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).toolbar { Button("Close") { dismiss() } }
             }.onAppear { model.refreshFiles(id) }
-        }
-    }
-    private func watch(_ item: Transfer) -> ((Set<Int>) -> Void)? {
-        guard !model.media(of: item).isEmpty else { return nil }
-        return { chosen in
-            let candidates = model.media(of: item).filter { chosen.isEmpty || chosen.contains($0.index) }
-            let pick = candidates.filter(\.isEpisode).min { $0.order < $1.order } ?? candidates.max { $0.length < $1.length } ?? model.mainVideo(item)
-            if !chosen.isEmpty { model.applySelection(id, chosen) }
-            dismiss()
-            guard let pick else { return }
-            // The player can only appear once this sheet is gone.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { model.play(pick) }
         }
     }
 }
