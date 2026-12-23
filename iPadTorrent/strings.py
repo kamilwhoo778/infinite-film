@@ -3,6 +3,18 @@ RAW = """
 Active downloads: %lld|Súčasné sťahovania: %lld|Současná stahování: %lld
 Add|Pridať|Přidat
 Add a torrent in Downloads. Its videos appear here right away and you can watch them while they download.|Pridaj torrent v Sťahovaní. Videá sa tu objavia hneď a môžeš ich pozerať už počas sťahovania.|Přidej torrent ve Stahování. Videa se tu objeví hned a můžeš je sledovat už během stahování.
+Add (%lld)|Pridať (%lld)|Přidat (%lld)
+Add from web page|Pridať zo stránky|Přidat ze stránky
+Add from web page…|Pridať zo stránky…|Přidat ze stránky…
+Enter a valid web address.|Zadaj platnú adresu stránky.|Zadej platnou adresu stránky.
+Find|Nájsť|Najít
+Found: %lld|Nájdené: %lld|Nalezeno: %lld
+Magnet link or web page|Magnet odkaz alebo adresa stránky|Magnet odkaz nebo adresa stránky
+No magnet links on this page. Try the page of one specific torrent, or open it in the browser.|Na tejto stránke nie sú žiadne magnety. Skús stránku konkrétneho torrentu alebo ju otvor v prehliadači.|Na této stránce nejsou žádné magnety. Zkus stránku konkrétního torrentu nebo ji otevři v prohlížeči.
+Nothing was added. These torrents may already be in your list.|Nič sa nepridalo. Tieto torrenty už možno máš v zozname.|Nic se nepřidalo. Tyto torrenty už možná máš v seznamu.
+PadTorrent reads this one page and lists the magnet links and .torrent files on it.|PadTorrent prečíta túto jednu stránku a ukáže magnety a .torrent súbory, ktoré na nej sú.|PadTorrent přečte tuto jednu stránku a ukáže magnety a .torrent soubory, které na ní jsou.
+Recent pages|Posledné stránky|Poslední stránky
+Web page address|Adresa stránky|Adresa stránky
 Add magnet link|Pridať magnet odkaz|Přidat magnet odkaz
 Add torrent|Pridať torrent|Přidat torrent
 Adds a magnet link to PadTorrent.|Pridá magnet odkaz do PadTorrentu.|Přidá magnet odkaz do PadTorrentu.

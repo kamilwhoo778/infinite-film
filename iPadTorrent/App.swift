@@ -32,7 +32,7 @@ struct RootScreen: View {
                 LibraryScreen(model: model, path: $libraryPath, openVideo: { importing = true })
             }
             Tab("Downloads", systemImage: "arrow.down.circle", value: AppTab.downloads) {
-                DownloadsScreen(model: model, importFile: { importing = true }, openBrowser: { browser = true })
+                DownloadsScreen(model: model, importFile: { importing = true }, openBrowser: { browser = true }, openLibrary: { tab = .library })
             }.badge(model.jobs.filter { $0.snapshot.downloading }.count)
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsScreen(model: model) }
         }
@@ -157,8 +157,11 @@ struct DownloadsScreen: View {
     @ObservedObject var model: DownloadModel
     let importFile: () -> Void
     let openBrowser: () -> Void
+    let openLibrary: () -> Void
     @State private var magnet = ""
     @State private var removing: Transfer?
+    @State private var pageImport = false
+    @State private var pageStart = ""
 
     var body: some View {
         NavigationStack {
@@ -170,7 +173,7 @@ struct DownloadsScreen: View {
                         Label(bytes(speed(\.Up)) + "/s", systemImage: "arrow.up").accessibilityLabel("Upload speed")
                     }.font(.headline.monospacedDigit()).foregroundStyle(.teal)
                     HStack {
-                        TextField("Paste a magnet link", text: $magnet).textInputAutocapitalization(.never).autocorrectionDisabled().onSubmit(add)
+                        TextField("Magnet link or web page", text: $magnet).textInputAutocapitalization(.never).autocorrectionDisabled().onSubmit(add)
                         Button("Add", action: add).disabled(magnet.isEmpty)
                     }
                     Picker("Show", selection: $model.filtering) {
@@ -185,10 +188,12 @@ struct DownloadsScreen: View {
                 }
             }
             .navigationTitle("Downloads")
+            .sheet(isPresented: $pageImport) { PageImportSheet(model: model, start: pageStart, finished: openLibrary) }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button("Browser", systemImage: "safari", action: openBrowser).keyboardShortcut("b")
                     Menu("Add torrent", systemImage: "plus") {
+                        Button("Add from web page…", systemImage: "globe") { pageStart = ""; pageImport = true }
                         Button("Import .torrent", systemImage: "doc.badge.plus", action: importFile)
                         Button("Paste magnet link", systemImage: "doc.on.clipboard") { model.addMagnet(UIPasteboard.general.string ?? "") }
                     }
@@ -208,7 +213,13 @@ struct DownloadsScreen: View {
         for job in model.jobs { sum += job.snapshot[keyPath: path] }
         return sum
     }
-    private func add() { if model.addMagnet(magnet) { magnet = "" } }
+    private func add() {
+        if !magnet.lowercased().hasPrefix("magnet:"), PageReader.address(magnet) != nil {
+            pageStart = magnet
+            magnet = ""
+            pageImport = true
+        } else if model.addMagnet(magnet) { magnet = "" }
+    }
     private func playAction(_ item: Transfer) -> (() -> Void)? {
         guard let video = model.mainVideo(item) else { return nil }
         return { model.play(video) }

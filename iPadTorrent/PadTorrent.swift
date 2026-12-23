@@ -291,9 +291,23 @@ enum Engine {
             append(Transfer(source:data.base64EncodedString(),magnet:false,label:name ?? url.lastPathComponent))
         }catch{banner=error.localizedDescription}
     }
+    /// Torrents from a web page go straight to the library. Files are chosen there, without a sheet for each one.
+    func addFromPage(magnet:String)->Bool{
+        let title=URLComponents(string:magnet)?.queryItems?.first(where:{$0.name=="dn"})?.value ?? "Magnet link"
+        return addQuietly(Transfer(source:magnet,magnet:true,label:title))
+    }
+    func addFromPage(torrent:Data,name:String)->Bool{
+        guard torrent.count<=4*1024*1024 else{return false}
+        return addQuietly(Transfer(source:torrent.base64EncodedString(),magnet:false,label:name))
+    }
+    private func addQuietly(_ item:Transfer)->Bool{
+        guard jobs.count<30,!jobs.contains(where:{$0.source==item.source}) else{return false}
+        prompted.insert(item.id)
+        return append(item)
+    }
     func schedule(force:String?=nil){
         let limit=min(4,max(1,maxActive))
-        var slots=limit-jobs.filter{$0.snapshot.active && $0.snapshot.Phase != "seeding"}.count
+        var slots=limit-jobs.filter{$0.snapshot.active && $0.snapshot.Phase != "seeding" && $0.snapshot.Phase != "select"}.count
         let up=Int32(clamping:upload),down=Int32(clamping:download),base=root.path,shouldSeed=seed
         for i in jobs.indices.reversed() where (slots>0 || jobs[i].id==force) && jobs[i].snapshot.Phase=="queued" && !changing.contains(jobs[i].id) {
             let item=jobs[i],id=item.id
