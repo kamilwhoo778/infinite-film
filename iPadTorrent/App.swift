@@ -307,9 +307,12 @@ struct TransferRow: View {
             if choose != nil || play != nil {
                 HStack(spacing: 12) {
                     if let play {
-                        Button(action: play) { Label(ready ? "Play" : "Watch now", systemImage: "play.fill") }.buttonStyle(.borderedProminent)
+                        Button(action: play) {
+                            // A Label inside a List tints its icon with the accent color, which hides it on this button.
+                            HStack(spacing: 7) { Image(systemName: "play.fill"); Text(ready ? "Play" : "Watch now") }.foregroundStyle(.white)
+                        }.buttonStyle(.borderedProminent)
                     }
-                    if let choose { Button(action: choose) { Label("Choose files", systemImage: "checklist") }.buttonStyle(.bordered).tint(.orange) }
+                    if let choose { Button(action: choose) { HStack(spacing: 7) { Image(systemName: "checklist"); Text("Choose files") }.foregroundStyle(.orange) }.buttonStyle(.bordered).tint(.orange) }
                 }.controlSize(.small)
             }
             if !s.Message.isEmpty { Text(LocalizedStringKey(s.Message)).font(.caption).foregroundStyle(.orange) }
