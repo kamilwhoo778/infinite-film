@@ -10,7 +10,7 @@ export default defineConfig({
       manifest: {
         name: "Infinite Film",
         short_name: "Film",
-        theme_color: "#f3efe6",
+        theme_color: "#fbfbfd",
         icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
       },
       workbox: {

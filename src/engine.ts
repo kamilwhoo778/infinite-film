@@ -55,6 +55,41 @@ const variants = [
   ["Sable", "Cinder", "Nocte", "Slate", "Ferrum"],
   ["Talus", "Lyra", "Orionne", "Vireo", "Calyx"],
 ];
+/** What each family is, in plain words. Shown under the print. */
+export const families = [
+  {
+    kind: "Portrait colour",
+    text: "Warm, forgiving colour negative. Soft contrast, golden highlights and gentle skin tones.",
+    swatch: ["#f6c28b", "#d9825b", "#5b6f8a"],
+  },
+  {
+    kind: "Slide film",
+    text: "Crisp and cool, like projected slides. Deep blues, punchy contrast and clean whites.",
+    swatch: ["#cfe6f2", "#3d7fb8", "#14213d"],
+  },
+  {
+    kind: "Cinema stock",
+    text: "Muted motion-picture colour. Teal shadows, amber highlights and a quiet palette.",
+    swatch: ["#e8c38e", "#6f8f8a", "#1f3a3d"],
+  },
+  {
+    kind: "Faded print",
+    text: "An old print found in a drawer. Lifted blacks, creamy tones and sun-bleached colour.",
+    swatch: ["#f3e3c7", "#d6a99a", "#8a9aa3"],
+  },
+  {
+    kind: "Black & white",
+    text: "Classic silver gelatin. Deep blacks, bright whites and honest, visible grain.",
+    swatch: ["#f2f2f2", "#8c8c8c", "#1a1a1a"],
+  },
+  {
+    kind: "Golden hour",
+    text: "Vivid travel colour. Blue shadows, glowing light and rich, saturated tones.",
+    swatch: ["#ffd27a", "#f0753a", "#2b4c8c"],
+  },
+] as const;
+/** Film shoulder strength per family: how gently highlights roll off. */
+const shoulders = [0.8, 0.45, 0.7, 0.9, 0.55, 0.65];
 export const frames = ["clean", "35mm", "120", "instant"] as const;
 export function generator(seed: number) {
   return () => {
@@ -97,6 +132,24 @@ export function develop(seed: number) {
     burn: random() < 0.18 ? between(0.25, 0.58) : 0,
     spot: random(),
     code: seed.toString(36).padStart(6, "0"),
+    shoulder: shoulders[family],
   };
+}
+/** Plain-language description of a generated look. */
+export function describe(look: ReturnType<typeof develop>) {
+  const family = families[look.family];
+  const tags = [
+    "ISO " + look.iso,
+    look.iso >= 1600
+      ? "Heavy grain"
+      : look.iso >= 400
+        ? "Visible grain"
+        : "Fine grain",
+  ];
+  if (look.halo > 0.15) tags.push("Halation glow");
+  if (look.leak) tags.push("Light leak");
+  if (look.burn) tags.push("Edge burn");
+  if (look.toe > 0.06) tags.push("Lifted blacks");
+  return { kind: family.kind, text: family.text, tags };
 }
 export type Look = ReturnType<typeof develop>;
