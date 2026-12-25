@@ -11,7 +11,7 @@ varying vec2 v;
 uniform sampler2D photo, border;
 uniform vec2 ratio, offset, span;
 uniform vec3 shadows, highlights;
-uniform float warmth,contrast,saturation,toe,power,grain,size,halo,vignette,leak,side,burn,spot,salt,strength;
+uniform float warmth,contrast,saturation,toe,power,grain,size,halo,vignette,leak,side,burn,spot,salt,strength,shoulder,jitter;
 
 uniform vec2 cropStart,cropSize;
 vec4 samplePhoto(vec2 p){return texture2D(photo,(vec2(p.x,1.-p.y)-cropStart)/cropSize);}
@@ -43,10 +43,16 @@ void main(){
  }
  vec3 c=mix(raw,nearLight,.035+.28*radius*radius);
  float y=lum(c);
- c=mix(vec3(y),c,saturation);
+ // Film holds colour in the shadows and mids, and bleaches it in the highlights.
+ float sat=saturation*(1.+.18*(1.-y))*(1.-.32*smoothstep(.62,1.,y));
+ c=mix(vec3(y),c,sat);
  c*=vec3(1.+warmth,1.+warmth*.16,1.-warmth);
  c=pow(clamp(c,0.,1.),vec3(power));
  c+=contrast*c*(1.-c)*(2.*c-1.);
+ // Soft highlight shoulder instead of a digital clip.
+ float knee=1.-.32*shoulder;
+ vec3 over=clamp(c-knee,0.,1.-knee);
+ c=min(c,vec3(knee))+over-over*over*.2/(1.-knee);
  c=c*(.975-toe)+toe;
  c+=shadows*pow(1.-y,2.)+highlights*y*y;
  c+=vec3(1.,.276,.066)*halo*(glow/12.)*(1.-smoothstep(.65,1.,y));
@@ -56,7 +62,7 @@ void main(){
  float flare=leak*exp(-max(0.,d)*9.-5.*pow(abs(edge.y-spot),2.));
  float flame=burn*(1.-smoothstep(-.02,.16,d+.049*sin(edge.y*5.2+spot*8.)));
  c+=vec3(1.,.24,.058)*flare+vec3(1.,.37,.13)*flame+vec3(.68,.53,.2)*flame*flame;
- vec2 coord=uv*ratio*1350./size+salt;
+ vec2 coord=uv*ratio*1350./size+salt+jitter;
  vec3 n=noise(coord)+noise(coord*1.87+74.)*.53;
  float density=.23+.77*4.*y*(1.-y);
  c+=grain*density*mix(vec3(n.g),n,.43);

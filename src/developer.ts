@@ -61,7 +61,10 @@ export class Developer {
       target(small.width, small.height),
     ];
   }
-  static async load(file: File, max: number) {
+  /** Shader inputs for the current look, reused for every video frame. */
+  params: Record<string, unknown> = {};
+  exportTarget?: WebGLRenderTarget;
+  static async load(file: File | ImageBitmap, max: number) {
     const original = await createImageBitmap(file, {
       imageOrientation: "from-image",
     });
@@ -80,7 +83,53 @@ export class Developer {
     this.paperTexture?.dispose();
     this.lastPaper?.dispose();
     this.border?.dispose();
+    this.exportTarget?.dispose();
     this.layers.forEach((layer) => layer.dispose());
+  }
+  /** Swaps in the next video frame and re-bakes the current look on it. */
+  update(renderer: WebGLRenderer, frame: ImageBitmap, jitter: number) {
+    const previous = this.preview.image as ImageBitmap;
+    this.preview.image = frame;
+    this.preview.needsUpdate = true;
+    previous.close();
+    this.expose(renderer, this.layers[0], this.preview, {
+      ...this.params,
+      jitter,
+    });
+  }
+  /** Renders one full-size video frame for export, top row first. */
+  async renderFrame(
+    renderer: WebGLRenderer,
+    frame: ImageBitmap,
+    strength: number,
+    jitter: number,
+  ) {
+    const { width: w, height: h } = frame;
+    this.exportTarget ??= target(w, h);
+    this.exportTarget.setSize(w, h);
+    const t = texture(frame);
+    try {
+      this.expose(renderer, this.exportTarget, t, {
+        ...this.params,
+        jitter,
+        strength,
+        offset: [0, 1],
+        span: [1, -1],
+      });
+      const pixels = new Uint8ClampedArray(w * h * 4);
+      await renderer.readRenderTargetPixelsAsync(
+        this.exportTarget,
+        0,
+        0,
+        w,
+        h,
+        pixels,
+      );
+      return new ImageData(pixels, w, h);
+    } finally {
+      t.dispose();
+      frame.close();
+    }
   }
   private expose(
     renderer: WebGLRenderer,
@@ -111,7 +160,7 @@ export class Developer {
       this.source.height,
     );
     this.layers.reverse();
-    this.expose(renderer, this.layers[0], this.preview, {
+    this.params = {
       ...l,
       border: this.border,
       power: l.gamma,
@@ -123,7 +172,9 @@ export class Developer {
       span: [1, 1],
       cropStart: [0, 0],
       cropSize: [1, 1],
-    });
+      jitter: 0,
+    };
+    this.expose(renderer, this.layers[0], this.preview, this.params);
   }
   async save(renderer: WebGLRenderer, strength: number) {
     const { width: w, height: h } = this.source;

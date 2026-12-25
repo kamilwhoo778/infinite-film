@@ -107,28 +107,37 @@
   .account,
   .dismiss {
     position: absolute;
-    right: clamp(16px, 4vw, 48px);
+    right: clamp(8px, 3vw, 40px);
+  }
+  .account {
+    bottom: 4px;
+    padding: 0 8px;
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 500;
   }
   .account:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
+    opacity: 0.7;
   }
   dialog {
     position: fixed;
     inset: 0;
     margin: auto;
-    background: var(--paper);
+    background: var(--card);
     color: var(--ink);
     border: 0;
-    border-radius: 20px;
-    padding: 32px;
+    border-radius: 28px;
+    box-shadow: var(--shadow);
+    padding: 28px 24px 24px;
     width: min(400px, 92vw);
     max-height: 92svh;
     overflow-y: auto;
     text-align: left;
   }
   dialog::backdrop {
-    background: #12100e70;
+    background: rgb(0 0 0 / 0.4);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
   .dismiss {
     top: 8px;
@@ -142,7 +151,7 @@
     gap: 6px;
   }
   .heart {
-    fill: var(--accent);
+    fill: var(--heart);
   }
   .count {
     margin-right: 4px;
@@ -156,8 +165,9 @@
     letter-spacing: -0.7px;
   }
   h2 {
-    font-size: 24px;
-    margin: 0 40px 16px 0;
+    font-size: 28px;
+    font-weight: 700;
+    margin: 0 40px 12px 0;
   }
   .small {
     font-size: 13px;
@@ -183,11 +193,12 @@
   li {
     display: flex;
     align-items: stretch;
-    border: 1px solid var(--rule);
-    border-radius: 12px;
+    background: var(--chip);
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 2px transparent;
   }
   li.active {
-    border-color: var(--accent);
+    box-shadow: inset 0 0 0 2px var(--accent);
   }
   .use {
     flex: 1;

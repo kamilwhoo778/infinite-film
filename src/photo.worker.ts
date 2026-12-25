@@ -12,7 +12,7 @@ import {
 } from "three";
 import { cartridge } from "./canister";
 import { Developer } from "./developer";
-import { develop, type Look } from "./engine";
+import { describe, develop, type Look } from "./engine";
 import { vertex, surface } from "./shaders";
 
 let renderer: WebGLRenderer;
@@ -115,6 +115,9 @@ const out = (t: number) => 1 - (1 - clamp(t)) ** 3;
 const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
 let seed = crypto.getRandomValues(new Uint32Array(1))[0];
 let framePreference: boolean | undefined;
+/** Grain offset that moves with every video frame, so the grain dances. */
+let jitter = 0,
+  exporting = false;
 function advance(first = false, fixed?: number) {
   if (!film) return;
   const prev = look;
@@ -135,6 +138,7 @@ function advance(first = false, fixed?: number) {
     type: "ready",
     first,
     name: look.name + " " + look.iso,
+    about: describe(look),
     code: look.code,
     seed: look.seed,
     width: film.source.width,
@@ -362,21 +366,26 @@ onmessage = async ({ data: d }) => {
         request();
         break;
       case "load": {
-        if (locked) return;
+        if (locked || exporting) {
+          d.bitmap?.close();
+          return;
+        }
         locked = true;
         try {
           const next = await Developer.load(
-            d.file,
-            flat
-              ? 1120
-              : Math.min(
-                  2048,
-                  Math.max(
-                    1200,
-                    renderer.domElement.width,
-                    renderer.domElement.height,
+            d.bitmap ?? d.file,
+            d.bitmap
+              ? 960
+              : flat
+                ? 1120
+                : Math.min(
+                    2048,
+                    Math.max(
+                      1200,
+                      renderer.domElement.width,
+                      renderer.domElement.height,
+                    ),
                   ),
-                ),
           );
           film?.dispose();
           film = next;
@@ -385,6 +394,42 @@ onmessage = async ({ data: d }) => {
           locked = false;
           request();
         }
+        break;
+      }
+      case "frame":
+        // Live video preview: bake the current look on the newest frame.
+        if (film && !locked) {
+          jitter = (jitter + 37.13) % 997;
+          film.update(renderer, d.bitmap, jitter);
+          request();
+        } else d.bitmap.close();
+        self.postMessage({ type: "frameDone" });
+        break;
+      case "exportStart":
+        exporting = locked = true;
+        break;
+      case "exportEnd":
+        exporting = locked = false;
+        request();
+        break;
+      case "exportFrame": {
+        if (!film) {
+          d.bitmap.close();
+          break;
+        }
+        jitter = (jitter + 37.13) % 997;
+        const image = await film.renderFrame(
+          renderer,
+          d.bitmap,
+          amount,
+          jitter,
+        );
+        self.postMessage(
+          { type: "exported", image },
+          {
+            transfer: [image.data.buffer],
+          },
+        );
         break;
       }
       case "roll":

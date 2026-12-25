@@ -1,12 +1,16 @@
 # Infinite Film
 
-Drop a photo or choose Try a sample, then tap the print to roll again, adjust opacity and save. Space or Enter rolls a new look. S saves. Drop or paste another photo to replace the current one. The included WebP sample comes from the original project and works offline. Choose My photo to replace it. On touch devices you can also reload to return to the file picker. Photo processing and Save work locally, including offline. Reloading clears the photo.
+Pick Photo or Video on the start screen. Drop a file or choose Try a sample, then tap the print or New film to roll again, adjust Strength and save. Each look shows its film family, a short description and tags for grain, glow, light leaks and edge burns. Space or Enter rolls a new look. S saves. Drop or paste another photo to replace the current one. The included WebP sample comes from the original project and works offline. Choose My photo to replace it. On touch devices you can also reload to return to the file picker. Photo processing and Save work locally, including offline. Reloading clears the photo.
 
 ## Run and deploy
 
 Use Node 22.12+ or 24. Run `npm ci` and `npm run dev`. Use `npm test` for generator tests, `npm run lint` for ESLint and `npm run build` for strict Svelte/TypeScript checks and the static build. Serve the result with `npx vite preview`.
 
 Cloudflare Pages uses the project root, build command `npm run build` and output directory `dist`. Alternatively upload the contents of dist directly. Test offline on HTTPS or localhost after the service worker finishes installing. Use a current browser with WebGL2 and worker OffscreenCanvas. File format support depends on native decoding.
+
+## Video
+
+Choose Video, or drop or paste any video file. The film look plays live on the clip, with grain that moves from frame to frame. Export plays the clip once in real time, runs every frame through the look at up to 1280 px on the long edge and records it with the original sound. Chrome and Safari save MP4 where supported, other browsers save WebM. Video skips the film border. Export needs MediaRecorder and canvas capture; without them the preview still works and Export is disabled.
 
 ## Saved looks
 
