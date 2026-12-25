@@ -184,7 +184,8 @@ function draw(now: number) {
   if (Math.abs(amount - opacity) < 0.001) opacity = amount;
   const sway = flat ? 0 : Math.sin(time * 0.43);
   windowLight.position.x = -4 + sway * 0.68;
-  can.visible = !film || (!flat && loading && t < 0.77);
+  // The canister is no longer shown; the photo is the presentation.
+  can.visible = false;
   const k = Math.min(1.09, width / 6.92);
   can.scale.setScalar(k);
   can.position.set(
@@ -203,7 +204,7 @@ function draw(now: number) {
     shade.scale.set(5.45 * k, 0.78 * k, 1);
     shade.position.set(-0.42 * k, -2.62 * k, -2);
     shade.material.uniforms.kind.value = 0;
-    shade.material.uniforms.opacity.value = 1;
+    shade.material.uniforms.opacity.value = 0;
   } else {
     const layout = film.layout();
     const { width: w, height: h } = fit(width, height, layout.aspect);

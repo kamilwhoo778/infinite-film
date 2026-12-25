@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fit, paper } from "./layout";
-  import { families, type Look } from "./engine";
+  import type { Look } from "./engine";
   import {
     canRecord,
     closeVideo,
@@ -26,8 +26,6 @@
     fatal = $state(false),
     current = $state<number>();
   let pending: File | undefined;
-  /** What the landing page offers to open: a photo or a video. */
-  let medium = $state<"photo" | "video">("photo");
   let about = $state<{ kind: string; text: string; tags: string[] }>();
   let code = "";
   /** The open video, its live preview and the export progress (0–1). */
@@ -46,7 +44,8 @@
   let queued: Favorite | undefined;
   const hearted = $derived(isSaved(current));
   let sample = $state(false),
-    loadingSample = false;
+    loadingSample = false,
+    touched = false;
   async function trySample() {
     if (busy || fatal) return;
     busy = "Loading…";
@@ -61,7 +60,7 @@
       load(photo, true);
     } catch {
       busy = "";
-      error = "Sample unavailable. Choose a photo from this device.";
+      error = "";
     }
   }
   let negative:
@@ -82,22 +81,6 @@
     toast = message;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => (toast = ""), 2200);
-  }
-  /** Fades sections in as they scroll into view. */
-  function reveal(node: HTMLElement) {
-    if (motion.matches || !("IntersectionObserver" in window)) return;
-    node.classList.add("hidden");
-    const observer = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((e) => {
-          if (!e.isIntersecting) return;
-          node.classList.remove("hidden");
-          observer.disconnect();
-        }),
-      { threshold: 0.15 },
-    );
-    observer.observe(node);
-    return { destroy: () => observer.disconnect() };
   }
   const lowPower = matchMedia("(update: slow)");
   const system = navigator as Navigator & {
@@ -239,17 +222,35 @@
             pending = undefined;
             busy = "";
             load(file, loadingSample);
-          }
+          } else trySample();
         } catch {
           fail();
         }
       }),
     );
+    // The sample keeps developing new films until the visitor takes over.
+    const autoplay = setInterval(() => {
+      if (
+        sample &&
+        !touched &&
+        !busy &&
+        !motion.matches &&
+        !document.hidden &&
+        !document.querySelector("dialog[open]")
+      )
+        send("roll");
+    }, 3200);
+    const takeOver = () => (touched = true);
+    window.addEventListener("pointerdown", takeOver, { once: true });
+    window.addEventListener("keydown", takeOver, { once: true });
     window.addEventListener("deviceorientation", orient);
     motion.addEventListener("change", resize);
     lowPower.addEventListener("change", resize);
     return () => {
       cancelAnimationFrame(start);
+      clearInterval(autoplay);
+      window.removeEventListener("pointerdown", takeOver);
+      window.removeEventListener("keydown", takeOver);
       observer.disconnect();
       worker?.terminate();
       stopVideo();
@@ -307,7 +308,6 @@
     }
   }
   function choose(kind: "photo" | "video") {
-    medium = kind;
     picker.accept = kind === "video" ? "video/*" : "image/*,.heic,.heif";
     picker.click();
   }
@@ -372,6 +372,14 @@
       opacity: amount,
       frame: frameEnabled,
     });
+  }
+  let comparing = $state(false);
+  /** While held, shows the untouched photo for a before and after. */
+  function compare(on: boolean) {
+    if (comparing === on || !stock) return;
+    comparing = on;
+    if (on) tap();
+    send("opacity", { value: on ? 0 : amount });
   }
   function roll() {
     if (busy || fatal) return;
@@ -453,7 +461,7 @@
     }
   }}
 />
-<main class:loaded={!!stock} class:dragging>
+<main class:loaded={!!stock && !sample} class:dragging>
   <input
     type="file"
     hidden
@@ -465,25 +473,7 @@
     }}
   />
   <header class="bar">
-    {#if !stock}
-      <h1 class="brand">
-        <svg aria-hidden="true" width="30" height="19" viewBox="0 0 42 26">
-          <defs>
-            <linearGradient id="loop" x1="0" x2="1">
-              <stop offset="0" stop-color="#ff9f0a" />
-              <stop offset=".5" stop-color="#ff375f" />
-              <stop offset="1" stop-color="#bf5af2" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M21 13C-3 -21 -3 47 21 13S45 47 21 13"
-            fill="none"
-            stroke="url(#loop)"
-            stroke-width="4.3"
-          />
-        </svg>Infinite Film
-      </h1>
-    {:else}
+    {#if stock && !sample}
       <button
         class="back"
         disabled={fatal || !!busy}
@@ -506,79 +496,52 @@
         >
           <path d="M15 5l-7 7 7 7" />
         </svg>
-        <span>{sample ? "My photo" : "New"}</span>
+        <span>New</span>
       </button>
-      {#key stock}
-        <h1
-          class="title"
-          aria-live="polite"
-          in:fly={{ y: 6, duration: ms(360), easing: cubicOut }}
-        >
-          {stock}
-        </h1>
-      {/key}
     {/if}
+    <h1 class="brand">
+      <svg aria-hidden="true" width="30" height="19" viewBox="0 0 42 26">
+        <defs>
+          <linearGradient id="loop" x1="0" x2="1">
+            <stop offset="0" stop-color="#ff9f0a" />
+            <stop offset=".5" stop-color="#ff375f" />
+            <stop offset="1" stop-color="#bf5af2" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M21 13C-3 -21 -3 47 21 13S45 47 21 13"
+          fill="none"
+          stroke="url(#loop)"
+          stroke-width="4.3"
+        />
+      </svg>Infinite Film
+    </h1>
     <Saved {current} onuse={use} />
   </header>
   <div class="studio">
-    {#if !stock}
+    {#if !stock || sample}
       <section class="hero" aria-labelledby="intro-title">
-        <p class="eyebrow">Tap. New film. Forever.</p>
-        <h2 id="intro-title">Infinite film.</h2>
+        <h2 id="intro-title">A new film. Every tap.</h2>
         <p class="lede">
-          Every tap develops a new film look on your photo or video. Real grain,
-          glowing highlights, light leaks. Never the same roll twice.
+          Real grain, glow and light leaks on your photos and videos. Billions
+          of looks, never the same twice.
         </p>
-        <div class="segmented" role="radiogroup" aria-label="What to film">
-          <button
-            role="radio"
-            aria-checked={medium === "photo"}
-            onclick={() => (medium = "photo")}
-          >
-            Photo
-          </button>
-          <button
-            role="radio"
-            aria-checked={medium === "video"}
-            onclick={() => (medium = "video")}
-          >
-            Video
-          </button>
-          <span
-            class="thumb"
-            class:right={medium === "video"}
-            aria-hidden="true"
-          ></span>
-        </div>
         <div class="actions">
           <button
             class="primary"
-            onclick={() => choose(medium)}
-            disabled={fatal || !!busy}
+            onclick={() => choose("photo")}
+            disabled={fatal || (!!busy && !sample)}
           >
-            {dragging
-              ? "Drop here"
-              : busy || (medium === "video" ? "Choose video" : "Choose photo")}
+            {dragging ? "Drop here" : "Use my photo"}
           </button>
-          {#if medium === "photo"}
-            <button
-              class="secondary"
-              onclick={trySample}
-              disabled={fatal || !!busy}
-            >
-              <img src="/sample.webp" alt="" width="36" height="24" />Try a
-              sample
-            </button>
-          {/if}
+          <button
+            class="secondary"
+            onclick={() => choose("video")}
+            disabled={fatal || (!!busy && !sample)}
+          >
+            Use my video
+          </button>
         </div>
-        <small>
-          {#if medium === "video" && !recordable}
-            Preview works here. Video export needs a browser with MediaRecorder.
-          {:else}
-            <span>Drop a file anywhere.&nbsp;</span>Nothing is uploaded. It all
-            happens on your device.
-          {/if}
-        </small>
       </section>
     {/if}
     <div class="stage" bind:this={area}>
@@ -597,6 +560,12 @@
     {#if stock && about}
       {#key current}
         <section class="about" aria-live="polite">
+          <p
+            class="name"
+            in:fly={{ y: 10, duration: ms(420), easing: cubicOut }}
+          >
+            {stock}
+          </p>
           <p
             class="kind"
             in:fly={{ y: 8, duration: ms(420), easing: cubicOut }}
@@ -653,7 +622,45 @@
           aria-hidden="true"
         >
           <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
-        </svg>New film
+        </svg><span class="label">New film</span>
+      </button>
+      <button
+        class="compare"
+        class:holding={comparing}
+        aria-label="Hold to see the original"
+        title="Hold to see the original"
+        disabled={!!busy || fatal}
+        onpointerdown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          compare(true);
+        }}
+        onpointerup={() => compare(false)}
+        onpointercancel={() => compare(false)}
+        onkeydown={(e) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            compare(true);
+          }
+        }}
+        onkeyup={() => compare(false)}
+        oncontextmenu={(e) => e.preventDefault()}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <rect
+            x="3.5"
+            y="4.5"
+            width="17"
+            height="15"
+            rx="3"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          />
+          <path
+            d="M12 4.5h5.5a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H12Z"
+            fill="currentColor"
+          />
+        </svg>
       </button>
       <label class="amount">
         <span>Strength</span><input
@@ -742,29 +749,5 @@
     >
       {toast}
     </div>
-  {/if}
-  {#if !stock}
-    <section class="films" aria-labelledby="films-title" use:reveal>
-      <h2 id="films-title">Six films. Endless rolls.</h2>
-      <p class="sub">
-        Each tap picks a film family, then varies its grain, colour, glow and
-        light leaks. Billions of looks, each with its own name.
-      </p>
-      <ul>
-        {#each families as family, i (family.kind)}
-          <li style:--i={i}>
-            <span
-              class="swatch"
-              style:background="linear-gradient(135deg, {family.swatch.join(
-                ', ',
-              )})"
-            ></span>
-            <strong>{family.kind}</strong>
-            <span>{family.text}</span>
-          </li>
-        {/each}
-      </ul>
-    </section>
-    <footer>Film-inspired looks, not official film emulations.</footer>
   {/if}
 </main>
