@@ -242,14 +242,4 @@
   .forget:hover {
     color: var(--ink);
   }
-  @media (max-width: 440px) {
-    :global(main:not(.loaded)) .account {
-      right: 12px;
-      font-size: 13px;
-    }
-    :global(main:not(.loaded) header:has(.account)) {
-      justify-items: start;
-      padding-left: 16px;
-    }
-  }
 </style>

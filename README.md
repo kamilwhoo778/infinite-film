@@ -1,6 +1,6 @@
 # Infinite Film
 
-Pick Photo or Video on the start screen. Drop a file or choose Try a sample, then tap the print or New film to roll again, adjust Strength and save. Each look shows its film family, a short description and tags for grain, glow, light leaks and edge burns. Space or Enter rolls a new look. S saves. Drop or paste another photo to replace the current one. The included WebP sample comes from the original project and works offline. Choose My photo to replace it. On touch devices you can also reload to return to the file picker. Photo processing and Save work locally, including offline. Reloading clears the photo.
+The app opens straight into a live demo: the sample photo develops a new film look every few seconds, with its name, family, description and tags shown underneath. The demo stops as soon as you touch anything. Choose Use my photo or Use my video, or drop or paste a file. Tap the print or New film to roll again, hold the compare button to see the original, adjust Strength and save. Space or Enter rolls a new look. S saves.
 
 ## Run and deploy
 
