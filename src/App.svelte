@@ -80,8 +80,7 @@
   let queued: Favorite | undefined;
   const hearted = $derived(isSaved(current));
   let sample = $state(false),
-    loadingSample = false,
-    touched = false;
+    loadingSample = false;
   async function trySample() {
     if (busy || fatal) return;
     busy = "Loading…";
@@ -209,6 +208,10 @@
               live?.done();
               return;
             }
+            if (d.type === "zoomed") {
+              if (!d.failed) showZoom(d);
+              return;
+            }
             if (d.type === "exported") {
               const job = waiting.get(d.id);
               waiting.delete(d.id);
@@ -233,6 +236,7 @@
               negative = d;
               frameEnabled = d.frameEnabled;
               resize();
+              if (zoom) requestZoom();
             }
             if (d.type === "error" && d.action === "init") {
               fail();
@@ -259,29 +263,11 @@
         }
       }),
     );
-    // The sample keeps developing new films until the visitor takes over.
-    const autoplay = setInterval(() => {
-      if (
-        sample &&
-        !touched &&
-        !busy &&
-        !motion.matches &&
-        !document.hidden &&
-        !document.querySelector("dialog[open]")
-      )
-        send("roll");
-    }, 3200);
-    const takeOver = () => (touched = true);
-    window.addEventListener("pointerdown", takeOver, { once: true });
-    window.addEventListener("keydown", takeOver, { once: true });
     window.addEventListener("deviceorientation", orient);
     motion.addEventListener("change", resize);
     lowPower.addEventListener("change", resize);
     return () => {
       cancelAnimationFrame(start);
-      clearInterval(autoplay);
-      window.removeEventListener("pointerdown", takeOver);
-      window.removeEventListener("keydown", takeOver);
       observer.disconnect();
       worker?.terminate();
       stopVideo();
@@ -458,7 +444,15 @@
     tap();
     send("format", { aspect: aspectOf(id) });
   }
+  let zoomTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Re-renders the 100% view shortly after a slider settles. */
+  function refreshZoom() {
+    if (!zoom) return;
+    clearTimeout(zoomTimer);
+    zoomTimer = setTimeout(requestZoom, 120);
+  }
   function setValue(id: string, v: number) {
+    refreshZoom();
     if (id === "strength") {
       amount = v;
       hitArea();
@@ -486,22 +480,211 @@
     tap();
     send("apply", { seed });
   }
-  /** Swipe left for a new film, right to go back. */
-  let swipe: { x: number; y: number } | undefined,
-    swiped = false;
-  function swipeStart(e: PointerEvent) {
-    swipe = { x: e.clientX, y: e.clientY };
-    swiped = false;
+  /**
+   * The print works like a card. Swipe left (or up) for the next film, right
+   * to like and keep it, down to go back. Double-tap or pinch to zoom to 100%.
+   */
+  let drag = $state<{ dx: number; dy: number; fly?: string }>(),
+    start_: { x: number; y: number; id: number } | undefined,
+    lastTap = 0;
+  // Plain map on purpose: nothing renders from it.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  const pointers = new Map<number, { x: number; y: number }>();
+  let pinchFrom = 0;
+  const badge = $derived.by(() => {
+    if (!drag || drag.fly) return undefined;
+    const { dx, dy } = drag;
+    if (Math.abs(dx) >= Math.abs(dy))
+      return dx > 0
+        ? { text: "Like", side: "left", o: Math.min(1, dx / 110) }
+        : { text: "Next", side: "right", o: Math.min(1, -dx / 110) };
+    return dy < 0
+      ? { text: "Next", side: "bottom", o: Math.min(1, -dy / 110) }
+      : { text: "Back", side: "top", o: Math.min(1, dy / 110) };
+  });
+  function cardDown(e: PointerEvent) {
+    if (!stock || busy || fatal || zoom) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinchFrom = Math.hypot(a.x - b.x, a.y - b.y);
+      start_ = undefined;
+      drag = undefined;
+      return;
+    }
+    start_ = { x: e.clientX, y: e.clientY, id: e.pointerId };
   }
-  function swipeEnd(e: PointerEvent) {
-    if (!swipe || !stock) return;
-    const dx = e.clientX - swipe.x,
-      dy = e.clientY - swipe.y;
-    swipe = undefined;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    swiped = true;
-    if (dx < 0) roll();
-    else undo();
+  function cardMove(e: PointerEvent) {
+    tilt(e);
+    if (pointers.has(e.pointerId))
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2 && pinchFrom) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d / pinchFrom > 1.35) {
+        pinchFrom = 0;
+        zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2);
+      }
+      return;
+    }
+    if (!start_ || start_.id !== e.pointerId) return;
+    const dx = e.clientX - start_.x,
+      dy = e.clientY - start_.y;
+    if (drag || Math.hypot(dx, dy) > 8) drag = { dx, dy };
+  }
+  function cardUp(e: PointerEvent) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchFrom = 0;
+    if (!start_ || start_.id !== e.pointerId) return;
+    const s0 = start_;
+    start_ = undefined;
+    const dx = e.clientX - s0.x,
+      dy = e.clientY - s0.y;
+    if (!drag) {
+      // A tap. Two quick taps zoom to 100% at that point.
+      const now = performance.now();
+      if (e.pointerType !== "mouse" && now - lastTap < 320) {
+        lastTap = 0;
+        zoomAt(e.clientX, e.clientY);
+      } else lastTap = now;
+      return;
+    }
+    const far = 90;
+    const horizontal = Math.abs(dx) >= Math.abs(dy);
+    if (horizontal && dx > far) {
+      // Like: the look stays on screen and is saved to your looks.
+      drag = undefined;
+      if (!hearted) heart();
+      else notify("Already in Saved");
+      return;
+    }
+    if ((horizontal && dx < -far) || (!horizontal && dy < -far)) {
+      drag = { dx, dy, fly: horizontal ? "left" : "up" };
+      setTimeout(() => {
+        roll();
+        drag = undefined;
+      }, ms(220));
+      return;
+    }
+    if (!horizontal && dy > far) {
+      drag = undefined;
+      undo();
+      return;
+    }
+    drag = undefined;
+  }
+  function cardCancel(e: PointerEvent) {
+    pointers.delete(e.pointerId);
+    start_ = undefined;
+    drag = undefined;
+  }
+  const cardStyle = $derived.by(() => {
+    if (!drag) return "";
+    if (drag.fly === "left")
+      return "transform: translateX(-110%) rotate(-12deg); opacity: 0; transition: transform 220ms ease-in, opacity 220ms ease-in";
+    if (drag.fly === "up")
+      return "transform: translateY(-80%); opacity: 0; transition: transform 220ms ease-in, opacity 220ms ease-in";
+    const { dx, dy } = drag;
+    return Math.abs(dx) >= Math.abs(dy)
+      ? `transform: translateX(${dx}px) rotate(${dx * 0.04}deg)`
+      : `transform: translateY(${dy * 0.6}px)`;
+  });
+
+  /** 100% zoom: a full-resolution crop rendered exactly like Save. */
+  let zoom = $state<{ cx: number; cy: number }>(),
+    loupe = $state<HTMLCanvasElement>(),
+    pan = $state({ x: 0, y: 0 }),
+    zoomId = 0,
+    panFrom: { x: number; y: number; id: number } | undefined;
+  /** Where the photo (without border) sits on screen, in CSS pixels. */
+  function imageRect() {
+    if (!negative || !area) return;
+    const W = area.clientWidth,
+      H = area.clientHeight;
+    const sheet = paper(
+      negative.width,
+      negative.height,
+      negative.frame,
+      frameEnabled ? 1 : 0,
+    );
+    const size = fit(W, H, sheet.aspect);
+    const sx = (W - size.width) / 2,
+      sy = (H - size.height) / 2;
+    const [left, bottom, w, h] = sheet.inset;
+    return {
+      x: sx + left * size.width,
+      y: sy + (1 - bottom - h) * size.height,
+      w: w * size.width,
+      h: h * size.height,
+    };
+  }
+  function zoomAt(clientX: number, clientY: number) {
+    const r = imageRect();
+    if (!r || !negative || clip) return;
+    const box = area.getBoundingClientRect();
+    const u = Math.max(0, Math.min(1, (clientX - box.left - r.x) / r.w)),
+      v = Math.max(0, Math.min(1, (clientY - box.top - r.y) / r.h));
+    zoom = { cx: u * negative.width, cy: v * negative.height };
+    tap();
+    requestZoom();
+  }
+  function zoomCentre() {
+    const r = imageRect();
+    const box = area.getBoundingClientRect();
+    if (r) zoomAt(box.left + r.x + r.w / 2, box.top + r.y + r.h / 2);
+  }
+  function requestZoom() {
+    if (!zoom || !worker) return;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    worker.postMessage({
+      type: "zoom",
+      id: ++zoomId,
+      x: zoom.cx,
+      y: zoom.cy,
+      w: area.clientWidth * dpr,
+      h: area.clientHeight * dpr,
+    });
+  }
+  function showZoom(d: { id: number; image: ImageData; x: number; y: number }) {
+    if (!zoom || d.id !== zoomId || !loupe) return;
+    loupe.width = d.image.width;
+    loupe.height = d.image.height;
+    loupe.getContext("2d")!.putImageData(d.image, 0, 0);
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    loupe.style.width = d.image.width / dpr + "px";
+    loupe.style.height = d.image.height / dpr + "px";
+    // Keep the centre the worker actually used (it clamps at the edges).
+    zoom = { cx: d.x + d.image.width / 2, cy: d.y + d.image.height / 2 };
+    pan = { x: 0, y: 0 };
+  }
+  function closeZoom() {
+    zoom = undefined;
+    pan = { x: 0, y: 0 };
+  }
+  function loupeDown(e: PointerEvent) {
+    if ((e.target as HTMLElement).closest("button")) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const now = performance.now();
+    if (e.pointerType !== "mouse" && now - lastTap < 320) {
+      lastTap = 0;
+      closeZoom();
+      return;
+    }
+    lastTap = now;
+    panFrom = { x: e.clientX - pan.x, y: e.clientY - pan.y, id: e.pointerId };
+  }
+  function loupeMove(e: PointerEvent) {
+    if (!panFrom || panFrom.id !== e.pointerId) return;
+    pan = { x: e.clientX - panFrom.x, y: e.clientY - panFrom.y };
+  }
+  function loupeUp() {
+    if (!panFrom || !zoom) return;
+    panFrom = undefined;
+    if (Math.hypot(pan.x, pan.y) < 3) return;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    zoom = { cx: zoom.cx - pan.x * dpr, cy: zoom.cy - pan.y * dpr };
+    requestZoom();
   }
   let hinted = false;
   /** One-time tip about hold-to-compare after the first manual roll. */
@@ -598,6 +781,10 @@
     }
     if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
     if (e.target instanceof HTMLInputElement) return;
+    if (e.key === "Escape" && zoom) {
+      closeZoom();
+      return;
+    }
     if (stock && e.key === "ArrowRight") {
       e.preventDefault();
       roll();
@@ -752,22 +939,97 @@
       </section>
     {/if}
     <div class="stage" bind:this={area}>
-      <canvas bind:this={canvas} aria-hidden="true"></canvas>
+      <canvas
+        bind:this={canvas}
+        aria-hidden="true"
+        style={cardStyle}
+        class:dragging-card={!!drag && !drag.fly}
+      ></canvas>
       <button
         class="target"
-        aria-label={stock ? "Develop a new film look" : "Choose a photo"}
+        aria-label={stock
+          ? "Photo. Swipe left for the next film, right to like it, down to go back. Double-tap to zoom."
+          : "Choose a photo"}
         disabled={fatal || !!busy}
         style:width={stock ? frameWidth + "px" : "100%"}
         style:height={stock ? frameHeight + "px" : "100%"}
         onclick={() => {
-          if (swiped) swiped = false;
-          else roll();
+          if (!stock) picker.click();
         }}
-        onpointerdown={swipeStart}
-        onpointerup={swipeEnd}
-        onpointermove={tilt}
+        ondblclick={(e) => {
+          if (stock) zoomAt(e.clientX, e.clientY);
+        }}
+        onpointerdown={cardDown}
+        onpointermove={cardMove}
+        onpointerup={cardUp}
+        onpointercancel={cardCancel}
         onpointerleave={() => send("tilt", { x: 0, y: 0 })}
       ></button>
+      {#if badge}
+        <span
+          class="swipe-badge {badge.side}"
+          class:like={badge.text === "Like"}
+          style:opacity={badge.o}
+          aria-hidden="true"
+        >
+          {#if badge.text === "Like"}<svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                fill="currentColor"
+                d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 7-6.9l.8.8.8-.8a4.9 4.9 0 0 1 7 6.9Z"
+              />
+            </svg>{/if}{badge.text}
+        </span>
+      {/if}
+      {#if stock && !clip && !zoom}
+        <button
+          class="zoom-btn"
+          style:--fw="{frameWidth}px"
+          style:--fh="{frameHeight}px"
+          onclick={zoomCentre}
+          aria-label="Zoom to 100%"
+          title="Zoom to 100% (double-tap the photo)"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="10.5" cy="10.5" r="6.5" /><path
+              d="M20 20l-4.8-4.8M10.5 7.5v6M7.5 10.5h6"
+            />
+          </svg>
+          100%
+        </button>
+      {/if}
+      {#if zoom}
+        <div
+          class="loupe"
+          role="img"
+          aria-label="Photo at 100%. Drag to look around, double-tap to fit."
+          onpointerdown={loupeDown}
+          onpointermove={loupeMove}
+          onpointerup={loupeUp}
+          onpointercancel={loupeUp}
+          ondblclick={closeZoom}
+        >
+          <canvas
+            bind:this={loupe}
+            style:transform="translate({pan.x}px, {pan.y}px)"
+          ></canvas>
+          <button class="zoom-btn fit" onclick={closeZoom}>Fit</button>
+          <span class="zoom-label">100% · drag to look around</span>
+        </div>
+      {/if}
     </div>
   </div>
   {#if stock}
@@ -861,7 +1123,9 @@
             </svg>Previous look
           </button>
         {:else if sample}
-          <p class="hint">Tap or swipe the photo for the next film</p>
+          <p class="hint">
+            Swipe left for the next film, right to like it. Double-tap to zoom.
+          </p>
         {/if}
       {/if}
       <div class="desk sliders">
@@ -950,8 +1214,8 @@
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
-          </svg><span class="label">New film</span>
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg><span class="label">Next</span>
         </button>
         <button
           class="compare"

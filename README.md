@@ -2,7 +2,7 @@
 
 The site opens on a scrolling landing page at `/`: a filmed video hero, a before/after that develops as you scroll, one real photo per film family, a grain close-up, filmed videos, the crop formats and a closing call to action. Start filming, or dropping or pasting a file anywhere, opens the editor at `/app`. The editor code loads only then (and is prefetched after a few seconds). The landing media lives in `public/showcase/`. Every "after" image and video was developed by this app. The originals are from Unsplash and Pexels, used under their free licences.
 
-In the editor, the sample photo develops a new film look every few seconds until you touch anything. Choose Use my photo or Use my video, or drop or paste a file.
+In the editor, the photo works like a card. Swipe left (or up) for the next film, right to like it (it is kept on screen and added to Saved), and down to go back. Buttons and the ← → keys do the same. Double-tap, pinch, double-click or the 100% button opens a full-resolution view rendered exactly like Save. Drag to look around, and double-tap, Fit or Esc to return. Looks never change on their own.
 
 On tablets and desktops (760 px and wider) every control sits in a panel beside the photo, with New film, Before, the heart and Save always visible. Phones keep the controls under the photo, within thumb reach. Tap the print, swipe left or press → for a new film. Swipe right, press ← or ⌘/Ctrl+Z, or choose Previous look to go back. Hold Before to see the original. The chips above the toolbar switch the slider between Strength, Grain and Damage (dust, scratches, leaks and burns, 0–200%). Double-click a slider to reset it. Format crops to 4:5 or 1:1 for feeds, 9:16 for Stories or 2.39:1 Cinema. S saves, L saves the look.
 
@@ -33,7 +33,7 @@ Svelte handles input. A worker loads Three.js and owns the only WebGL2 context. 
 Each look is one of 12 stocks in `src/engine.ts`, inspired by Kodak, Fujifilm, CineStill and Ilford films. The shader develops colour in linear light, in this order:
 
 1. Exposure and a 3×3 dye crosstalk matrix.
-2. A per-channel S-curve on stops around mid grey, which gives film's toe, shoulder and colour crossover.
+2. Per-channel contrast around mid grey (colour crossover), then a filmic curve with a soft toe and a shoulder that never clips. Scene white prints just under paper white (about 96%), and blacks stay lifted on negative stocks, as on a lab scan.
 3. Lift and paper-white colours.
 4. Hue-selective rendering of greens, skin and skies, then saturation by tone.
 

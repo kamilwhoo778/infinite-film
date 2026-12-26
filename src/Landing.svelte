@@ -92,6 +92,18 @@
 
   let flipped = $state<Record<string, boolean>>({});
 
+  /** Full-screen viewer: fit to screen, or the photo at 100%. */
+  let viewer = $state<HTMLDialogElement>(),
+    viewing = $state<{ img: string; look: string }>(),
+    actual = $state(false),
+    original = $state(false);
+  function openViewer(img: string, look: string) {
+    viewing = { img, look };
+    actual = false;
+    original = false;
+    viewer?.showModal();
+  }
+
   /** Before/after split: percent of the frame showing film, from the left. */
   let split = $state(100);
   let dragging_ = false,
@@ -459,7 +471,7 @@
     <div class="lp-carousel">
       <ul class="lp-cards" bind:this={cards} use:reveal use:advance>
         {#each gallery as g, i (g.img)}
-          <li style:--d="{i * 70}ms">
+          <li style:--d="{i * 70}ms" class="lp-card-item">
             <button
               class="lp-card"
               onclick={() => (flipped[g.img] = !flipped[g.img])}
@@ -474,6 +486,25 @@
                 alt=""
                 loading="lazy"
               />
+            </button>
+            <button
+              class="lp-expand"
+              aria-label="View {g.look} full screen"
+              onclick={() => openViewer(g.img, g.look)}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" />
+              </svg>
             </button>
             <div class="lp-card-copy">
               <p class="lp-kind">{families[g.family].kind}</p>
@@ -639,6 +670,64 @@
       <p class="lp-note">Free. Works offline once loaded.</p>
     </div>
   </section>
+
+  <dialog
+    class="lp-viewer"
+    bind:this={viewer}
+    onclose={() => (viewing = undefined)}
+    aria-label="Photo viewer"
+  >
+    {#if viewing}
+      <div class="lp-viewer-bar">
+        <span>{viewing.look}</span>
+        <div class="lp-switch" role="group" aria-label="Show">
+          <button aria-pressed={!original} onclick={() => (original = false)}>
+            Film
+          </button>
+          <button aria-pressed={original} onclick={() => (original = true)}>
+            Original
+          </button>
+        </div>
+        <button
+          class="lp-pill lp-ghost lp-small"
+          onclick={() => (actual = !actual)}
+        >
+          {actual ? "Fit" : "100%"}
+        </button>
+        <button
+          class="lp-close"
+          aria-label="Close"
+          onclick={() => viewer?.close()}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      <div class="lp-viewer-body" class:lp-actual={actual}>
+        <button
+          class="lp-viewer-img"
+          onclick={() => (actual = !actual)}
+          aria-label={actual ? "Fit to screen" : "View at 100%"}
+        >
+          <img
+            src="{S}{viewing.img}-{original ? 'before' : 'after'}.webp"
+            alt="{viewing.look}, {original ? 'original' : 'developed'}"
+            draggable="false"
+          />
+        </button>
+      </div>
+    {/if}
+  </dialog>
 
   <footer>
     <p>
@@ -1046,6 +1135,103 @@
   .lp-switch button[aria-checked="true"] {
     background: #fff;
     color: #000;
+  }
+
+  /* Full-screen viewer */
+  .lp-card-item {
+    position: relative;
+  }
+  .lp-expand {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.5);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #fff;
+    cursor: pointer;
+  }
+  .lp-expand:hover {
+    background: rgb(0 0 0 / 0.7);
+  }
+  .lp-viewer {
+    width: 100vw;
+    max-width: none;
+    height: 100svh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #000;
+    color: var(--fg);
+  }
+  .lp-viewer::backdrop {
+    background: #000;
+  }
+  .lp-viewer[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .lp-viewer-bar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .lp-viewer-bar > span {
+    margin-right: auto;
+  }
+  .lp-close {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.12);
+    color: var(--fg);
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .lp-viewer-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: grid;
+    place-items: center;
+    -webkit-overflow-scrolling: touch;
+  }
+  .lp-viewer-img {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+  }
+  .lp-viewer-body img {
+    display: block;
+    max-width: 100vw;
+    max-height: calc(100svh - 64px);
+    object-fit: contain;
+  }
+  .lp-viewer-body.lp-actual {
+    place-items: start;
+  }
+  .lp-viewer-body.lp-actual .lp-viewer-img {
+    cursor: zoom-out;
+  }
+  .lp-viewer-body.lp-actual img {
+    max-width: none;
+    max-height: none;
   }
 
   /* Film families */
