@@ -3,7 +3,17 @@ import { develop, families } from "./engine";
 /** Frames on one contact sheet. */
 export const FRAMES = 12;
 /** Films that flatter almost any picture; one of them opens every roll. */
-const OPENERS = ["Aster", "Amber", "Reel", "Carmine", "Neon", "Snap", "Grit"];
+const OPENERS = [
+  "Aster",
+  "Amber",
+  "Reel",
+  "Carmine",
+  "Neon",
+  "Snap",
+  "Grit",
+  "Delta",
+  "Taxi",
+];
 
 const fresh = () => crypto.getRandomValues(new Uint32Array(1))[0];
 

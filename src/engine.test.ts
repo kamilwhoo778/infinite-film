@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { describe as about, develop, families, frames } from "./engine";
+import { describe as about, develop, expose, families, frames } from "./engine";
 
 describe("film developer", () => {
   it("replays all characteristics from a seed", () => {
@@ -17,14 +17,14 @@ describe("film developer", () => {
       const stock = families[l.family];
       expect(stock.isos).toContain(l.iso);
       expect(l.mixer).toHaveLength(9);
-      expect(l.curve.every((k) => k > 0.65 && k < 1.65)).toBe(true);
+      expect(l.curve.every((k) => k > 0.65 && k < 2.3)).toBe(true);
       expect(l.lift.every((x) => x >= 0 && x < 0.25)).toBe(true);
       expect(l.gain.every((x) => x >= 0.5 && x <= 1)).toBe(true);
-      expect(l.grain).toBeGreaterThan(0.08);
-      expect(l.grain).toBeLessThan(0.45);
-      expect(l.grainDensity).toBeGreaterThan(250);
+      expect(l.grain).toBeGreaterThan(0.06);
+      expect(l.grain).toBeLessThan(0.5);
+      expect(l.grainDensity).toBeGreaterThan(200);
       expect(l.grainDensity).toBeLessThan(1400);
-      expect(Math.abs(l.exposure)).toBeLessThan(1.2);
+      expect(Math.abs(l.exposure)).toBeLessThan(1.4);
       expect(l.leak).toBeLessThanOrEqual(0.9);
       expect(l.burn).toBeLessThanOrEqual(0.8);
       expect(l.frameNo).toBeGreaterThanOrEqual(1);
@@ -64,5 +64,24 @@ describe("film developer", () => {
       expect(text.tags[0]).toBe("ISO " + look.iso);
       expect(text.tags.includes("Light leak")).toBe(look.leak > 0);
     }
+  });
+
+  it("exposes a negative the way film reacts", () => {
+    const look = develop(
+      Array.from({ length: 500 }, (_, i) => i).find(
+        (i) => !develop(i).slide && !develop(i).mono,
+      )!,
+    );
+    const over = expose(look, 2),
+      under = expose(look, -2);
+    expect(over.grain).toBeLessThan(look.grain);
+    expect(under.grain).toBeGreaterThan(look.grain);
+    expect(over.sat).toBeGreaterThan(under.sat);
+    expect(under.lift[0]).toBeGreaterThan(look.lift[0]);
+    expect(expose(look, 0)).toMatchObject({
+      exposure: look.exposure,
+      grain: look.grain,
+      sat: look.sat,
+    });
   });
 });

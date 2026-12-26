@@ -78,13 +78,13 @@
   let clipFile: File | undefined;
   let cancelExport: (() => void) | undefined;
   /** Which adjustment the toolbar slider controls. */
-  let tool = $state<
-    "film" | "strength" | "grain" | "damage" | "format" | "border"
-  >("film");
+  let tool = $state<Tool>("film");
   /** What the inspector shows beside the photo. */
   let pane = $state<"film" | "adjust">("film");
   let grain = $state(100),
     damage = $state(100),
+    exposure = $state(100),
+    warmth = $state(100),
     format = $state<Format>("original");
   const stream = (video: HTMLVideoElement) =>
     preview(
@@ -101,17 +101,36 @@
   const hearted = $derived(isSaved(current));
   const sliders = [
     { id: "strength", label: "Strength", max: 100 },
+    { id: "exposure", label: "Exposure", max: 200, middle: true },
+    { id: "warmth", label: "Warmth", max: 200, middle: true },
     { id: "grain", label: "Grain", max: 200 },
     { id: "damage", label: "Damage", max: 200 },
   ] as const;
+  type Slider = (typeof sliders)[number];
+  type Tool = "film" | "format" | "border" | Slider["id"];
   const tabs = [
     { id: "film", label: "Film" },
     ...sliders,
     { id: "format", label: "Format" },
     { id: "border", label: "Border" },
   ] as const;
-  const valueOf = (id: (typeof sliders)[number]["id"]) =>
-    id === "strength" ? amount : id === "grain" ? grain : damage;
+  const valueOf = (id: Slider["id"]) =>
+    ({ strength: amount, exposure, warmth, grain, damage })[id];
+  const signed = (n: number, digits: number) =>
+    (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(digits);
+  /** Exposure reads in stops, like on a camera. */
+  const reading = (id: Slider["id"]) =>
+    id === "exposure"
+      ? signed((exposure - 100) / 50, 1)
+      : id === "warmth"
+        ? signed(warmth - 100, 0)
+        : valueOf(id) + "%";
+  /** The blue part of a track: from the left, or from the middle. */
+  const track = (s: Slider) => {
+    const at = (valueOf(s.id) / s.max) * 100,
+      from = "middle" in s ? 50 : 0;
+    return `--a: ${Math.min(at, from)}%; --b: ${Math.max(at, from)}%`;
+  };
   /** The contact sheet: twelve looks and their small prints, by seed. */
   let roll = $state<number[]>([]);
   const prints = new SvelteMap<number, ImageData>();
@@ -653,6 +672,7 @@
     clearTimeout(zoomTimer);
     zoomTimer = setTimeout(requestZoom, 120);
   }
+  let sheetTimer: ReturnType<typeof setTimeout> | undefined;
   function setValue(id: string, v: number) {
     refreshZoom();
     if (id === "strength") {
@@ -661,9 +681,14 @@
       send("opacity", { value: amount });
       return;
     }
-    if (id === "grain") grain = v;
+    // Sliders with a middle click into it.
+    if (id === "exposure") exposure = Math.abs(v - 100) < 5 ? 100 : v;
+    else if (id === "warmth") warmth = Math.abs(v - 100) < 5 ? 100 : v;
+    else if (id === "grain") grain = v;
     else damage = v;
     tune();
+    clearTimeout(sheetTimer);
+    sheetTimer = setTimeout(printSheet, 350);
   }
   function chooseFrame(style: Look["frame"]) {
     if (!negative || clip || busy || fatal) return;
@@ -677,7 +702,12 @@
     tap();
   }
   function tune() {
-    send("tune", { grain: grain / 100, damage: damage / 100 });
+    send("tune", {
+      grain: grain / 100,
+      damage: damage / 100,
+      exposure: (exposure - 100) / 50,
+      warmth: (warmth - 100) / 100,
+    });
   }
   function undo() {
     if (busy || fatal || !past.length) return;
@@ -874,6 +904,8 @@
     frameEnabled = favorite.frame;
     grain = favorite.grain ?? 100;
     damage = favorite.damage ?? 100;
+    exposure = favorite.exposure ?? 100;
+    warmth = favorite.warmth ?? 100;
     send("opacity", { value: amount });
     send("frame", { enabled: frameEnabled, style: favorite.border });
     tune();
@@ -903,6 +935,8 @@
       border: frameEnabled ? negative?.frame : undefined,
       grain,
       damage,
+      exposure,
+      warmth,
       format,
     });
   }
@@ -1018,11 +1052,12 @@
 {/snippet}
 {#snippet adjustments()}
   <section class="card" aria-label="Adjust">
-    {#each sliders as { id, label, max } (id)}
+    {#each sliders as s (s.id)}
+      {@const { id, label, max } = s}
       {@const value = valueOf(id)}
       <label class="slider">
         <span class="row">
-          <span>{label}</span><output>{value}%</output>
+          <span>{label}</span><output>{reading(id)}</output>
         </span>
         <input
           type="range"
@@ -1030,8 +1065,8 @@
           {max}
           step="1"
           {value}
-          style:--fill={(value / max) * 100 + "%"}
-          aria-valuetext={value + " percent"}
+          style={track(s)}
+          aria-valuetext={reading(id)}
           disabled={!!busy || fatal}
           oninput={(e) => setValue(id, e.currentTarget.valueAsNumber)}
           ondblclick={() => setValue(id, 100)}
@@ -1337,24 +1372,26 @@
                   max={s.max}
                   step="1"
                   {value}
-                  style:--fill={(value / s.max) * 100 + "%"}
-                  aria-valuetext={value + " percent"}
+                  style={track(s)}
+                  aria-valuetext={reading(s.id)}
                   oninput={(e) => setValue(s.id, e.currentTarget.valueAsNumber)}
                   ondblclick={() => setValue(s.id, 100)}
                   disabled={!!busy || fatal}
-                /><output>{value}%</output>
+                /><output>{reading(s.id)}</output>
               </label>
             {/if}
           </div>
-          <Segmented
-            items={clip ? tabs.filter((t) => t.id !== "border") : tabs}
-            value={tool}
-            label="Adjust"
-            onselect={(id) => {
-              tool = id;
-              tap();
-            }}
-          />
+          <div class="tabs">
+            <Segmented
+              items={clip ? tabs.filter((t) => t.id !== "border") : tabs}
+              value={tool}
+              label="Adjust"
+              onselect={(id) => {
+                tool = id;
+                tap();
+              }}
+            />
+          </div>
         </div>
       </div>
       <div class="tools">

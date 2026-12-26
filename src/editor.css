@@ -413,7 +413,7 @@ html:has(.editor) body {
 }
 .slider {
   display: block;
-  padding: 10px 0 4px;
+  padding: 8px 0 1px;
 }
 .slider + .slider {
   border-top: 0.5px solid var(--sep);
@@ -443,8 +443,9 @@ html:has(.editor) body {
   border-radius: 3px;
   background: linear-gradient(
     90deg,
-    var(--blue) var(--fill),
-    rgb(120 120 128 / 0.24) var(--fill)
+    rgb(120 120 128 / 0.24) var(--a),
+    var(--blue) var(--a) var(--b),
+    rgb(120 120 128 / 0.24) var(--b)
   );
 }
 .editor input[type="range"]::-webkit-slider-thumb {
@@ -675,8 +676,18 @@ html:has(.editor) body {
     overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
-  .mob .segmented button {
-    font-size: 12px;
+  .tabs {
+    margin: 0 -16px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs .segmented {
+    width: calc(var(--n) * 74px);
+  }
+  .mob {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
   }
   .trailing .label {
     display: none;

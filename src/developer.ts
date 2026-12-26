@@ -13,7 +13,7 @@ import {
 } from "three";
 import { edge, dust } from "./textures";
 import { blur, film, gather, vertex } from "./shaders";
-import type { Look } from "./engine";
+import { expose, type Look } from "./engine";
 
 function texture(bitmap: ImageBitmap) {
   const t = new Texture(bitmap);
@@ -98,6 +98,13 @@ class Glow {
     [...this.near, ...this.far].forEach((t) => t.dispose());
   }
 }
+/** The user's hand on the recipe. Exposure in stops, warmth from -1 to 1. */
+export type Tuning = {
+  grain: number;
+  damage: number;
+  exposure: number;
+  warmth: number;
+};
 export class Developer {
   private glow = new Glow();
   /** The picture the glow was made from; a new frame or photo makes a new one. */
@@ -326,21 +333,24 @@ export class Developer {
     );
   }
   /** User multipliers on top of the recipe: grain and damage (dust, scratches, leaks). */
-  tuning = { grain: 1, damage: 1 };
+  tuning: Tuning = { grain: 1, damage: 1, exposure: 0, warmth: 0 };
   look?: Look;
   /** Re-bakes the current look with new grain and damage amounts. */
-  tune(renderer: WebGLRenderer, grain: number, damage: number) {
-    this.tuning = { grain, damage };
+  tune(renderer: WebGLRenderer, tuning: Tuning) {
+    this.tuning = tuning;
     if (!this.look) return;
     this.params = this.recipe(this.look);
     this.light(renderer, this.preview);
     this.expose(renderer, this.layers[0], this.preview, this.params);
   }
   private recipe(l: Look): Record<string, unknown> {
-    const { grain, damage } = this.tuning;
+    const { grain, damage, warmth } = this.tuning;
+    const exposed = expose(l, this.tuning.exposure);
     return {
       ...l,
-      grain: l.grain * grain,
+      ...exposed,
+      warmth,
+      grain: exposed.grain * grain,
       leak: l.leak * damage,
       burn: l.burn * damage,
       scratch: l.scratch * Math.min(1, damage),

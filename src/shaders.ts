@@ -47,7 +47,7 @@ uniform sampler2D photo, border, near, far;
 uniform vec2 ratio, offset, span, cropStart, cropSize, res;
 uniform mat3 mixer;
 uniform vec3 curve, lift, gain, shade, light, haloColor, monoMix;
-uniform float exposure,sat,satHigh,greens,skin,blues,halo,bloom,soft,scene,grain,grainDensity,chroma,mono;
+uniform float exposure,sat,satHigh,greens,skin,blues,leaves,warmth,halo,bloom,soft,scene,grain,grainDensity,chroma,mono;
 uniform float vignette,leak,side,burn,spot,salt,strength,jitter,damage,scratch;
 
 vec3 samplePhoto(vec2 p){return texture2D(photo,(vec2(p.x,1.-p.y)-cropStart)/cropSize).rgb;}
@@ -159,6 +159,9 @@ void main(){
  vec3 grains=mix(vec3(n.g),n,chroma);
  stops+=grain*grains*clamp(cellPx*1.1,.3,1.)*mix(1.,.55,smoothstep(.6,2.4,m));
 
+ // The lab sets the balance on the scanner, on top of the finished negative.
+ if(mono<.5)stops+=vec3(.42,.04,-.46)*warmth;
+
  vec3 white=paper(vec3(2.47)*curve);
  vec3 dev=clamp(paper(stops)/white*.965,0.,1.);
  vec3 c=lift+(gain-lift)*dev;
@@ -167,7 +170,7 @@ void main(){
  if(mono<.5){
    vec3 hsv=rgb2hsv(clamp(c,0.,1.));
    hsv.x=fract(hsv.x+greens*.035*window(hsv.x,.28,.14));
-   hsv.y=clamp(hsv.y*mix(1.,skin,window(hsv.x,.07,.07))*mix(1.,blues,window(hsv.x,.58,.12)),0.,1.);
+   hsv.y=clamp(hsv.y*mix(1.,skin,window(hsv.x,.07,.07))*mix(1.,blues,window(hsv.x,.58,.12))*mix(1.,leaves,window(hsv.x,.29,.13)),0.,1.);
    c=hsv2rgb(hsv);
  }
 

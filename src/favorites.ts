@@ -8,6 +8,9 @@ export type Favorite = {
   /** Grain and damage in percent (100 is the recipe), and the crop format. */
   grain?: number;
   damage?: number;
+  /** Exposure and warmth, 0–200 with 100 as the recipe. */
+  exposure?: number;
+  warmth?: number;
   format?: string;
   created: string;
 };
@@ -48,6 +51,8 @@ export function clean(value: unknown): Favorite[] {
         : {}),
       ...percent("grain", item.grain),
       ...percent("damage", item.damage),
+      ...percent("exposure", item.exposure),
+      ...percent("warmth", item.warmth),
       ...(typeof item.format === "string" &&
       ["original", "4:5", "1:1", "9:16", "cinema"].includes(item.format)
         ? { format: item.format }
