@@ -12,13 +12,13 @@
   const S = "/showcase/";
   /** One real photo per film family, each developed by the app itself. */
   const gallery = [
-    { img: "portrait", family: 0, look: "Aster 160" },
+    { img: "portrait", family: 0, look: "Aster 400" },
     { img: "lake", family: 8, look: "Prism 50" },
     { img: "city", family: 5, look: "Neon 800" },
     { img: "beach", family: 3, look: "Mint 400" },
     { img: "studio", family: 9, look: "Grit 400" },
     { img: "road", family: 2, look: "Amber 200" },
-    { img: "friends", family: 1, look: "Ruby 100" },
+    { img: "friends", family: 12, look: "Snap 800" },
     { img: "food", family: 7, look: "Carmine 64" },
   ];
   /** Adds `in` once the element scrolls into view. */
@@ -185,6 +185,14 @@
     dragging_ = false;
   }
 
+  /** The same print in every border the app offers, made by the app itself. */
+  const borders = [
+    { img: "road-after", label: "None", note: "Edge to edge" },
+    { img: "road-35mm", label: "35 mm", note: "Sprocket holes and edge print" },
+    { img: "road-120", label: "120 film", note: "A thin black negative edge" },
+    { img: "road-instant", label: "Instant", note: "A wide chin to write on" },
+  ];
+
   /** Formats: one photo, a crop frame that morphs between shapes. */
   const shapes = [
     { ratio: "4:5", label: "Feed", aspect: 4 / 5 },
@@ -283,6 +291,7 @@
       Infinite Film
     </span>
     <a class="lp-link" href="#films">Films</a>
+    <a class="lp-link" href="#frames">Borders</a>
     <a class="lp-link" href="#video">Video</a>
     <a class="lp-link" href="#formats">Formats</a>
     <button class="lp-pill lp-small" onclick={() => onstart()}>Start</button>
@@ -377,10 +386,10 @@
 
   <section id="films" class="lp-films">
     <div class="lp-head" use:reveal>
-      <h2>Twelve films. Endless rolls.</h2>
+      <h2>{families.length} films. Endless rolls.</h2>
       <p>
-        Colour inspired by classic Kodak, Fujifilm and Ilford stocks. Every roll
-        varies a little, like real film. Hover or tap a photo to see the
+        Colour inspired by classic Kodak, Fujifilm, Ilford and Polaroid stocks.
+        Every roll varies a little, like real film. Tap a photo to see the
         original.
       </p>
     </div>
@@ -438,6 +447,29 @@
         <button aria-label="More films" onclick={() => slide(1)}>›</button>
       </div>
     </div>
+  </section>
+
+  <section id="frames" class="lp-frames">
+    <div class="lp-head" use:reveal>
+      <h2>Print it like film.</h2>
+      <p>
+        Add a 35 mm strip, a 120 negative edge or an instant print border, with
+        the film's own name on the edge.
+      </p>
+    </div>
+    <ul class="lp-borders" use:reveal>
+      {#each borders as f, i (f.img)}
+        <li style:--d="{i * 70}ms">
+          <img
+            src="{S}{f.img}.webp"
+            alt="A desert road, {f.label}"
+            loading="lazy"
+          />
+          <strong>{f.label}</strong>
+          <span>{f.note}</span>
+        </li>
+      {/each}
+    </ul>
   </section>
 
   <section class="lp-grain" use:progress>
@@ -1132,6 +1164,7 @@
 
   /* Film families */
   .lp-films,
+  .lp-frames,
   .lp-video,
   .lp-formats {
     padding: clamp(80px, 14svh, 160px) 0;
@@ -1324,6 +1357,48 @@
     }
     .lp-grain-copy h2 br {
       display: none;
+    }
+  }
+
+  /* Borders: the same print four ways */
+  .lp-borders {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: end;
+    gap: clamp(12px, 2vw, 28px);
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px;
+    list-style: none;
+  }
+  .lp-borders li {
+    display: grid;
+    gap: 4px;
+    text-align: center;
+  }
+  .lp-borders img {
+    display: block;
+    width: 100%;
+    margin-bottom: 10px;
+    border-radius: 4px;
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+  }
+  .lp-borders strong {
+    font-size: 17px;
+  }
+  .lp-borders span {
+    color: var(--dim);
+    font-size: 13px;
+  }
+  @media (max-width: 760px) {
+    .lp-borders {
+      grid: auto / auto-flow 62%;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+    }
+    .lp-borders li {
+      scroll-snap-align: center;
     }
   }
 

@@ -80,7 +80,7 @@
   /** Which adjustment the toolbar slider controls. */
   let tool = $state<Tool>("film");
   /** What the inspector shows beside the photo. */
-  let pane = $state<"film" | "adjust">("film");
+  let pane = $state<"film" | "adjust" | "frame">("film");
   let grain = $state(100),
     damage = $state(100),
     exposure = $state(100),
@@ -709,6 +709,17 @@
     clearTimeout(sheetTimer);
     sheetTimer = setTimeout(printSheet, 350);
   }
+  /** Draws a print from the contact sheet into a small canvas. */
+  function paint(canvas: HTMLCanvasElement, image?: ImageData) {
+    const draw = (image?: ImageData) => {
+      if (!image) return;
+      canvas.width = image.width;
+      canvas.height = image.height;
+      canvas.getContext("2d")?.putImageData(image, 0, 0);
+    };
+    draw(image);
+    return { update: draw };
+  }
   function chooseFrame(style: Look["frame"]) {
     if (!negative || clip || busy || fatal) return;
     frameEnabled = style !== "clean";
@@ -1093,34 +1104,71 @@
       </label>
     {/each}
   </section>
+{/snippet}
+{#snippet framing()}
   <section class="group">
-    <h3>Format</h3>
-    <Segmented
-      items={formats}
-      value={format}
-      label="Format"
-      disabled={!!busy || fatal}
-      onselect={setFormat}
-    />
+    <h3>Shape</h3>
+    <div class="shape-choices" role="radiogroup" aria-label="Shape">
+      {#each formats as f (f.id)}
+        {@const a =
+          f.aspect || (negative ? negative.width / negative.height : 1.5)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={f.id === format}
+          disabled={!!busy || fatal}
+          onclick={() => setFormat(f.id)}
+        >
+          <i
+            aria-hidden="true"
+            style:width="{a >= 1 ? 28 : 28 * a}px"
+            style:height="{a >= 1 ? 28 / a : 28}px"
+          ></i>
+          {f.label}
+        </button>
+      {/each}
+    </div>
   </section>
   {#if !clip}
     <section class="group">
       <h3>Border</h3>
       {@render borderChoices()}
     </section>
+  {:else}
+    <p class="hint">Borders are for photos. Videos keep their own edges.</p>
   {/if}
 {/snippet}
 
 {#snippet borderChoices()}
-  <div class="film-choices" role="group" aria-label="Film border">
+  {@const image = current === undefined ? undefined : prints.get(current)}
+  <div class="film-choices" role="radiogroup" aria-label="Film border">
     {#each borders as border (border.id)}
+      {@const g = paper(
+        negative?.width ?? 3,
+        negative?.height ?? 2,
+        border.id,
+        border.id === "clean" ? 0 : 1,
+      )}
       <button
         type="button"
-        aria-pressed={border.id === borderId}
-        disabled={!!busy || fatal}
+        role="radio"
+        aria-checked={border.id === borderId}
+        disabled={!!busy || fatal || !negative}
         onclick={() => chooseFrame(border.id)}
       >
-        <i class={"film-" + border.id} aria-hidden="true"></i>
+        <span
+          class={"mini film-" + border.id}
+          aria-hidden="true"
+          style:--a={g.aspect}
+        >
+          <canvas
+            use:paint={image}
+            style:left="{(g.left / g.width) * 100}%"
+            style:top="{(g.top / g.height) * 100}%"
+            style:width="{(1 - (2 * g.left) / g.width) * 100}%"
+            style:height="{(1 - (g.top + g.bottom) / g.height) * 100}%"
+          ></canvas>
+        </span>
         {border.label}
       </button>
     {/each}
@@ -1170,19 +1218,27 @@
   />
   <header class="bar">
     <div class="leading">
-      {#if stock && !sample}
+      {#if stock}
         <button
           class="bar-button"
+          class:open-cta={sample}
           disabled={fatal || !!busy}
           onclick={() => {
             picker.accept = "image/*,video/*,.heic,.heif";
             picker.click();
           }}
-          aria-label="Open another photo or video"
+          aria-label={sample
+            ? "Choose your own photo or video"
+            : "Open another photo or video"}
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>New
+            <rect x="3.5" y="5" width="17" height="14" rx="3" />
+            <path
+              d="m3.5 16 4.6-4.6a1.5 1.5 0 0 1 2.1 0L15 16m-1.5-1.5 1.6-1.6a1.5 1.5 0 0 1 2.1 0l3.3 3.3"
+            />
+          </svg>{#if sample}<span class="wide-only">
+              Choose
+            </span>Photo{:else}Open{/if}
         </button>
       {/if}
       {#if canUndo}
@@ -1317,29 +1373,12 @@
   {#if stock}
     <aside class="panel" in:fade={{ duration: ms(300) }}>
       <div class="content">
-        {#if sample}
-          <div class="start">
-            <button
-              class="filled"
-              onclick={() => choose("photo")}
-              disabled={fatal || !!busy}
-            >
-              Choose Photo
-            </button>
-            <button
-              class="tinted"
-              onclick={() => choose("video")}
-              disabled={fatal || !!busy}
-            >
-              Choose Video
-            </button>
-          </div>
-        {/if}
         <div class="desk">
           <Segmented
             items={[
-              { id: "film", label: "Film" },
+              { id: "film", label: "Films" },
               { id: "adjust", label: "Adjust" },
+              { id: "frame", label: "Frame" },
             ]}
             value={pane}
             label="Inspector"
@@ -1348,8 +1387,10 @@
           {#if pane === "film"}
             {@render sheet()}
             {@render rolls()}
-          {:else}
+          {:else if pane === "adjust"}
             {@render adjustments()}
+          {:else}
+            {@render framing()}
           {/if}
         </div>
         {#if about}
