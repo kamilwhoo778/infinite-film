@@ -447,7 +447,8 @@ export class Developer {
     return { image, x, y };
   }
   zoomTarget?: WebGLRenderTarget;
-  async save(renderer: WebGLRenderer, strength: number) {
+  /** Renders the full photo in square tiles; smaller tiles mean shorter draws. */
+  async save(renderer: WebGLRenderer, strength: number, side = 1536) {
     const { width: w, height: h } = this.source;
     const sheet = this.layout();
     const output = surface(sheet.width, sheet.height);
@@ -455,7 +456,6 @@ export class Developer {
     if (!c) throw Error("Insufficient memory");
     if (this.paperTexture && sheet.height > h)
       c.drawImage(this.paperTexture.image, 0, 0, sheet.width, sheet.height);
-    const side = 1536;
     const tile = target(Math.min(w, side), Math.min(h, side));
     try {
       for (let y = 0; y < h; y += side)

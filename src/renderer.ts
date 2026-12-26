@@ -110,6 +110,10 @@ void main(){
   let slowGPU = false,
     frameCount = 0,
     frameTime = 0;
+  /** The GPU took the context away; wait for it to come back and rebuild. */
+  let lost = false,
+    losses = 0,
+    lostTimer: ReturnType<typeof setTimeout> | undefined;
   let motion = "idle",
     start = 0,
     tx = 0,
@@ -203,7 +207,15 @@ void main(){
     request();
   }
   function request() {
-    if (disposed || running || paused || exporting || !renderer || !film)
+    if (
+      disposed ||
+      lost ||
+      running ||
+      paused ||
+      exporting ||
+      !renderer ||
+      !film
+    )
       return;
     running = true;
     if (typeof requestAnimationFrame === "function")
@@ -212,7 +224,7 @@ void main(){
   }
   function draw(now: number) {
     running = false;
-    if (disposed || paused || exporting) return;
+    if (disposed || lost || paused || exporting) return;
     const dt = Math.max(1, Math.min(80, now - last));
     last = now;
     // Measure sustained presentation cost instead of fingerprinting the GPU.
@@ -347,7 +359,7 @@ void main(){
     const filename =
       look.name.toLowerCase() + "-" + look.iso + "_" + look.code + ".jpg";
     try {
-      let blob = await film.save(renderer, amount);
+      let blob = await film.save(renderer, amount, flat ? 1024 : 1536);
       if (exif)
         blob = new Blob([withExif(await blob.arrayBuffer(), exif)], {
           type: "image/jpeg",
@@ -357,6 +369,52 @@ void main(){
       locked = false;
       request();
     }
+  }
+
+  /**
+   * Safari drops the WebGL context under memory pressure or when one draw takes
+   * too long. The browser gives it back if asked, so wait for that, unless the
+   * page is hidden, where Safari holds it back until the tab is visible again.
+   */
+  function arm() {
+    clearTimeout(lostTimer);
+    if (!lost || paused) return;
+    lostTimer = setTimeout(() => {
+      if (lost && !disposed) post({ type: "fatal" });
+    }, 6000);
+  }
+  function onLost(event: Event) {
+    event.preventDefault();
+    if (disposed) return;
+    lost = true;
+    sheet = -1;
+    if (++losses > 3) {
+      post({ type: "fatal" });
+      return;
+    }
+    arm();
+  }
+  async function onRestored() {
+    if (disposed || !lost) return;
+    clearTimeout(lostTimer);
+    lost = false;
+    // Everything on the GPU is gone. Rebuild it at the lighter tier, which
+    // needs less memory and shorter draws, so the loss does not repeat.
+    slowGPU = flat = true;
+    post({ type: "slow" });
+    queue = Promise.resolve();
+    while (locked && !disposed) await new Promise((r) => setTimeout(r, 50));
+    if (disposed || lost) return;
+    if (master) {
+      locked = true;
+      try {
+        await develop_(look?.seed);
+      } finally {
+        locked = false;
+      }
+    }
+    post({ type: "restored" });
+    request();
   }
 
   const receive = async ({ data: d }: MessageEvent) => {
@@ -380,9 +438,10 @@ void main(){
             antialias: typeof document === "undefined",
           });
           renderer.setClearColor(0, 0);
-          d.canvas.addEventListener("webglcontextlost", () =>
-            post({ type: "fatal" }),
-          );
+          d.canvas.addEventListener("webglcontextlost", onLost);
+          d.canvas.addEventListener("webglcontextrestored", () => {
+            onRestored().catch(() => post({ type: "fatal" }));
+          });
           break;
         }
         case "resize":
@@ -402,6 +461,7 @@ void main(){
           break;
         case "visible":
           paused = !d.value;
+          arm();
           request();
           break;
         case "tilt":
@@ -606,6 +666,7 @@ void main(){
     receive,
     dispose() {
       disposed = true;
+      clearTimeout(lostTimer);
       master?.close();
       film?.dispose();
       renderer?.dispose();
