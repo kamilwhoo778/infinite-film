@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { center, cropEditor, pickFrame } from "./controls";
+  import { center, cropEditor } from "./controls";
   import "./controls.css";
   import type { Bridge } from "./local";
   import { apple, grab, PREVIEW_EDGE } from "./video";
@@ -20,7 +20,7 @@
   import Saved from "./Saved.svelte";
   import { isSaved, toggle } from "./favorites.svelte";
   import type { Favorite } from "./favorites";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { fly, fade, scale } from "svelte/transition";
   import { cubicOut, backOut } from "svelte/easing";
   let canvas: HTMLCanvasElement, picker: HTMLInputElement;
@@ -104,8 +104,21 @@
       error = "";
     }
   }
-  let negative:
-    { width: number; height: number; frame: Look["frame"] } | undefined;
+  let negative = $state.raw<{
+    width: number;
+    height: number;
+    frame: Look["frame"];
+  }>();
+  const borders = [
+    { id: "clean", label: "None" },
+    { id: "35mm", label: "35 mm" },
+    { id: "120", label: "120 film" },
+    { id: "instant", label: "Instant" },
+  ] as const;
+  let framesOpen = $state(false);
+  const borderId = $derived(
+    frameEnabled && negative ? negative.frame : "clean",
+  );
   let frameWidth = $state(0),
     frameHeight = $state(0);
   let area: HTMLDivElement;
@@ -382,6 +395,7 @@
       photoFile = undefined;
       point = center();
       stopVideo();
+      framesOpen = false;
       clip = video;
       clipFile = file;
       // Film borders are for prints; videos keep their own edges.
@@ -514,18 +528,25 @@
     else damage = v;
     tune();
   }
-  function chooseFrame() {
-    if (!negative || clip) return;
-    pickFrame(frameEnabled ? negative.frame : "clean", (style) => {
-      if (!negative) return;
-      frameEnabled = style !== "clean";
-      if (frameEnabled) negative.frame = style;
-      hitArea();
-      send("frame", {
-        enabled: frameEnabled,
-        style: frameEnabled ? style : undefined,
-      });
+  async function toggleBorders(event: MouseEvent) {
+    const trigger = event.currentTarget as HTMLButtonElement;
+    framesOpen = !framesOpen;
+    tap();
+    if (!framesOpen) return;
+    await tick();
+    const panel = trigger.closest(".panel");
+    if (panel) panel.scrollTop = panel.scrollHeight;
+  }
+  function chooseFrame(style: Look["frame"]) {
+    if (!negative || clip || busy || fatal) return;
+    frameEnabled = style !== "clean";
+    negative = { ...negative, frame: style };
+    hitArea();
+    send("frame", {
+      enabled: frameEnabled,
+      style: frameEnabled ? style : undefined,
     });
+    tap();
   }
   function tune() {
     send("tune", { grain: grain / 100, damage: damage / 100 });
@@ -831,6 +852,10 @@
   }
   function keyboard(e: KeyboardEvent) {
     if (document.querySelector("dialog[open]")) return;
+    if (e.key === "Escape" && framesOpen) {
+      framesOpen = false;
+      return;
+    }
     if (
       stock &&
       e.key.toLowerCase() === "z" &&
@@ -888,6 +913,22 @@
     });
   }
 </script>
+
+{#snippet borderChoices()}
+  <div class="film-choices" role="group" aria-label="Film border">
+    {#each borders as border (border.id)}
+      <button
+        type="button"
+        aria-pressed={border.id === borderId}
+        disabled={!!busy || fatal}
+        onclick={() => chooseFrame(border.id)}
+      >
+        <i class={"film-" + border.id} aria-hidden="true"></i>
+        {border.label}
+      </button>
+    {/each}
+  </div>
+{/snippet}
 
 <svelte:window
   onkeydown={keyboard}
@@ -1231,21 +1272,33 @@
           <button
             type="button"
             class="frame wide"
-            aria-haspopup="dialog"
-            aria-pressed={frameEnabled}
+            aria-expanded={framesOpen}
             disabled={!!busy || fatal}
-            onclick={chooseFrame}
+            onclick={toggleBorders}
           >
-            Film border <span aria-hidden="true"></span>
+            Film border
+            <small>{borders.find((b) => b.id === borderId)?.label}</small>
+            <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true">
+              <path
+                d="M1 1.5 6 6.5 11 1.5"
+                stroke="currentColor"
+                stroke-width="1.7"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
           </button>
+          {#if framesOpen}{@render borderChoices()}{/if}
         {/if}
       </div>
       <div class="adjust mob" role="tablist" aria-label="Adjust">
         {#each [["strength", "Strength"], ["grain", "Grain"], ["damage", "Damage"], ["format", "Format"]] as const as [id, label] (id)}
           <button
             role="tab"
-            aria-selected={tool === id}
+            aria-selected={!framesOpen && tool === id}
             onclick={() => {
+              framesOpen = false;
               tool = id;
               tap();
             }}
@@ -1317,7 +1370,9 @@
             />
           </svg><span class="label">Before</span>
         </button>
-        {#if tool === "format"}
+        {#if framesOpen && !clip}
+          <div class="mobile-borders mob">{@render borderChoices()}</div>
+        {:else if tool === "format"}
           <div class="formats mob" role="radiogroup" aria-label="Format">
             {#each formats as f (f.id)}
               <button
@@ -1360,12 +1415,21 @@
           <button
             type="button"
             class="frame mob"
-            aria-haspopup="dialog"
-            aria-pressed={frameEnabled}
+            aria-expanded={framesOpen}
             disabled={!!busy || fatal}
-            onclick={chooseFrame}
+            onclick={toggleBorders}
           >
-            Frame <span aria-hidden="true"></span>
+            Frame
+            <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true">
+              <path
+                d="M1 1.5 6 6.5 11 1.5"
+                stroke="currentColor"
+                stroke-width="1.7"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
           </button>
         {/if}
         <button

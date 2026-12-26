@@ -1,4 +1,3 @@
-import type { Look } from "./engine";
 export type CropPoint = { x: number; y: number };
 export const center = (): CropPoint => ({ x: 0.5, y: 0.5 });
 
@@ -78,33 +77,4 @@ export function cropEditor(
   panel.showModal();
   observer.observe(stage);
   picture.src = url;
-}
-export function pickFrame(
-  current: string,
-  apply: (frame: Look["frame"]) => void,
-) {
-  const panel = document.createElement("dialog");
-  panel.className = "crop-editor film-choices";
-  panel.setAttribute("aria-label", "Film border");
-  panel.innerHTML =
-    "<header><strong>Film border</strong><button>Cancel</button></header><section></section>";
-  panel.querySelector("button")!.onclick = () => panel.close();
-  for (const [id, title] of [
-    ["clean", "None"],
-    ["35mm", "35 mm"],
-    ["120", "120 film"],
-    ["instant", "Instant"],
-  ] as const) {
-    const button = document.createElement("button");
-    button.setAttribute("aria-pressed", String(current === id));
-    button.innerHTML = '<i class="film-' + id + '"></i>' + title;
-    button.onclick = () => {
-      panel.close();
-      apply(id);
-    };
-    panel.querySelector("section")!.append(button);
-  }
-  panel.onclose = () => panel.remove();
-  document.body.append(panel);
-  panel.showModal();
 }
