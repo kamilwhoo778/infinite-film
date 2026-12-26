@@ -14,6 +14,8 @@ import { cartridge } from "./canister";
 import { Developer } from "./developer";
 import { describe, develop, type Look } from "./engine";
 import { vertex, surface } from "./shaders";
+import { cropRect } from "./crop";
+import { readExif, withExif } from "./exif";
 
 let renderer: WebGLRenderer;
 const scene = new Scene();
@@ -117,9 +119,45 @@ const out = (t: number) => 1 - (1 - clamp(t)) ** 3;
 const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
 let seed = crypto.getRandomValues(new Uint32Array(1))[0];
 let framePreference: boolean | undefined;
+/** The full, upright photo or first video frame. Formats are cut from it. */
+let master: ImageBitmap | undefined,
+  exif: Uint8Array | undefined,
+  isVideo = false,
+  aspect = 0,
+  tuning = { grain: 1, damage: 1 };
+/** Builds the developer for the current format from the master image. */
+async function develop_(seed?: number, first = false) {
+  if (!master) return;
+  const r = cropRect(master.width, master.height, aspect);
+  const part = await createImageBitmap(master, r.x, r.y, r.width, r.height);
+  try {
+    const next = await Developer.load(
+      part,
+      isVideo
+        ? 960
+        : flat
+          ? 1120
+          : Math.min(
+              2048,
+              Math.max(
+                1200,
+                renderer.domElement.width,
+                renderer.domElement.height,
+              ),
+            ),
+    );
+    next.tuning = { ...tuning };
+    film?.dispose();
+    film = next;
+    advance(first, seed);
+  } finally {
+    part.close();
+  }
+}
 /** Grain offset that moves with every video frame, so the grain dances. */
 let jitter = 0,
-  exporting = false;
+  exporting = false,
+  queue: Promise<void> = Promise.resolve();
 function advance(first = false, fixed?: number) {
   if (!film) return;
   const prev = look;
@@ -305,7 +343,11 @@ async function save() {
     look.name.toLowerCase() + "-" + look.iso + "_" + look.code + ".jpg";
   try {
     if (!flat) await new Promise((r) => setTimeout(r, 560));
-    const blob = await film.save(renderer, amount);
+    let blob = await film.save(renderer, amount);
+    if (exif)
+      blob = new Blob([withExif(await blob.arrayBuffer(), exif)], {
+        type: "image/jpeg",
+      });
     self.postMessage({ type: "download", blob, filename });
   } finally {
     locked = false;
@@ -377,6 +419,66 @@ onmessage = async ({ data: d }) => {
         }
         locked = true;
         try {
+          const file: File | undefined = d.file;
+          const image: ImageBitmap = d.bitmap
+            ? d.bitmap
+            : await createImageBitmap(file!, {
+                imageOrientation: "from-image",
+              });
+          let data: Uint8Array | undefined;
+          if (file && /jpe?g/i.test(file.type))
+            data = readExif(
+              await file.arrayBuffer().catch(() => new ArrayBuffer(0)),
+            );
+          master?.close();
+          master = image;
+          exif = data;
+          isVideo = !!d.bitmap;
+          await develop_(typeof d.seed === "number" ? d.seed : undefined, true);
+        } finally {
+          locked = false;
+          request();
+        }
+        break;
+      }
+      case "format": {
+        aspect = Number(d.aspect) || 0;
+        if (!master || locked) break;
+        locked = true;
+        try {
+          await develop_(look?.seed);
+        } finally {
+          locked = false;
+          request();
+        }
+        break;
+      }
+      case "tune":
+        tuning = {
+          grain: Math.max(0, Math.min(2, Number(d.grain))),
+          damage: Math.max(0, Math.min(2, Number(d.damage))),
+        };
+        if (film && !locked) {
+          film.tune(renderer, tuning.grain, tuning.damage);
+          request();
+        }
+        break;
+      case "frame":
+        framePreference = Boolean(d.enabled);
+        if (film) film.frameEnabled = framePreference;
+        request();
+        break;
+      case "opacity":
+        amount = d.value / 100;
+        request();
+        break;
+      case "load": {
+        if (locked || exporting) {
+          d.bitmap?.close();
+          return;
+        }
+        locked = true;
+        try {
           const next = await Developer.load(
             d.bitmap ?? d.file,
             d.bitmap
@@ -418,23 +520,30 @@ onmessage = async ({ data: d }) => {
         request();
         break;
       case "exportFrame": {
-        if (!film) {
-          d.bitmap.close();
-          break;
-        }
-        jitter = (jitter + 37.13) % 997;
-        const image = await film.renderFrame(
-          renderer,
-          d.bitmap,
-          amount,
-          jitter,
-        );
-        self.postMessage(
-          { type: "exported", image },
-          {
-            transfer: [image.data.buffer],
-          },
-        );
+        // Frames arrive faster than they render; finish them strictly in order.
+        const id = d.id;
+        queue = queue.then(async () => {
+          if (!film) {
+            d.bitmap.close();
+            self.postMessage({ type: "exported", id, failed: true });
+            return;
+          }
+          try {
+            jitter = (jitter + 37.13) % 997;
+            const image = await film.renderFrame(
+              renderer,
+              d.bitmap,
+              amount,
+              jitter,
+            );
+            self.postMessage(
+              { type: "exported", id, image },
+              { transfer: [image.data.buffer] },
+            );
+          } catch {
+            self.postMessage({ type: "exported", id, failed: true });
+          }
+        });
         break;
       }
       case "roll":

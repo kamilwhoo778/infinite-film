@@ -516,7 +516,8 @@ input[type="range"]::-moz-range-thumb {
       "amount amount amount amount amount"
       "roll compare . like save";
   }
-  .amount {
+  .amount,
+  .formats {
     grid-area: amount;
   }
   .roll {
@@ -763,5 +764,310 @@ input[type="range"]::-moz-range-thumb {
   .studio:has(.hero) .hint {
     grid-column: 2;
     justify-self: center;
+  }
+}
+
+/* Adjustment chips above the toolbar */
+.target {
+  touch-action: pan-y;
+}
+.adjust {
+  flex-shrink: 0;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  margin-top: 2px;
+  border-radius: 999px;
+  background: var(--chip);
+}
+.adjust button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  transition:
+    background-color var(--ease),
+    color var(--ease),
+    box-shadow var(--ease);
+}
+.adjust button[aria-selected="true"] {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+}
+.badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.formats {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.formats button {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  transition:
+    background-color var(--ease),
+    color var(--ease),
+    transform 320ms var(--spring);
+}
+.formats button:hover {
+  color: var(--ink);
+}
+.formats button[aria-checked="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.formats button:active {
+  transform: scale(0.94);
+}
+.previous {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  margin: 0 0 6px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+}
+.previous:hover {
+  background: var(--chip);
+}
+@media (max-width: 430px) {
+  .adjust button {
+    padding: 0 11px;
+  }
+  .formats button {
+    padding: 0 9px;
+  }
+}
+@media (max-height: 640px) {
+  .previous {
+    display: none;
+  }
+}
+
+/* Compact sizing: smaller, calmer controls on every screen. */
+:root {
+  font-size: 15px;
+}
+.bar {
+  height: calc(44px + env(safe-area-inset-top));
+}
+.bar h1 {
+  font-size: 15px;
+}
+.back,
+.back span {
+  font-size: 15px;
+}
+.hero {
+  padding-top: clamp(10px, 2.5svh, 24px);
+}
+.hero h2 {
+  font-size: clamp(26px, 3.4vw, 40px);
+}
+.lede {
+  margin-top: 6px;
+  font-size: clamp(14px, 1.2vw, 16px);
+}
+.actions {
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.primary,
+.secondary {
+  min-height: 38px;
+  padding: 0 18px;
+  font-size: 15px;
+}
+.about {
+  padding-bottom: 4px;
+}
+.name {
+  font-size: 17px;
+}
+.kind {
+  font-size: 11px;
+}
+.text {
+  font-size: 13px;
+}
+.tags {
+  margin-top: 6px;
+  gap: 4px;
+}
+.tags li {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+.hint,
+.previous {
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.previous {
+  min-height: 28px;
+}
+.adjust {
+  gap: 2px;
+  padding: 2px;
+}
+.adjust button {
+  min-height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.tools {
+  gap: 6px;
+  width: min(calc(100% - 24px), 620px);
+  margin: 6px 0 max(12px, env(safe-area-inset-bottom));
+  padding: 5px;
+}
+.roll,
+.save {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.save {
+  min-width: 88px;
+}
+.compare {
+  width: auto;
+  height: 36px;
+  padding: 0 12px;
+  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.like {
+  width: 36px;
+  height: 36px;
+}
+.like svg {
+  width: 18px;
+  height: 18px;
+}
+.amount {
+  font-size: 12px;
+  gap: 8px;
+}
+input[type="range"] {
+  height: 36px;
+}
+input[type="range"]::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+}
+.frame {
+  font-size: 12px;
+  min-height: 36px;
+}
+.frame span {
+  width: 38px;
+  height: 22px;
+}
+.frame span::after {
+  width: 18px;
+  height: 18px;
+}
+.frame[aria-checked="true"] span::after {
+  transform: translateX(16px);
+}
+.formats button {
+  min-height: 30px;
+  font-size: 12px;
+}
+.toast {
+  top: calc(54px + env(safe-area-inset-top));
+  padding: 8px 16px;
+  font-size: 13px;
+}
+@media (min-width: 1024px) and (min-aspect-ratio: 5/4) {
+  .studio:has(.hero) {
+    grid-template-columns: minmax(280px, 0.55fr) 1.45fr;
+  }
+  .studio:has(.hero) .hero h2 {
+    font-size: clamp(36px, 3.4vw, 52px);
+  }
+}
+@media (max-width: 640px) {
+  .tools {
+    gap: 4px 6px;
+    padding: 4px 8px 8px;
+    border-radius: 22px;
+  }
+  .compare .label {
+    display: none;
+  }
+  .compare {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .hero h2 {
+    font-size: 24px;
+  }
+  .lede {
+    font-size: 13px;
+  }
+}
+@media (max-width: 430px) {
+  .roll {
+    width: 36px;
+  }
+  .adjust button {
+    padding: 0 10px;
+  }
+}
+.tools {
+  width: min(calc(100% - 24px), 760px);
+}
+.amount {
+  min-width: 170px;
+}
+.roll svg,
+.compare svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 640px) {
+  .amount {
+    min-width: 0;
   }
 }

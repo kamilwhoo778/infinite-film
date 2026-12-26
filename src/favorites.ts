@@ -4,10 +4,22 @@ export type Favorite = {
   name: string;
   opacity: number;
   frame: boolean;
+  /** Grain and damage in percent (100 is the recipe), and the crop format. */
+  grain?: number;
+  damage?: number;
+  format?: string;
   created: string;
 };
 
 export const LIMIT = 200;
+
+/** A 0–200 percentage, or nothing when missing or invalid. */
+const percent = (key: string, value: unknown) => {
+  const n = Number(value);
+  return value === undefined || !Number.isFinite(n)
+    ? {}
+    : { [key]: Math.max(0, Math.min(200, Math.round(n))) };
+};
 
 const isSeed = (n: unknown): n is number =>
   typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
@@ -30,6 +42,12 @@ export function clean(value: unknown): Favorite[] {
         ? Math.max(0, Math.min(100, Math.round(opacity)))
         : 100,
       frame: item.frame !== false,
+      ...percent("grain", item.grain),
+      ...percent("damage", item.damage),
+      ...(typeof item.format === "string" &&
+      ["original", "4:5", "1:1", "9:16", "cinema"].includes(item.format)
+        ? { format: item.format }
+        : {}),
       created: Number.isNaN(Date.parse(created))
         ? new Date(0).toISOString()
         : created,
