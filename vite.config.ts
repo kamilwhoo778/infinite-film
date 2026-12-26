@@ -16,6 +16,8 @@ export default defineConfig({
       workbox: {
         maximumFileSizeToCacheInBytes: 4000000,
         globPatterns: ["**/*.{js,css,html,png,webp,svg,json}"],
+        // Showcase media is large and only needed online; the app works without it.
+        globIgnores: ["**/showcase/**", "**/og.jpg"],
       },
     }),
   ],

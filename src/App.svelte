@@ -27,7 +27,10 @@
     dragging = $state(false),
     fatal = $state(false),
     current = $state<number>();
-  let pending: File | undefined;
+  let { initial, onhome }: { initial?: File; onhome?: () => void } = $props();
+  /** A file waiting for the worker: the one picked on the landing page, if any. */
+  // svelte-ignore state_referenced_locally
+  let pending: File | undefined = initial;
   let about = $state<{ kind: string; text: string; tags: string[] }>();
   let code = "";
   /** The open video, its live preview and the export progress (0–1). */
@@ -450,6 +453,22 @@
     tap();
     send("format", { aspect: aspectOf(id) });
   }
+  function setValue(id: string, v: number) {
+    if (id === "strength") {
+      amount = v;
+      hitArea();
+      send("opacity", { value: amount });
+      return;
+    }
+    if (id === "grain") grain = v;
+    else damage = v;
+    tune();
+  }
+  function toggleFrame() {
+    frameEnabled = !frameEnabled;
+    hitArea();
+    send("frame", { enabled: frameEnabled });
+  }
   function tune() {
     send("tune", { grain: grain / 100, damage: damage / 100 });
   }
@@ -680,26 +699,36 @@
       </button>
     {/if}
     <h1 class="brand">
-      <svg aria-hidden="true" width="30" height="19" viewBox="0 0 42 26">
-        <defs>
-          <linearGradient id="loop" x1="0" x2="1">
-            <stop offset="0" stop-color="#ff9f0a" />
-            <stop offset=".5" stop-color="#ff375f" />
-            <stop offset="1" stop-color="#bf5af2" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M21 13C-3 -21 -3 47 21 13S45 47 21 13"
-          fill="none"
-          stroke="url(#loop)"
-          stroke-width="4.3"
-        />
-      </svg>Infinite Film
+      <a
+        href="/"
+        class="home"
+        onclick={(e) => {
+          if (!onhome) return;
+          e.preventDefault();
+          onhome();
+        }}
+      >
+        <svg aria-hidden="true" width="30" height="19" viewBox="0 0 42 26">
+          <defs>
+            <linearGradient id="loop" x1="0" x2="1">
+              <stop offset="0" stop-color="#ff9f0a" />
+              <stop offset=".5" stop-color="#ff375f" />
+              <stop offset="1" stop-color="#bf5af2" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M21 13C-3 -21 -3 47 21 13S45 47 21 13"
+            fill="none"
+            stroke="url(#loop)"
+            stroke-width="4.3"
+          />
+        </svg>Infinite Film
+      </a>
     </h1>
     <Saved {current} onuse={use} />
   </header>
   <div class="studio">
-    {#if !stock || sample}
+    {#if !stock}
       <section class="hero" aria-labelledby="intro-title">
         <h2 id="intro-title">A new film. Every tap.</h2>
         <p class="lede">
@@ -742,272 +771,314 @@
         onpointerleave={() => send("tilt", { x: 0, y: 0 })}
       ></button>
     </div>
-    {#if stock && about}
-      {#key current}
-        <section class="about" aria-live="polite">
-          <p
-            class="name"
-            in:fly={{ y: 10, duration: ms(420), easing: cubicOut }}
+  </div>
+  {#if stock}
+    <aside
+      class="panel"
+      in:fly={{ y: 24, duration: ms(520), delay: ms(150), easing: cubicOut }}
+    >
+      {#if sample}
+        <div class="start">
+          <button
+            class="primary"
+            onclick={() => choose("photo")}
+            disabled={fatal || (!!busy && !sample)}
           >
-            {stock}
-          </p>
-          <p
-            class="kind"
-            in:fly={{ y: 8, duration: ms(420), easing: cubicOut }}
+            Use my photo
+          </button>
+          <button
+            class="secondary"
+            onclick={() => choose("video")}
+            disabled={fatal || (!!busy && !sample)}
           >
-            {about.kind}
-          </p>
-          <p
-            class="text"
-            in:fly={{
-              y: 8,
-              duration: ms(420),
-              delay: ms(50),
-              easing: cubicOut,
+            Use my video
+          </button>
+        </div>
+      {/if}
+      {#if about}
+        {#key current}
+          <section class="about" aria-live="polite">
+            <p
+              class="name"
+              in:fly={{ y: 10, duration: ms(420), easing: cubicOut }}
+            >
+              {stock}
+            </p>
+            <p
+              class="kind"
+              in:fly={{ y: 8, duration: ms(420), easing: cubicOut }}
+            >
+              {about.kind}
+            </p>
+            <p
+              class="text"
+              in:fly={{
+                y: 8,
+                duration: ms(420),
+                delay: ms(50),
+                easing: cubicOut,
+              }}
+            >
+              {about.text}
+            </p>
+            <ul class="tags">
+              {#each about.tags as tag, i (tag)}<li
+                  in:scale={{
+                    start: 0.8,
+                    duration: ms(380),
+                    delay: ms(110 + i * 45),
+                    easing: backOut,
+                  }}
+                >
+                  {tag}
+                </li>{/each}
+            </ul>
+          </section>
+        {/key}
+        {#if canUndo}
+          <button class="previous" onclick={undo} disabled={!!busy}>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+            </svg>Previous look
+          </button>
+        {:else if sample}
+          <p class="hint">Tap or swipe the photo for the next film</p>
+        {/if}
+      {/if}
+      <div class="desk sliders">
+        {#each [["strength", "Strength", 100], ["grain", "Grain", 200], ["damage", "Damage", 200]] as const as [id, label, max] (id)}
+          {@const value =
+            id === "strength" ? amount : id === "grain" ? grain : damage}
+          <label class="slider">
+            <span class="row">
+              <span>{label}</span><output>{value}%</output>
+            </span>
+            <input
+              type="range"
+              min="0"
+              {max}
+              step="1"
+              {value}
+              style:--fill={(value / max) * 100 + "%"}
+              aria-valuetext={value + " percent"}
+              disabled={!!busy || fatal}
+              oninput={(e) => setValue(id, e.currentTarget.valueAsNumber)}
+              ondblclick={() => setValue(id, 100)}
+            />
+          </label>
+        {/each}
+        <div class="group">
+          <span class="row"><span>Format</span></span>
+          <div class="formats grid" role="radiogroup" aria-label="Format">
+            {#each formats as f (f.id)}
+              <button
+                role="radio"
+                aria-checked={format === f.id}
+                disabled={!!busy || fatal}
+                onclick={() => setFormat(f.id)}
+              >
+                {f.label}
+              </button>
+            {/each}
+          </div>
+        </div>
+        {#if !clip}
+          <button
+            type="button"
+            class="frame wide"
+            role="switch"
+            aria-checked={frameEnabled}
+            disabled={!!busy || fatal}
+            onclick={toggleFrame}
+          >
+            Film border <span aria-hidden="true"></span>
+          </button>
+        {/if}
+      </div>
+      <div class="adjust mob" role="tablist" aria-label="Adjust">
+        {#each [["strength", "Strength"], ["grain", "Grain"], ["damage", "Damage"], ["format", "Format"]] as const as [id, label] (id)}
+          <button
+            role="tab"
+            aria-selected={tool === id}
+            onclick={() => {
+              tool = id;
+              tap();
             }}
           >
-            {about.text}
-          </p>
-          <ul class="tags">
-            {#each about.tags as tag, i (tag)}<li
-                in:scale={{
-                  start: 0.8,
-                  duration: ms(380),
-                  delay: ms(110 + i * 45),
-                  easing: backOut,
-                }}
+            {label}{#if id === "format" && format !== "original"}<span
+                class="badge"
               >
-                {tag}
-              </li>{/each}
-          </ul>
-        </section>
-      {/key}
-      {#if canUndo}
-        <button class="previous" onclick={undo} disabled={!!busy}>
+                {formats.find((f) => f.id === format)?.label}
+              </span>{/if}
+          </button>
+        {/each}
+      </div>
+      <div class="tools">
+        <button
+          class="roll"
+          onclick={roll}
+          disabled={!!busy || fatal}
+          aria-keyshortcuts="Space"
+        >
           <svg
-            width="14"
-            height="14"
+            width="18"
+            height="18"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="2.4"
+            stroke-width="2.2"
             stroke-linecap="round"
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" />
-          </svg>Previous look
+            <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
+          </svg><span class="label">New film</span>
         </button>
-      {:else if sample}
-        <p class="hint">Tap or swipe the photo for the next film</p>
-      {/if}
-    {/if}
-  </div>
-  {#if stock}
-    <div
-      class="adjust"
-      role="tablist"
-      aria-label="Adjust"
-      in:fly={{ y: 24, duration: ms(520), delay: ms(180), easing: cubicOut }}
-    >
-      {#each [["strength", "Strength"], ["grain", "Grain"], ["damage", "Damage"], ["format", "Format"]] as const as [id, label] (id)}
         <button
-          role="tab"
-          aria-selected={tool === id}
-          onclick={() => {
-            tool = id;
-            tap();
-          }}
-        >
-          {label}{#if id === "format" && format !== "original"}<span
-              class="badge"
-            >
-              {formats.find((f) => f.id === format)?.label}
-            </span>{/if}
-        </button>
-      {/each}
-    </div>
-    <div
-      class="tools"
-      in:fly={{ y: 48, duration: ms(620), delay: ms(250), easing: backOut }}
-    >
-      <button
-        class="roll"
-        onclick={roll}
-        disabled={!!busy || fatal}
-        aria-keyshortcuts="Space"
-      >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
-        </svg><span class="label">New film</span>
-      </button>
-      <button
-        class="compare"
-        class:holding={comparing}
-        aria-label="Hold to see the original"
-        title="Hold to see the original"
-        disabled={!!busy || fatal}
-        onpointerdown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          compare(true);
-        }}
-        onpointerup={() => compare(false)}
-        onpointercancel={() => compare(false)}
-        onkeydown={(e) => {
-          if (e.key === " " || e.key === "Enter") {
-            e.preventDefault();
+          class="compare"
+          class:holding={comparing}
+          aria-label="Hold to see the original"
+          title="Hold to see the original"
+          disabled={!!busy || fatal}
+          onpointerdown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
             compare(true);
-          }
-        }}
-        onkeyup={() => compare(false)}
-        oncontextmenu={(e) => e.preventDefault()}
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-          <rect
-            x="3.5"
-            y="4.5"
-            width="17"
-            height="15"
-            rx="3"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-          />
-          <path
-            d="M12 4.5h5.5a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H12Z"
-            fill="currentColor"
-          />
-        </svg><span class="label">Before</span>
-      </button>
-      {#if tool === "format"}
-        <div class="formats" role="radiogroup" aria-label="Format">
-          {#each formats as f (f.id)}
-            <button
-              role="radio"
-              aria-checked={format === f.id}
+          }}
+          onpointerup={() => compare(false)}
+          onpointercancel={() => compare(false)}
+          onkeydown={(e) => {
+            if (e.key === " " || e.key === "Enter") {
+              e.preventDefault();
+              compare(true);
+            }
+          }}
+          onkeyup={() => compare(false)}
+          oncontextmenu={(e) => e.preventDefault()}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <rect
+              x="3.5"
+              y="4.5"
+              width="17"
+              height="15"
+              rx="3"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            />
+            <path
+              d="M12 4.5h5.5a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H12Z"
+              fill="currentColor"
+            />
+          </svg><span class="label">Before</span>
+        </button>
+        {#if tool === "format"}
+          <div class="formats mob" role="radiogroup" aria-label="Format">
+            {#each formats as f (f.id)}
+              <button
+                role="radio"
+                aria-checked={format === f.id}
+                disabled={!!busy || fatal}
+                onclick={() => setFormat(f.id)}
+              >
+                {f.label}
+              </button>
+            {/each}
+          </div>
+        {:else}
+          {@const max = tool === "strength" ? 100 : 200}
+          {@const value =
+            tool === "strength" ? amount : tool === "grain" ? grain : damage}
+          {@const label =
+            tool === "strength"
+              ? "Strength"
+              : tool === "grain"
+                ? "Grain"
+                : "Damage"}
+          <label class="amount mob">
+            <span>{label}</span><input
+              type="range"
+              aria-label={label}
+              min="0"
+              {max}
+              step="1"
+              {value}
+              style:--fill={(value / max) * 100 + "%"}
+              aria-valuetext={value + " percent"}
+              oninput={(e) => setValue(tool, e.currentTarget.valueAsNumber)}
+              ondblclick={() => setValue(tool, 100)}
               disabled={!!busy || fatal}
-              onclick={() => setFormat(f.id)}
-            >
-              {f.label}
-            </button>
-          {/each}
-        </div>
-      {:else}
-        {@const max = tool === "strength" ? 100 : 200}
-        {@const value =
-          tool === "strength" ? amount : tool === "grain" ? grain : damage}
-        {@const label =
-          tool === "strength"
-            ? "Strength"
-            : tool === "grain"
-              ? "Grain"
-              : "Damage"}
-        <label class="amount">
-          <span>{label}</span><input
-            type="range"
-            aria-label={label}
-            min="0"
-            {max}
-            step="1"
-            {value}
-            style:--fill={(value / max) * 100 + "%"}
-            aria-valuetext={value + " percent"}
-            oninput={(e) => {
-              const v = e.currentTarget.valueAsNumber;
-              if (tool === "strength") {
-                amount = v;
-                hitArea();
-                send("opacity", { value: amount });
-              } else {
-                if (tool === "grain") grain = v;
-                else damage = v;
-                tune();
-              }
-            }}
-            ondblclick={() => {
-              if (tool === "grain") grain = 100;
-              else if (tool === "damage") damage = 100;
-              else {
-                amount = 100;
-                send("opacity", { value: 100 });
-              }
-              tune();
-            }}
+            /><output>{value}%</output>
+          </label>
+        {/if}
+        {#if !clip}
+          <button
+            type="button"
+            class="frame mob"
+            role="switch"
+            aria-checked={frameEnabled}
             disabled={!!busy || fatal}
-          /><output>{value}%</output>
-        </label>
-      {/if}
-      {#if !clip}
+            onclick={toggleFrame}
+          >
+            Frame <span aria-hidden="true"></span>
+          </button>
+        {/if}
         <button
           type="button"
-          class="frame"
-          role="switch"
-          aria-checked={frameEnabled}
-          disabled={!!busy || fatal}
-          onclick={() => {
-            frameEnabled = !frameEnabled;
-            hitArea();
-            send("frame", { enabled: frameEnabled });
-          }}
+          class="like"
+          aria-pressed={hearted}
+          aria-label={hearted ? "Remove from saved looks" : "Save this look"}
+          title={hearted ? "Remove from saved looks" : "Save this look"}
+          aria-keyshortcuts="L"
+          disabled={!!busy || fatal || current === undefined}
+          onclick={heart}
         >
-          Frame <span aria-hidden="true"></span>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 7-6.9l.8.8.8-.8a4.9 4.9 0 0 1 7 6.9Z"
+            />
+          </svg>
         </button>
-      {/if}
-      <button
-        type="button"
-        class="like"
-        aria-pressed={hearted}
-        aria-label={hearted ? "Remove from saved looks" : "Save this look"}
-        title={hearted ? "Remove from saved looks" : "Save this look"}
-        aria-keyshortcuts="L"
-        disabled={!!busy || fatal || current === undefined}
-        onclick={heart}
-      >
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 7-6.9l.8.8.8-.8a4.9 4.9 0 0 1 7 6.9Z"
-          />
-        </svg>
-      </button>
-      <button
-        class="save"
-        class:exporting={progress !== undefined}
-        disabled={(!!busy && progress === undefined) ||
-          fatal ||
-          (!!clip && !recordable && !encodable)}
-        onclick={save}
-        aria-keyshortcuts="S"
-        style:--progress={progress === undefined
-          ? undefined
-          : Math.round(progress * 100) + "%"}
-      >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+        <button
+          class="save"
+          class:exporting={progress !== undefined}
+          disabled={(!!busy && progress === undefined) ||
+            fatal ||
+            (!!clip && !recordable && !encodable)}
+          onclick={save}
+          aria-keyshortcuts="S"
+          style:--progress={progress === undefined
+            ? undefined
+            : Math.round(progress * 100) + "%"}
         >
-          <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />
-        </svg>{progress !== undefined
-          ? Math.round(progress * 100) + "% · Stop"
-          : busy || (clip ? "Export" : "Save")}
-      </button>
-    </div>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />
+          </svg>{progress !== undefined
+            ? Math.round(progress * 100) + "% · Stop"
+            : busy || (clip ? "Export" : "Save")}
+        </button>
+      </div>
+    </aside>
   {/if}
   {#if error}<p class="alert" role="alert">{error}</p>{/if}
   {#if toast}

@@ -1,8 +1,10 @@
 # Infinite Film
 
-The app opens straight into a live demo: the sample photo develops a new film look every few seconds, with its name, family, description and tags shown underneath. The demo stops as soon as you touch anything. Choose Use my photo or Use my video, or drop or paste a file.
+The site opens on a scrolling landing page at `/`: a filmed video hero, a before/after that develops as you scroll, one real photo per film family, a grain close-up, filmed videos, the crop formats and a closing call to action. Start filming, or dropping or pasting a file anywhere, opens the editor at `/app`. The editor code loads only then (and is prefetched after a few seconds). The landing media lives in `public/showcase/`. Every "after" image and video was developed by this app. The originals are from Unsplash and Pexels, used under their free licences.
 
-Tap the print, swipe left or press → for a new film. Swipe right, press ← or ⌘/Ctrl+Z, or choose Previous look to go back. Hold Before to see the original. The chips above the toolbar switch the slider between Strength, Grain and Damage (dust, scratches, leaks and burns, 0–200%). Double-click a slider to reset it. Format crops to 4:5 or 1:1 for feeds, 9:16 for Stories or 2.39:1 Cinema. S saves, L saves the look.
+In the editor, the sample photo develops a new film look every few seconds until you touch anything. Choose Use my photo or Use my video, or drop or paste a file.
+
+On tablets and desktops (760 px and wider) every control sits in a panel beside the photo, with New film, Before, the heart and Save always visible. Phones keep the controls under the photo, within thumb reach. Tap the print, swipe left or press → for a new film. Swipe right, press ← or ⌘/Ctrl+Z, or choose Previous look to go back. Hold Before to see the original. The chips above the toolbar switch the slider between Strength, Grain and Damage (dust, scratches, leaks and burns, 0–200%). Double-click a slider to reset it. Format crops to 4:5 or 1:1 for feeds, 9:16 for Stories or 2.39:1 Cinema. S saves, L saves the look.
 
 On phones, Save and Export open the share sheet. Exports keep the original file name, and JPEG exports keep the camera's EXIF data (orientation reset, thumbnail removed).
 

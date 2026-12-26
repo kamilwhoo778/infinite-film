@@ -1071,3 +1071,269 @@ input[type="range"]::-moz-range-thumb {
     min-width: 0;
   }
 }
+
+.home {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Controls panel. Phones: a stack under the photo, within thumb reach. */
+.panel {
+  flex-shrink: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+}
+.start {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: 4px 0 8px;
+}
+.desk {
+  display: none;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.row output {
+  min-width: 0;
+  color: var(--ink);
+}
+
+/* Tablets and desktops: controls sit beside the photo, not at the bottom. */
+@media (min-width: 760px) {
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 28vw, 360px);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .bar {
+    grid-column: 1 / -1;
+  }
+  .studio {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 16px 0 16px 16px;
+  }
+  main:not(:has(.panel)) .studio {
+    grid-column: 1 / -1;
+  }
+  .panel {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+    align-items: stretch;
+    gap: 14px;
+    width: auto;
+    max-height: calc(100svh - 64px);
+    margin: 0 16px 0 8px;
+    padding: 18px;
+    overflow-y: auto;
+    border-radius: 24px;
+    background: var(--glass);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border: 1px solid var(--glass-line);
+    box-shadow: var(--shadow);
+    scrollbar-width: thin;
+  }
+  .mob {
+    display: none !important;
+  }
+  .desk {
+    display: grid;
+    gap: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--glass-line);
+  }
+  .start {
+    margin: 0;
+    flex-direction: column;
+  }
+  .start button {
+    width: 100%;
+  }
+  .about {
+    max-width: none;
+    padding: 0;
+    text-align: left;
+  }
+  .about .tags {
+    justify-content: flex-start;
+  }
+  .panel .hint,
+  .panel .previous {
+    align-self: flex-start;
+    margin: -6px 0 0;
+  }
+  .panel .previous {
+    padding-left: 0;
+  }
+  .slider {
+    display: grid;
+    gap: 2px;
+  }
+  .slider input[type="range"] {
+    height: 28px;
+  }
+  .group {
+    display: grid;
+    gap: 6px;
+  }
+  .formats.grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--chip);
+  }
+  .formats.grid button {
+    min-height: 30px;
+    padding: 0;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+  .formats.grid button[aria-checked="true"] {
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+  }
+  .frame.wide {
+    justify-content: space-between;
+    width: 100%;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .panel .tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    grid-template-areas:
+      "roll compare like"
+      "save save save";
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+    padding: 14px 0 0;
+    border: 0;
+    border-top: 1px solid var(--glass-line);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .panel .roll {
+    grid-area: roll;
+    width: auto;
+    padding: 0 10px;
+  }
+  .panel .roll .label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  .panel .compare {
+    grid-area: compare;
+    width: auto;
+    justify-content: center;
+  }
+  .panel .compare .label {
+    display: inline;
+  }
+  .panel .like {
+    grid-area: like;
+  }
+  .panel .save {
+    grid-area: save;
+    height: 42px;
+    font-size: 15px;
+  }
+  .toast {
+    left: calc(50% - clamp(140px, 14vw, 180px));
+  }
+}
+/* Short laptop screens: drop the long description first. */
+@media (min-width: 760px) and (max-height: 720px) {
+  .panel .text {
+    display: none;
+  }
+  .panel {
+    gap: 10px;
+    padding: 14px;
+  }
+  .desk {
+    gap: 10px;
+  }
+}
+@media (min-width: 760px) {
+  .panel {
+    min-width: 0;
+  }
+  .panel .tools {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+  }
+  .panel .roll,
+  .panel .compare {
+    min-width: 0;
+    padding: 0 8px;
+    gap: 5px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 760px) {
+  /* New film, Before, heart and Save stay visible even when the panel scrolls. */
+  .panel .tools {
+    position: sticky;
+    bottom: -18px;
+    z-index: 1;
+    margin: 0 -18px -18px;
+    padding: 12px 18px 18px;
+    width: auto;
+    background: color-mix(in srgb, var(--card) 92%, transparent);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+}
+@media (min-width: 760px) and (max-height: 860px) {
+  .start {
+    flex-direction: row;
+  }
+  .start button {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  .panel .text {
+    display: none;
+  }
+  .panel {
+    gap: 10px;
+    padding: 14px;
+  }
+  .panel .tools {
+    bottom: -14px;
+    margin: 0 -14px -14px;
+    padding: 10px 14px 14px;
+  }
+  .desk {
+    gap: 8px;
+    padding-top: 10px;
+  }
+}
