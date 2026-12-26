@@ -1,3 +1,4 @@
+import { surface } from "./canvas";
 import {
   ALL_FORMATS,
   BlobSource,
@@ -72,7 +73,7 @@ export async function encode(
         process: async (sample) => {
           const bitmap = await createImageBitmap(sample.toCanvasImageSource());
           const image = await render(bitmap);
-          const canvas = new OffscreenCanvas(width, height);
+          const canvas = surface(width, height);
           canvas.getContext("2d")!.putImageData(image, 0, 0);
           return canvas;
         },

@@ -1,3 +1,4 @@
+import { surface } from "./canvas";
 import { paper } from "./layout";
 import { CanvasTexture, SRGBColorSpace } from "three";
 import { generator, type Look } from "./engine";
@@ -5,10 +6,12 @@ import { generator, type Look } from "./engine";
 export function artwork(
   w: number,
   h: number,
-  paint: (c: OffscreenCanvasRenderingContext2D) => void,
+  paint: (
+    c: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
+  ) => void,
   srgb = false,
 ) {
-  const canvas = new OffscreenCanvas(w, h);
+  const canvas = surface(w, h);
   const c = canvas.getContext("2d")!;
   paint(c);
   const tex = new CanvasTexture(canvas);

@@ -11,16 +11,21 @@ export type Format = (typeof formats)[number]["id"];
 export const aspectOf = (id: string) =>
   formats.find((f) => f.id === id)?.aspect ?? 0;
 
-/** The largest centred rectangle of the given aspect, in whole pixels. 0 keeps the full frame. */
-export function cropRect(width: number, height: number, aspect: number) {
+/** The largest movable rectangle of the given aspect, in whole pixels. 0 keeps the full frame. */
+export function cropRect(
+  width: number,
+  height: number,
+  aspect: number,
+  point = { x: 0.5, y: 0.5 },
+) {
   if (!aspect || !width || !height) return { x: 0, y: 0, width, height };
   let w = width,
     h = height;
   if (width / height > aspect) w = Math.max(1, Math.round(height * aspect));
   else h = Math.max(1, Math.round(width / aspect));
   return {
-    x: Math.floor((width - w) / 2),
-    y: Math.floor((height - h) / 2),
+    x: Math.floor((width - w) * Math.min(1, Math.max(0, point.x))),
+    y: Math.floor((height - h) * Math.min(1, Math.max(0, point.y))),
     width: w,
     height: h,
   };

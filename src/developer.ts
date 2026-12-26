@@ -1,3 +1,4 @@
+import { surface, jpeg } from "./canvas";
 import { paper } from "./layout";
 import {
   Mesh,
@@ -152,6 +153,13 @@ export class Developer {
     this.border = dust(l, this.aspect);
     this.lastPaper?.dispose();
     this.lastPaper = this.paperTexture;
+    this.setBorder(l);
+    this.layers.reverse();
+    this.look = l;
+    this.params = this.recipe(l);
+    this.expose(renderer, this.layers[0], this.preview, this.params);
+  }
+  setBorder(l: Look) {
     this.frame =
       l.frame === "clean"
         ? (["35mm", "instant", "120"] as const)[l.seed % 3]
@@ -161,10 +169,6 @@ export class Developer {
       this.source.width,
       this.source.height,
     );
-    this.layers.reverse();
-    this.look = l;
-    this.params = this.recipe(l);
-    this.expose(renderer, this.layers[0], this.preview, this.params);
   }
   /** User multipliers on top of the recipe: grain and damage (dust, scratches, leaks). */
   tuning = { grain: 1, damage: 1 };
@@ -219,10 +223,13 @@ export class Developer {
       ch = Math.min(h, y + th + pad) - top;
     // Flatten EXIF orientation before cropping. Bitmap crop rectangles can
     // otherwise be interpreted in the encoded sensor coordinate system.
-    const region = new OffscreenCanvas(cw, ch);
+    const region = surface(cw, ch);
     const ctx = region.getContext("2d")!;
     ctx.drawImage(this.source, -left, -top);
-    const part = region.transferToImageBitmap();
+    const part =
+      "transferToImageBitmap" in region
+        ? region.transferToImageBitmap()
+        : await createImageBitmap(region);
     region.width = 1;
     region.height = 1;
     const t = texture(part);
@@ -275,7 +282,7 @@ export class Developer {
   async save(renderer: WebGLRenderer, strength: number) {
     const { width: w, height: h } = this.source;
     const sheet = this.layout();
-    const output = new OffscreenCanvas(sheet.width, sheet.height);
+    const output = surface(sheet.width, sheet.height);
     const c = output.getContext("2d", { alpha: false });
     if (!c) throw Error("Insufficient memory");
     if (this.paperTexture && sheet.height > h)
@@ -298,9 +305,10 @@ export class Developer {
           );
           c.putImageData(image, x + sheet.left, y + sheet.top);
         }
-      return await output.convertToBlob({ type: "image/jpeg", quality: 0.95 });
+      return await jpeg(output);
     } finally {
       tile.dispose();
+      output.width = output.height = 1;
     }
   }
 }

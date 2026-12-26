@@ -88,3 +88,9 @@ describe("exif", () => {
     expect(readExif(new Uint8Array([1, 2, 3]).buffer)).toBe(undefined);
   });
 });
+it("moves the crop across the source and clamps at both edges", () => {
+  expect(cropRect(1600, 900, 1, { x: 1, y: 0 }).x).toBe(700);
+  expect(cropRect(900, 1600, 1, { x: 0, y: 0.25 }).y).toBe(175);
+  expect(cropRect(1600, 900, 1, { x: -1, y: 2 }).x).toBe(0);
+  expect(cropRect(900, 1600, 1, { x: 0, y: 2 }).y).toBe(700);
+});

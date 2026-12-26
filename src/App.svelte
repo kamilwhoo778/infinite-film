@@ -1,4 +1,10 @@
 <script lang="ts">
+  import { center, cropEditor, pickFrame } from "./controls";
+  import "./controls.css";
+  import type { Bridge } from "./local";
+  import { apple, grab, PREVIEW_EDGE } from "./video";
+  let photoFile: File | undefined,
+    point = center();
   import { fit, paper } from "./layout";
   import type { Look } from "./engine";
   import {
@@ -18,7 +24,7 @@
   import { fly, fade, scale } from "svelte/transition";
   import { cubicOut, backOut } from "svelte/easing";
   let canvas: HTMLCanvasElement, picker: HTMLInputElement;
-  let worker: Worker | undefined;
+  let worker: Worker | Bridge | undefined;
   let stock = $state(""),
     amount = $state(100),
     frameEnabled = $state(false),
@@ -69,7 +75,7 @@
   const stream = (video: HTMLVideoElement) =>
     preview(
       video,
-      (bitmap) => worker?.postMessage({ type: "frame", bitmap }, [bitmap]),
+      (bitmap) => worker?.postMessage({ type: "videoFrame", bitmap }, [bitmap]),
       () => aspectOf(format),
     );
   /** Looks seen so far, for undo and swiping back. */
@@ -166,7 +172,7 @@
     fatal = true;
     busy = "";
     error =
-      "This browser needs WebGL2 and OffscreenCanvas. Try a recent browser with graphics acceleration.";
+      "WebGL2 could not start. Close other graphics tabs and reload the editor.";
   }
   onMount(() => {
     const observer = new ResizeObserver(resize);
@@ -185,13 +191,38 @@
         power();
       })
       .catch(() => {});
+    let disposed = false;
     const start = requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
+      requestAnimationFrame(async () => {
+        if (disposed) return;
         try {
-          const offscreen = canvas.transferControlToOffscreen();
-          worker = new Worker(new URL("./photo.worker.ts", import.meta.url), {
-            type: "module",
-          });
+          let target: HTMLCanvasElement | OffscreenCanvas = canvas;
+          if (
+            !apple &&
+            typeof Worker !== "undefined" &&
+            typeof OffscreenCanvas !== "undefined" &&
+            canvas.transferControlToOffscreen
+          ) {
+            try {
+              const test = new OffscreenCanvas(1, 1).getContext("webgl2");
+              if (test) {
+                test.getExtension("WEBGL_lose_context")?.loseContext();
+                worker = new Worker(
+                  new URL("./photo.worker.ts", import.meta.url),
+                  { type: "module" },
+                );
+                target = canvas.transferControlToOffscreen();
+              }
+            } catch {
+              worker?.terminate();
+              worker = undefined;
+            }
+          }
+          if (!worker) {
+            const { localRenderer } = await import("./local");
+            if (disposed) return;
+            worker = localRenderer();
+          }
           worker.onerror = fail;
           worker.onmessage = ({ data: d }) => {
             if (d.type === "fatal") {
@@ -203,7 +234,7 @@
               resize();
               return;
             }
-            if (d.type !== "ready" || d.first) busy = "";
+            if (["ready", "download", "error"].includes(d.type)) busy = "";
             if (d.type === "frameDone") {
               live?.done();
               return;
@@ -249,7 +280,10 @@
                   : "Couldn’t process this photo. Try a smaller file.";
             if (d.type === "download") deliver(d.blob, d.filename);
           };
-          worker.postMessage({ type: "init", canvas: offscreen }, [offscreen]);
+          worker.postMessage(
+            { type: "init", canvas: target },
+            target === canvas ? [] : [target],
+          );
           resize();
           observer.observe(area);
           if (pending) {
@@ -267,6 +301,7 @@
     motion.addEventListener("change", resize);
     lowPower.addEventListener("change", resize);
     return () => {
+      disposed = true;
       cancelAnimationFrame(start);
       observer.disconnect();
       worker?.terminate();
@@ -329,6 +364,8 @@
       return;
     }
     stopVideo();
+    photoFile = file;
+    point = center();
     send("load", { file, seed: queued?.seed });
     queued = undefined;
   }
@@ -341,7 +378,9 @@
   async function loadVideo(file: File) {
     try {
       const video = await openVideo(file);
-      const first = await createImageBitmap(video);
+      const first = await grab(video, PREVIEW_EDGE);
+      photoFile = undefined;
+      point = center();
       stopVideo();
       clip = video;
       clipFile = file;
@@ -439,10 +478,22 @@
     }
   }
   function setFormat(id: Format) {
-    if (format === id || busy) return;
-    format = id;
-    tap();
-    send("format", { aspect: aspectOf(id) });
+    if (busy || fatal) return;
+    const apply = (position: ReturnType<typeof center>) => {
+      point = position;
+      format = id;
+      tap();
+      busy = "Cropping…";
+      send("format", { aspect: aspectOf(id), point });
+    };
+    if (!clip && photoFile && aspectOf(id)) {
+      cropEditor(
+        photoFile,
+        aspectOf(id),
+        format === id ? point : center(),
+        apply,
+      );
+    } else if (format !== id) apply(center());
   }
   let zoomTimer: ReturnType<typeof setTimeout> | undefined;
   /** Re-renders the 100% view shortly after a slider settles. */
@@ -463,10 +514,18 @@
     else damage = v;
     tune();
   }
-  function toggleFrame() {
-    frameEnabled = !frameEnabled;
-    hitArea();
-    send("frame", { enabled: frameEnabled });
+  function chooseFrame() {
+    if (!negative || clip) return;
+    pickFrame(frameEnabled ? negative.frame : "clean", (style) => {
+      if (!negative) return;
+      frameEnabled = style !== "clean";
+      if (frameEnabled) negative.frame = style;
+      hitArea();
+      send("frame", {
+        enabled: frameEnabled,
+        style: frameEnabled ? style : undefined,
+      });
+    });
   }
   function tune() {
     send("tune", { grain: grain / 100, damage: damage / 100 });
@@ -708,11 +767,13 @@
     grain = favorite.grain ?? 100;
     damage = favorite.damage ?? 100;
     send("opacity", { value: amount });
-    send("frame", { enabled: frameEnabled });
+    send("frame", { enabled: frameEnabled, style: favorite.border });
     tune();
     if (favorite.format && favorite.format !== format) {
       format = favorite.format as Format;
-      send("format", { aspect: aspectOf(format) });
+      point = center();
+      send("format", { aspect: aspectOf(format), seed: favorite.seed, point });
+      if (stock) return;
     }
     if (stock && !busy) {
       send("apply", { seed: favorite.seed });
@@ -731,6 +792,7 @@
       name: stock,
       opacity: amount,
       frame: frameEnabled,
+      border: frameEnabled ? negative?.frame : undefined,
       grain,
       damage,
       format,
@@ -1169,10 +1231,10 @@
           <button
             type="button"
             class="frame wide"
-            role="switch"
-            aria-checked={frameEnabled}
+            aria-haspopup="dialog"
+            aria-pressed={frameEnabled}
             disabled={!!busy || fatal}
-            onclick={toggleFrame}
+            onclick={chooseFrame}
           >
             Film border <span aria-hidden="true"></span>
           </button>
@@ -1298,10 +1360,10 @@
           <button
             type="button"
             class="frame mob"
-            role="switch"
-            aria-checked={frameEnabled}
+            aria-haspopup="dialog"
+            aria-pressed={frameEnabled}
             disabled={!!busy || fatal}
-            onclick={toggleFrame}
+            onclick={chooseFrame}
           >
             Frame <span aria-hidden="true"></span>
           </button>

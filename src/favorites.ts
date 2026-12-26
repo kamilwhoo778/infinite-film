@@ -4,6 +4,7 @@ export type Favorite = {
   name: string;
   opacity: number;
   frame: boolean;
+  border?: string;
   /** Grain and damage in percent (100 is the recipe), and the crop format. */
   grain?: number;
   damage?: number;
@@ -42,6 +43,9 @@ export function clean(value: unknown): Favorite[] {
         ? Math.max(0, Math.min(100, Math.round(opacity)))
         : 100,
       frame: item.frame !== false,
+      ...(["instant", "120", "35mm"].includes(item.border)
+        ? { border: item.border }
+        : {}),
       ...percent("grain", item.grain),
       ...percent("damage", item.damage),
       ...(typeof item.format === "string" &&

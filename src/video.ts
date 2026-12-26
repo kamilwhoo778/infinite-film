@@ -1,12 +1,17 @@
 import { cropRect } from "./crop";
 
 /** Longest edge of the live video preview. Matches the worker's preview size. */
-export const PREVIEW_EDGE = 960;
+export const apple =
+  typeof navigator !== "undefined" &&
+  navigator.vendor === "Apple Computer, Inc.";
+export const PREVIEW_EDGE = apple ? 720 : 960;
+const scratch = new WeakMap<HTMLVideoElement, HTMLCanvasElement>();
 /** Longest edge for the real-time fallback recorder. */
 export const EXPORT_EDGE = 1280;
 /** Longest edge for frame-exact exports: 1440p on fast machines, 1080p elsewhere. */
-export const ENCODE_EDGE =
-  typeof navigator !== "undefined" && navigator.hardwareConcurrency >= 8
+export const ENCODE_EDGE = apple
+  ? 1280
+  : typeof navigator !== "undefined" && navigator.hardwareConcurrency >= 8
     ? 2560
     : 1920;
 
@@ -68,7 +73,7 @@ export function framing(
   };
 }
 
-export function grab(
+export async function grab(
   video: HTMLVideoElement,
   edge: number,
   aspect = 0,
@@ -81,6 +86,29 @@ export function grab(
     edge,
     even,
   );
+  if (apple) {
+    // Downsample before allocating a bitmap. Reuse one surface per clip.
+    const canvas = scratch.get(video) ?? document.createElement("canvas");
+    scratch.set(video, canvas);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    canvas
+      .getContext("2d", { alpha: false })!
+      .drawImage(
+        video,
+        crop.x,
+        crop.y,
+        crop.width,
+        crop.height,
+        0,
+        0,
+        width,
+        height,
+      );
+    return createImageBitmap(canvas);
+  }
   return createImageBitmap(video, crop.x, crop.y, crop.width, crop.height, {
     resizeWidth: width,
     resizeHeight: height,
@@ -90,21 +118,31 @@ export function grab(
 
 /** Calls `tick` once per decoded video frame, or once per display frame as a fallback. */
 export function everyFrame(video: FrameVideo, tick: () => void) {
+  // Detached videos may play without WebKit presenting a frame to the compositor.
+  const native =
+    !apple &&
+    typeof video.requestVideoFrameCallback === "function" &&
+    typeof video.cancelVideoFrameCallback === "function";
   let id = 0,
-    stopped = false;
-  const next = () => {
-    if (stopped) return;
-    tick();
-    id = video.requestVideoFrameCallback
-      ? video.requestVideoFrameCallback(next)
+    stopped = false,
+    last = -1;
+  function schedule() {
+    id = native
+      ? video.requestVideoFrameCallback!(next)
       : requestAnimationFrame(next);
-  };
-  id = video.requestVideoFrameCallback
-    ? video.requestVideoFrameCallback(next)
-    : requestAnimationFrame(next);
+  }
+  function next() {
+    if (stopped) return;
+    if (video.readyState >= 2 && (native || last !== video.currentTime)) {
+      last = video.currentTime;
+      tick();
+    }
+    if (!stopped) schedule();
+  }
+  schedule();
   return () => {
     stopped = true;
-    if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(id);
+    if (native) video.cancelVideoFrameCallback!(id);
     else cancelAnimationFrame(id);
   };
 }
@@ -117,9 +155,31 @@ export function preview(
 ) {
   let busy = false,
     stopped = false;
+  // Some WebKit versions allow play() but leave a detached muted clip at time zero.
+  // Only step a stalled preview. Recording owns its own playback clock.
+  let previousTime = video.currentTime;
+  let lastProgress = performance.now();
+  const watchdog = window.setInterval(() => {
+    if (
+      stopped ||
+      busy ||
+      document.hidden ||
+      video.seeking ||
+      !Number.isFinite(video.duration) ||
+      !video.duration
+    )
+      return;
+    if (video.currentTime !== previousTime) {
+      previousTime = video.currentTime;
+      lastProgress = performance.now();
+    } else if (performance.now() - lastProgress > 800) {
+      video.currentTime = (video.currentTime + 0.1) % video.duration;
+      previousTime = video.currentTime;
+    }
+  }, 100);
   video.play().catch(() => {});
   const stop = everyFrame(video, () => {
-    if (busy || stopped) return;
+    if (busy || stopped || document.hidden) return;
     busy = true;
     grab(video, PREVIEW_EDGE, aspect())
       .then((bitmap) => {
@@ -136,6 +196,7 @@ export function preview(
     },
     stop() {
       stopped = true;
+      clearInterval(watchdog);
       stop();
     },
   };
