@@ -39,3 +39,24 @@ Each section lists what works, what doesn't, and what was changed in this pass. 
 - Problem: nothing ran the checks on pull requests. **Fixed:** added a GitHub Actions workflow running test, lint and build.
 - Problem: the look descriptions had no tests. **Fixed:** added a test covering family, ISO and tag consistency.
 - **Fixed:** video export uses WebCodecs, falling back to MediaRecorder. The encoder loads only on first export, so the app's first load stays at about 76 kB of JavaScript.
+
+## Second pass: as if Apple or Adobe shipped it
+
+### App designer (Apple Photos, Lightroom)
+
+- **Fixed, the biggest problem:** the preview didn't show the photo. It added live grain, flicker, dust specks, a running scratch, gate weave, mouse tilt and a light sweep, none of which were in the saved file. Photos and Lightroom treat the preview as the truth. The preview is now static and matches the export pixel for pixel at screen size, and new looks crossfade in.
+- **Fixed:** a look's name now says where it comes from ("Inspired by Kodak Portra 400"), the way Lightroom profiles are named.
+- **Open:** no zoom to 100% in the editor, so grain can only be judged after export.
+- **Open:** no side-by-side of two looks, and no way to sort or browse looks by stock.
+
+### App developer (Adobe colour pipeline)
+
+- **Fixed:** colour was adjusted in display space with additive tints. It's now developed in linear light: exposure, a 3×3 dye crosstalk matrix, then a per-channel S-curve on stops around mid grey (film's toe, shoulder and colour crossover), then hue-selective rendering of greens, skin and skies, then saturation by tone.
+- **Fixed:** grain was a smooth overlay whose size was tied to the preview, so it looked blurry when exported at full size. Grain is now defined as grains across the frame's short side for each stock and ISO, and drawn at the output resolution. It's crisp at 100% on a 24 MP file and averages out on smaller views the way a scan does. Colour stocks have partly coloured dye-cloud grain; black and white is neutral.
+- **Fixed:** whites printed as dull grey. The curve is normalised so scene white reaches paper white.
+- **Open:** rendering is 8-bit per channel. A 16-bit (half-float) pipeline and TIFF export would remove the risk of banding in smooth skies after strong curves.
+
+### Photographer
+
+- **Fixed:** there are now 12 stocks inspired by Kodak Portra 400, Ektar 100, Gold 200, Vision3 500T, Kodachrome 64, Tri-X 400 and T-Max 100, Fujifilm Pro 400H, Superia 400 and Velvia 50, CineStill 800T and Ilford HP5 Plus. Each roll still varies slightly.
+- **Note:** these are inspired looks, not official emulations. Brand names are used only to describe the inspiration.

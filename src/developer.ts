@@ -111,6 +111,7 @@ export class Developer {
     try {
       this.expose(renderer, this.exportTarget, t, {
         ...this.params,
+        res: [w, h],
         jitter,
         strength,
         offset: [0, 1],
@@ -183,8 +184,8 @@ export class Developer {
       burn: l.burn * damage,
       damage,
       border: this.border,
-      power: l.gamma,
-      highlights: l.lights,
+      // Output size in pixels, so grain is drawn at the right scale.
+      res: [this.preview.image.width, this.preview.image.height],
       ratio: [Math.max(1, this.aspect), Math.max(1, 1 / this.aspect)],
       salt: (l.seed % 65536) / 107,
       strength: 1,
@@ -228,7 +229,9 @@ export class Developer {
           try {
             tile.setSize(tw, th);
             this.expose(renderer, tile, t, {
+              ...this.params,
               strength,
+              res: [w, h],
               cropStart: [left / w, top / h],
               cropSize: [cw / w, ch / h],
               offset: [x / w, 1 - y / h],

@@ -31,7 +31,12 @@
   /** A file waiting for the worker: the one picked on the landing page, if any. */
   // svelte-ignore state_referenced_locally
   let pending: File | undefined = initial;
-  let about = $state<{ kind: string; text: string; tags: string[] }>();
+  let about = $state<{
+    kind: string;
+    inspired: string;
+    text: string;
+    tags: string[];
+  }>();
   let code = "";
   /** The open video, its live preview and the export progress (0–1). */
   let clip = $state<HTMLVideoElement>();
@@ -809,6 +814,17 @@
               in:fly={{ y: 8, duration: ms(420), easing: cubicOut }}
             >
               {about.kind}
+            </p>
+            <p
+              class="inspired"
+              in:fly={{
+                y: 8,
+                duration: ms(420),
+                delay: ms(30),
+                easing: cubicOut,
+              }}
+            >
+              {about.inspired}
             </p>
             <p
               class="text"

@@ -12,12 +12,14 @@
   const S = "/showcase/";
   /** One real photo per film family, each developed by the app itself. */
   const gallery = [
-    { img: "portrait", family: 0, look: "Alba 800" },
-    { img: "lake", family: 1, look: "Nival 400" },
-    { img: "city", family: 2, look: "Talis 800" },
-    { img: "beach", family: 3, look: "Oriel 400" },
-    { img: "studio", family: 4, look: "Slate 800" },
-    { img: "road", family: 5, look: "Vireo 200" },
+    { img: "portrait", family: 0, look: "Aster 160" },
+    { img: "lake", family: 8, look: "Prism 50" },
+    { img: "city", family: 5, look: "Neon 800" },
+    { img: "beach", family: 3, look: "Mint 400" },
+    { img: "studio", family: 9, look: "Grit 400" },
+    { img: "road", family: 2, look: "Amber 200" },
+    { img: "friends", family: 1, look: "Ruby 100" },
+    { img: "food", family: 7, look: "Carmine 64" },
   ];
   const strip = [
     "road",
@@ -418,13 +420,13 @@
       <img
         class="lp-after"
         src="{S}lake-golden.webp"
-        alt="The same lake developed as Orionne 100 golden hour film"
+        alt="The same lake developed as Amber 200, inspired by Kodak Gold"
         draggable="false"
       />
       <span class="lp-divider" aria-hidden="true">
         <span class="lp-knob"></span>
       </span>
-      <span class="lp-tag lp-left">Orionne 100 · Film</span>
+      <span class="lp-tag lp-left">Amber 200 · Film</span>
       <span class="lp-tag lp-right">Digital original</span>
       <input
         class="lp-range"
@@ -455,10 +457,11 @@
 
   <section id="films" class="lp-films">
     <div class="lp-head" use:reveal>
-      <h2>Six films. Endless rolls.</h2>
+      <h2>Twelve films. Endless rolls.</h2>
       <p>
-        Every tap picks a family, then varies grain, colour, glow and damage.
-        Hover or tap a photo to see the original.
+        Colour inspired by classic Kodak, Fujifilm and Ilford stocks. Every roll
+        varies a little, like real film. Hover or tap a photo to see the
+        original.
       </p>
     </div>
     <div class="lp-carousel">
@@ -482,6 +485,9 @@
             </button>
             <div class="lp-card-copy">
               <p class="lp-kind">{families[g.family].kind}</p>
+              <p class="lp-inspired">
+                Inspired by {families[g.family].inspired}
+              </p>
               <strong>{g.look}</strong>
               <span>{families[g.family].text}</span>
             </div>
@@ -508,12 +514,12 @@
         <h2>Real film. <br />Not a filter.</h2>
         <ul>
           <li>
-            <strong>Silver grain</strong> that clumps at three sizes and lives in
-            the shadows.
+            <strong>Real grain</strong>, sized like film and rendered at your
+            full resolution. Crisp at 100%, never a blurry overlay.
           </li>
           <li>
-            <strong>Halation</strong>: the red glow film makes around bright
-            light.
+            <strong>Film colour</strong> from per-channel curves, dye crosstalk and
+            hue-by-hue rendering, inspired by Kodak, Fujifilm and Ilford.
           </li>
           <li>
             <strong>Dust, scratches and leaks</strong>, with your own Grain and
@@ -543,7 +549,7 @@
           playsinline
           preload="metadata"
         ></video>
-        <figcaption>Talis 200 · Cinema stock · 9:16 Stories</figcaption>
+        <figcaption>9:16 for Stories, with moving grain</figcaption>
       </figure>
       <figure class="lp-clip lp-wide" use:reveal style:--d="120ms">
         <!-- svelte-ignore a11y_media_has_caption (silent clip, described below) -->
@@ -555,7 +561,7 @@
           playsinline
           preload="metadata"
         ></video>
-        <figcaption>Glace 800 · Slide film</figcaption>
+        <figcaption>Original format, 24 fps grain and flicker</figcaption>
       </figure>
     </div>
   </section>
@@ -1171,6 +1177,11 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #2997ff;
+  }
+  .lp-inspired {
+    margin: 0;
+    color: var(--dim);
+    font-size: 12px;
   }
   .lp-card-copy strong {
     font-size: 21px;

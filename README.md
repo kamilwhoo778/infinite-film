@@ -28,11 +28,18 @@ Saved looks live in this browser's local storage, with no account and no server.
 
 ## Rendering
 
-Svelte handles input. After first paint, a worker loads Three.js and owns the only WebGL2 context. The canister, label, leader and frames are generated locally. A seeded shader bakes each look once per preview. A separate scene pass handles motion and opacity. Full-resolution JPEG export reuses the look shader in overlapping tiles at quality 0.92, with opacity and the film border baked in. Frames extend outside the original photo. The Frame switch overrides random frame selection until reload. Opacity controls the colour treatment independently. Framed JPEGs are larger than the source. Switch Frame off to preserve the original dimensions. No 3D presentation effects are saved. Maximum dimensions depend on browser canvas limits and device memory.
+Svelte handles input. A worker loads Three.js and owns the only WebGL2 context. The preview is the photo itself: no tilt, light sweep or moving overlays, so what you see is what Save produces.
 
-The filename ends with the base-36 seed. To replay a recipe in code, call `develop(parseInt(code, 36))` from `src/engine.ts`. Opacity is independent of the recipe. A 32-bit sequence supplies billions of variations and skips consecutive repeats of a film family. The six families are creative interpretations.
+Each look is one of 12 stocks in `src/engine.ts`, inspired by Kodak, Fujifilm, CineStill and Ilford films. The shader develops colour in linear light, in this order:
 
-Reduced motion, low battery where detectable, limited hardware and sustained slow rendering switch to a static front view with crossfades. Browser support determines available power hints and device orientation events. No motion permission prompts are shown.
+1. Exposure and a 3×3 dye crosstalk matrix.
+2. A per-channel S-curve on stops around mid grey, which gives film's toe, shoulder and colour crossover.
+3. Lift and paper-white colours.
+4. Hue-selective rendering of greens, skin and skies, then saturation by tone.
+
+Grain is defined per stock and ISO as grains across the short side of the frame and drawn at the output resolution. It is crisp at 100% on full-size exports and averages out on smaller previews, like a scan. Halation, vignette, leaks, burns, dust and scratches follow.
+
+Full-resolution JPEG export renders in overlapping 1536 px tiles at quality 0.95 and keeps the original EXIF. The filename ends with the base-36 seed. Call `develop(parseInt(code, 36))` from `src/engine.ts` to replay a recipe. Looks saved before the colour rewrite replay as the new stocks.
 
 ## 30-second demo
 
