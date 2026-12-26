@@ -99,9 +99,9 @@ export function dust(l: Look, aspect: number) {
   return artwork(w, h, (c) => {
     const rand = generator(l.seed ^ 823);
     // Silver dust, occasional emulsion scratches and a loose fibre.
-    for (let i = 0; i < 105; i++) {
+    for (let i = 0; i < 260; i++) {
       c.fillStyle =
-        rand() < 0.7 ? "rgba(255,244,218,.36)" : "rgba(34,20,16,.22)";
+        rand() < 0.65 ? "rgba(255,244,218,.5)" : "rgba(34,20,16,.36)";
       c.beginPath();
       c.ellipse(
         rand() * w,
@@ -114,17 +114,17 @@ export function dust(l: Look, aspect: number) {
       );
       c.fill();
     }
-    c.lineWidth = s * 0.00074;
-    c.strokeStyle = "#ffedd727";
-    for (let i = 0; i < 3; i++) {
+    c.lineWidth = s * 0.0009;
+    c.strokeStyle = "#ffedd740";
+    for (let i = 0; i < 7; i++) {
       const x = rand() * w,
         y = rand() * h;
       c.beginPath();
       c.moveTo(x, y);
-      c.lineTo(x + 1, y + s * rand() * 0.28);
+      c.lineTo(x + (rand() - 0.5) * s * 0.01, y + s * rand() * 0.45);
       c.stroke();
     }
-    if (rand() < 0.52) {
+    if (rand() < 0.75) {
       const x = w * rand(),
         y = h * rand();
       c.strokeStyle = "#160c084a";
