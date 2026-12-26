@@ -5,18 +5,52 @@ void main(){
  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
 }`;
 
-// Input and output are display-referred (sRGB bytes). Colour is developed in
-// linear light through per-channel film curves; grain lives in film coordinates.
+/** Averages the photo and keeps highlights in alpha. */
+export const gather = `
+varying vec2 v;
+uniform sampler2D photo;
+uniform vec2 texel;
+void main(){
+ vec4 sum=vec4(0.);
+ for(int i=0;i<4;i++)for(int j=0;j<4;j++){
+   vec2 o=(vec2(float(i),float(j))-1.5)*.25*texel;
+   vec3 c=pow(texture2D(photo,vec2(v.x,1.-v.y)+o).rgb,vec3(2.2));
+   float m=dot(c,vec3(.35,.5,.15));
+   sum+=vec4(c,smoothstep(.55,.98,m));
+ }
+ gl_FragColor=sqrt(sum/16.);
+}`;
+/** One direction of a Gaussian blur. Values are stored as square roots. */
+export const blur = `
+varying vec2 v;
+uniform sampler2D photo;
+uniform vec2 texel;
+void main(){
+ vec4 sum=vec4(0.);
+ float total=0.;
+ for(int i=-6;i<=6;i++){
+   float w=exp(-float(i*i)*.075);
+   vec4 c=texture2D(photo,v+float(i)*texel);
+   sum+=c*c*w;
+   total+=w;
+ }
+ gl_FragColor=sqrt(sum/total);
+}`;
+
+// The photo is treated as a scene and photographed again on film. Everything
+// happens in the order it does in a camera and a lab: lens and light spread,
+// exposure of the three dye layers, grain in the density of the negative, and
+// the print. Only the very last step is display-referred.
 export const film = `
 varying vec2 v;
-uniform sampler2D photo, border;
+uniform sampler2D photo, border, near, far;
 uniform vec2 ratio, offset, span, cropStart, cropSize, res;
 uniform mat3 mixer;
-uniform vec3 curve, lift, gain, haloColor, monoMix;
-uniform float exposure,sat,satLow,satHigh,greens,skin,blues,halo,grain,grainDensity,chroma,mono;
-uniform float vignette,leak,side,burn,spot,salt,strength,jitter,damage;
+uniform vec3 curve, lift, gain, shade, light, haloColor, monoMix;
+uniform float exposure,sat,satHigh,greens,skin,blues,halo,bloom,soft,scene,grain,grainDensity,chroma,mono;
+uniform float vignette,leak,side,burn,spot,salt,strength,jitter,damage,scratch;
 
-vec4 samplePhoto(vec2 p){return texture2D(photo,(vec2(p.x,1.-p.y)-cropStart)/cropSize);}
+vec3 samplePhoto(vec2 p){return texture2D(photo,(vec2(p.x,1.-p.y)-cropStart)/cropSize).rgb;}
 vec3 hash(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
  q+=dot(q,q.yxz+33.33);
@@ -44,86 +78,108 @@ float window(float h,float centre,float width){
  float d=abs(fract(h-centre+.5)-.5);
  return 1.-smoothstep(width*.5,width,d);
 }
+// Film layers and print paper together: a soft toe, a straight middle and a
+// long shoulder. Input in stops around mid grey, output on paper.
+vec3 paper(vec3 stops){
+ vec3 x=stops*mix(vec3(.82),vec3(1.),smoothstep(-3.,.5,stops));
+ return 1./(1.+exp(.55-.75*x));
+}
 void main(){
  vec2 uv=offset+v*span;
- // Video frames wander a hair in the gate, like film running through a camera.
- if(jitter>0.) uv+=(hash(vec2(jitter,7.3)).xy-.5)*.0009*min(damage,1.5);
+ float moving=step(.0001,jitter);
+ // Gate weave: the frame never sits still in a cine camera.
+ uv+=moving*(hash(vec2(jitter,7.3)).xy-.5)*.0016;
  vec2 p=uv-.5;
  float radius=dot(p,p)*2.;
- vec3 raw=samplePhoto(uv).rgb;
- // Lens: a little softness and colour fringing toward the corners only.
- vec2 fringe=p*.004*radius;
- vec3 src=vec3(samplePhoto(uv+fringe).r,raw.g,samplePhoto(uv-fringe).b);
- vec3 nearLight=vec3(0.);
- float glow=0.;
- for(int i=0;i<12;i++){
-   float a=float(i)*2.39996;
-   vec2 stepUV=vec2(cos(a),sin(a))/ratio;
-   vec3 light=samplePhoto(uv+stepUV*(.0015+float(i*i)*.00026)).rgb;
-   glow+=smoothstep(.62,.98,lum(light))*(1.15-float(i)*.04);
-   if(i<4) nearLight+=light*.25;
- }
- src=mix(src,nearLight,.03+.22*radius*radius);
+ vec3 raw=samplePhoto(uv);
 
- // Develop: exposure and dye crosstalk in linear light.
- float meter=exp2(exposure-.7);
- vec3 lin=toLinear(src)*meter;
- lin=max(mixer*lin,0.);
- if(mono>.5) lin=vec3(dot(lin,monoMix));
- // Uneven emulsion: a slow density drift across the frame.
- lin*=1.+.035*noise(uv*ratio*2.6+salt).r;
- if(jitter>0.) lin*=1.+.04*min(damage,1.5)*(hash(vec2(jitter,salt)).x-.5);
- // Film tone: per-channel contrast around mid grey (colour crossover), then a
- // filmic shoulder that never clips and a soft toe that keeps shadow detail.
- // Scene white is scaled to print just under paper white, as a lab scan does.
- vec3 graded=.18*pow(max(lin,1e-6)/.18,curve);
- vec3 white=.18*pow(vec3(meter)/.18,curve);
- vec3 shoulder=(graded*(2.51*graded+.03))/(graded*(2.43*graded+.59)+.14);
- vec3 paper=(white*(2.51*white+.03))/(white*(2.43*white+.59)+.14);
- vec3 dev=pow(clamp(shoulder/paper*.965,0.,1.),vec3(1./2.2));
- vec3 c=lift+(gain-lift)*dev;
-
- // Colour rendering: saturation by tone, then hue-selective film character.
- float y=lum(c);
- vec3 hsv=rgb2hsv(clamp(c,0.,1.));
- float s=sat*mix(satLow,1.,smoothstep(.0,.35,y))*mix(1.,satHigh,smoothstep(.6,1.,y));
- float g=window(hsv.x,.30,.14);
- hsv.x=fract(hsv.x+greens*.03*g);
- s*=mix(1.,skin,window(hsv.x,.07,.07));
- s*=mix(1.,blues,window(hsv.x,.6,.12));
- hsv.y=clamp(hsv.y*s,0.,1.);
- c=mono>.5?vec3(y):hsv2rgb(hsv);
-
- // Halation: red light scattered back from the film base around highlights.
- c+=haloColor*halo*1.5*(glow/12.)*(1.-smoothstep(.7,1.,y));
- c*=mix(1.,1.-vignette*1.5,smoothstep(.1,1.05,radius));
- vec2 edge=side<.5?uv:side<1.5?1.-uv:side<2.5?uv.yx:1.-uv.yx;
- float d=edge.x+.012*sin(11.*edge.y+salt);
- float flare=leak*1.3*exp(-max(0.,d)*8.-5.*pow(abs(edge.y-spot),2.));
- float flame=burn*(1.-smoothstep(-.02,.16,d+.049*sin(edge.y*5.2+spot*8.)));
- c+=vec3(1.,.24,.058)*flare+vec3(1.,.37,.13)*flame+vec3(.68,.53,.2)*flame*flame;
-
- // Grain, sized like real film relative to the frame. Rendered at the output
- // resolution: crisp at full size, and averaged out like a scan when smaller.
- vec2 q=uv*ratio*grainDensity+salt*13.+jitter*7.;
+ // Grain clumps, in film coordinates. Three turned layers hide the lattice.
+ vec2 q=uv*ratio*grainDensity+salt*13.+moving*hash(vec2(jitter,salt)).xy*400.;
  float cellPx=min(res.x,res.y)/grainDensity;
- vec3 n=noise(q)+noise(q*2.03+17.)*.55+noise(q*.5+41.)*.35;
- n+=(hash(floor(uv*res)+salt)-.5)*.5*smoothstep(1.5,4.,cellPx);
- vec3 grains=mix(vec3(n.g),n,chroma);
- float tone=clamp(lum(c),0.,1.);
- float response=.3+.7*smoothstep(0.,.3,tone)*(1.-smoothstep(.55,1.,tone));
- c+=grain*1.55*clamp(cellPx,0.,1.)*grains*response;
+ vec3 n=noise(q)
+   +.9*noise(mat2(.8,.6,-.6,.8)*q*.53+41.)
+   +.5*noise(mat2(.6,-.8,.8,.6)*q*1.9+17.);
+ n*=2.7;
 
- // Fine emulsion scratches running down the frame.
- for(int i=0;i<3;i++){
-   vec3 r=hash(vec2(salt*.71+float(i)*13.1,jitter*.37+float(i)));
-   if(r.z>.45) continue;
-   float x=r.x+.003*sin(uv.y*7.+r.y*20.);
-   float line=1.-smoothstep(0.,.0011,abs(uv.x-x));
-   line*=smoothstep(r.y-.4,r.y,uv.y)*(1.-smoothstep(r.y+.3,r.y+.7,uv.y));
-   c=mix(c,r.y>.5?vec3(.97,.94,.86):vec3(.08,.06,.05),clamp(line*.28*damage,0.,1.));
+ // Lens and emulsion. A phone sharpens every edge; film cannot. Detail is
+ // spread over a small disc, wider in the corners, and broken up by the grain.
+ float disc=soft*(1.+2.2*radius*radius);
+ vec2 wobble=n.xy*min(disc,.0014)*.24/ratio;
+ vec2 fringe=p*.0035*radius;
+ vec3 src=samplePhoto(uv+wobble)*1.4;
+ for(int i=0;i<8;i++){
+   float a=float(i)*2.39996;
+   vec2 o=vec2(cos(a),sin(a))*disc*sqrt((float(i)+.6)/8.)/ratio+wobble;
+   vec3 s=samplePhoto(uv+o);
+   s.r=samplePhoto(uv+o+fringe).r;
+   s.b=samplePhoto(uv+o-fringe).b;
+   src+=s;
  }
- if(mono>.5) c=vec3(lum(c));
+ vec3 lin=toLinear(src/9.4);
+ vec4 close=texture2D(near,uv),wide=texture2D(far,uv);
+ close*=close;wide*=wide;
+
+ // Phones lift shadows and hold back skies until the light has no direction.
+ // This gives the light its direction back.
+ lin*=pow(clamp((lum(wide.rgb)+.02)/.2,.2,3.),scene);
+ // Mist: bright areas breathe into their surroundings.
+ lin=mix(lin,close.rgb*.55+wide.rgb*.45,bloom);
+ lin*=1.+.07*noise(uv*ratio*2.2+salt).r;
+ lin*=1.-vignette*smoothstep(.05,1.1,radius);
+ lin*=1.+moving*.07*(hash(vec2(jitter,salt)).x-.5);
+ // Halation: light passes the emulsion, bounces off the base and comes back
+ // red. It exposes the film, so lamps stay white with a burning rim.
+ lin+=haloColor*halo*(close.a*.8+wide.a*.55)*(1.-.7*smoothstep(.4,1.,lum(lin)));
+
+ // Light that got into the camera.
+ vec2 edge=side<.5?uv:side<1.5?1.-uv:side<2.5?uv.yx:1.-uv.yx;
+ float d=edge.x+.05*noise(vec2(edge.y*3.,salt)).r+.03*sin(5.*edge.y+salt);
+ float flare=leak*exp(-max(0.,d)*7.-6.*pow(abs(edge.y-spot),2.));
+ float flame=burn*(1.-smoothstep(-.03,.22,d+.03*sin(edge.y*4.+spot*8.)));
+ lin+=vec3(1.5,.3,.04)*flare+vec3(2.6,.75,.14)*flame+vec3(3.,2.2,1.)*flame*flame;
+
+ // Exposure of the three layers.
+ lin=max(mixer*(lin*light*exp2(exposure)),0.);
+ if(mono>.5)lin=vec3(dot(lin,monoMix));
+ // The layers overlap a little, so no colour is ever fully missing from one.
+ float grey=dot(lin,vec3(.34,.5,.16));
+ lin=mix(lin,vec3(grey),.045);
+ vec3 stops=log2(max(lin,vec3(.0009))/.18);
+ float m=log2(max(grey,.0009)/.18);
+ // Dyes subtract light: a stronger colour is a denser, darker one. Turning up
+ // saturation on a screen does the opposite, and that is what looks digital.
+ vec3 dye=stops-m;
+ float keep=sat*mix(1.,satHigh,smoothstep(.3,2.4,m))*mix(.72,1.,smoothstep(-5.,-1.5,m));
+ dye=dye*keep/(1.+.16*abs(dye));
+ float amount=dot(abs(dye),vec3(.34));
+ stops=(m-.07*amount*sat)+dye;
+ stops*=curve;
+ // Grain lives in the density of the negative, so it is strongest in the mids
+ // and disappears in paper white and deep black by itself.
+ vec3 grains=mix(vec3(n.g),n,chroma);
+ stops+=grain*grains*clamp(cellPx*1.1,.3,1.)*mix(1.,.55,smoothstep(.6,2.4,m));
+
+ vec3 white=paper(vec3(2.47)*curve);
+ vec3 dev=clamp(paper(stops)/white*.965,0.,1.);
+ vec3 c=lift+(gain-lift)*dev;
+ float y=lum(c);
+ c+=shade*smoothstep(0.,.22,y)*(1.-smoothstep(.2,.68,y));
+ if(mono<.5){
+   vec3 hsv=rgb2hsv(clamp(c,0.,1.));
+   hsv.x=fract(hsv.x+greens*.035*window(hsv.x,.28,.14));
+   hsv.y=clamp(hsv.y*mix(1.,skin,window(hsv.x,.07,.07))*mix(1.,blues,window(hsv.x,.58,.12)),0.,1.);
+   c=hsv2rgb(hsv);
+ }
+
+ // Scratches from the pressure plate, only on rolls that have them.
+ for(int i=0;i<2;i++){
+   vec3 r=hash(vec2(salt*.71+float(i)*13.1,floor(jitter*.13)+float(i)));
+   if(r.z>scratch)continue;
+   float x=r.x+.002*sin(uv.y*5.+r.y*20.)+moving*.0015*(hash(vec2(jitter,2.)).x-.5);
+   float line=1.-smoothstep(.0002,.0012,abs(uv.x-x));
+   line*=.5+noise(vec2(uv.y*40.,r.x*90.)).r;
+   c=mix(c,vec3(.95,.92,.8),clamp(line*.45*damage,0.,1.));
+ }
  vec4 frame=texture2D(border,uv);
  c=mix(clamp(c,0.,1.),frame.rgb,clamp(frame.a*damage,0.,1.));
  gl_FragColor=vec4(mix(raw,c,strength),1.);

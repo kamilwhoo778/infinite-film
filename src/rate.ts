@@ -9,9 +9,15 @@ const RATES = [24000 / 1001, 24, 25, 30000 / 1001, 30, 50, 60000 / 1001, 60];
 
 /**
  * The export's frame rate. Phones record at a slightly uneven rate, so this
- * picks the standard one it was aiming for. Slow motion is exported at 60.
+ * picks the standard one it was aiming for. Film ran at 24, and nothing says
+ * "phone" like 60, so fast clips are exported with every other frame.
  */
 export function steady(measured: number) {
+  const rate = nominal(measured);
+  return rate > 31 ? rate / 2 : rate;
+}
+
+function nominal(measured: number) {
   if (!(measured > 0)) return 30;
   const near = RATES.reduce((a, b) =>
     Math.abs(b - measured) < Math.abs(a - measured) ? b : a,

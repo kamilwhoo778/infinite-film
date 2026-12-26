@@ -1,4 +1,5 @@
 import { add, clean, remove, stamp, type Favorite } from "./favorites";
+import { rematch } from "./roll";
 
 const KEY = "infinite-film-favorites";
 
@@ -7,7 +8,7 @@ export const saved = $state({ list: [] as Favorite[], error: "" });
 
 function read() {
   try {
-    return clean(JSON.parse(localStorage.getItem(KEY) ?? "[]"));
+    return clean(JSON.parse(localStorage.getItem(KEY) ?? "[]")).map(rematch);
   } catch {
     return [];
   }

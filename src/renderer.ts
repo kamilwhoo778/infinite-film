@@ -168,6 +168,7 @@ void main(){
   }
   /** Grain offset that moves with every video frame, so the grain dances. */
   let view: { w: number; h: number } | undefined;
+  let sheet = 0;
   let jitter = 0,
     exporting = false,
     queue: Promise<void> = Promise.resolve();
@@ -563,6 +564,26 @@ void main(){
               post({ type: "zoomed", id, failed: true });
             }
           });
+          break;
+        }
+        case "sheet": {
+          // Small prints of every look on the contact sheet, one by one.
+          sheet = d.id;
+          const next = [...d.seeds] as number[];
+          const work = async () => {
+            const seed = next.shift();
+            if (seed === undefined || sheet !== d.id || exporting || !film)
+              return;
+            const image = await film.thumb(renderer, develop(seed), d.edge);
+            if (sheet !== d.id) return;
+            post(
+              { type: "print", id: d.id, seed, image },
+              { transfer: [image.data.buffer] },
+            );
+            // Let zoom and the live picture in between.
+            queue = queue.then(work).catch(() => {});
+          };
+          queue = queue.then(work).catch(() => {});
           break;
         }
         case "roll":

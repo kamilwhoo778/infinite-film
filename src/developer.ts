@@ -1,6 +1,7 @@
 import { surface, jpeg } from "./canvas";
 import { paper } from "./layout";
 import {
+  DataTexture,
   Mesh,
   OrthographicCamera,
   PlaneGeometry,
@@ -11,7 +12,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { edge, dust } from "./textures";
-import { film, vertex } from "./shaders";
+import { blur, film, gather, vertex } from "./shaders";
 import type { Look } from "./engine";
 
 function texture(bitmap: ImageBitmap) {
@@ -28,14 +29,84 @@ const material = new ShaderMaterial({
   vertexShader: vertex,
   fragmentShader: film,
 });
+const pass = (fragmentShader: string) =>
+  new ShaderMaterial({
+    vertexShader: vertex,
+    fragmentShader,
+    uniforms: { photo: { value: null }, texel: { value: [0, 0] } },
+  });
+const gathering = pass(gather),
+  blurring = pass(blur);
 const quad = new Mesh(new PlaneGeometry(2, 2), material);
+const blank = new DataTexture(new Uint8Array(4), 1, 1);
+blank.needsUpdate = true;
 function target(w: number, h: number) {
   return new WebGLRenderTarget(w, h, {
     depthBuffer: false,
     stencilBuffer: false,
   });
 }
+/**
+ * How light spreads in the lens and the film: two small blurred copies of the
+ * whole picture, about 1% and 6% wide. Alpha holds the highlights on their own.
+ */
+class Glow {
+  near = [target(1, 1), target(1, 1)];
+  far = [target(1, 1), target(1, 1)];
+  update(renderer: WebGLRenderer, photo: Texture) {
+    const { width, height } = photo.image as ImageBitmap;
+    const size = (edge: number) => {
+      const s = edge / Math.min(width, height);
+      return [
+        Math.max(2, Math.round(width * s)),
+        Math.max(2, Math.round(height * s)),
+      ] as const;
+    };
+    const run = (
+      material: ShaderMaterial,
+      from: Texture,
+      to: WebGLRenderTarget,
+      x: number,
+      y: number,
+    ) => {
+      material.uniforms.photo.value = from;
+      material.uniforms.texel.value = [x, y];
+      quad.material = material;
+      renderer.setRenderTarget(to);
+      renderer.render(quad, camera);
+    };
+    const [w, h] = size(256),
+      [fw, fh] = size(64);
+    this.near.forEach((t) => t.setSize(w, h));
+    this.far.forEach((t) => t.setSize(fw, fh));
+    const [a, b] = this.near,
+      [c, d] = this.far;
+    run(gathering, photo, a, 1 / w, 1 / h);
+    run(blurring, a.texture, b, 1 / w, 0);
+    run(blurring, b.texture, a, 0, 1 / h);
+    run(blurring, a.texture, c, 1 / fw, 0);
+    run(blurring, c.texture, d, 0, 1 / fh);
+    run(blurring, d.texture, c, 1.6 / fw, 0);
+    run(blurring, c.texture, d, 0, 1.6 / fh);
+    renderer.setRenderTarget(null);
+    quad.material = material;
+  }
+  get inputs() {
+    return { near: this.near[0].texture, far: this.far[1].texture };
+  }
+  dispose() {
+    [...this.near, ...this.far].forEach((t) => t.dispose());
+  }
+}
 export class Developer {
+  private glow = new Glow();
+  /** The picture the glow was made from; a new frame or photo makes a new one. */
+  private lit?: Texture | ImageBitmap;
+  private light(renderer: WebGLRenderer, photo: Texture) {
+    if (this.lit === photo.image) return;
+    this.lit = photo.image;
+    this.glow.update(renderer, photo);
+  }
   source: ImageBitmap;
   preview: Texture;
   layers: WebGLRenderTarget[];
@@ -85,7 +156,9 @@ export class Developer {
     this.lastPaper?.dispose();
     this.border?.dispose();
     this.endExport();
+    this.glow.dispose();
     this.zoomTarget?.dispose();
+    this.thumbTarget?.dispose();
     this.layers.forEach((layer) => layer.dispose());
   }
   /** Swaps in the next video frame and re-bakes the current look on it. */
@@ -101,6 +174,7 @@ export class Developer {
     this.preview.image = frame;
     this.preview.needsUpdate = true;
     previous.close();
+    this.light(renderer, this.preview);
     this.expose(renderer, this.layers[0], this.preview, {
       ...this.params,
       jitter,
@@ -118,6 +192,7 @@ export class Developer {
     this.exportTarget.setSize(w, h);
     const t = texture(frame);
     try {
+      this.light(renderer, t);
       this.expose(renderer, this.exportTarget, t, {
         ...this.params,
         res: [w, h],
@@ -160,6 +235,7 @@ export class Developer {
       if (!this.exportTexture) this.exportTexture = texture(frame);
       this.exportTexture.image = frame;
       this.exportTexture.needsUpdate = true;
+      this.light(renderer, this.exportTexture);
       this.expose(renderer, null, this.exportTexture, {
         ...this.params,
         res: [w, h],
@@ -183,7 +259,11 @@ export class Developer {
     photo: Texture,
     params: Record<string, unknown>,
   ) {
-    for (const [key, value] of Object.entries({ ...params, photo })) {
+    for (const [key, value] of Object.entries({
+      ...params,
+      ...this.glow.inputs,
+      photo,
+    })) {
       material.uniforms[key] = { value };
     }
     material.uniformsNeedUpdate = true;
@@ -200,7 +280,39 @@ export class Developer {
     this.layers.reverse();
     this.look = l;
     this.params = this.recipe(l);
+    this.light(renderer, this.preview);
     this.expose(renderer, this.layers[0], this.preview, this.params);
+  }
+  private thumbTarget?: WebGLRenderTarget;
+  /** A small print of another look, for the contact sheet. No dust, same light. */
+  async thumb(renderer: WebGLRenderer, l: Look, edge: number) {
+    const scale = edge / Math.min(this.source.width, this.source.height);
+    const w = Math.max(1, Math.round(this.source.width * scale)),
+      h = Math.max(1, Math.round(this.source.height * scale));
+    this.thumbTarget ??= target(w, h);
+    this.thumbTarget.setSize(w, h);
+    this.light(renderer, this.preview);
+    this.expose(renderer, this.thumbTarget, this.preview, {
+      ...this.recipe(l),
+      border: blank,
+      res: [w, h],
+      // Coarser than life, or it would vanish at this size.
+      grainDensity: Math.min(l.grainDensity, edge * 1.1),
+      soft: l.soft * 0.5,
+      scratch: 0,
+      offset: [0, 1],
+      span: [1, -1],
+    });
+    const pixels = new Uint8ClampedArray(w * h * 4);
+    await renderer.readRenderTargetPixelsAsync(
+      this.thumbTarget,
+      0,
+      0,
+      w,
+      h,
+      pixels,
+    );
+    return new ImageData(pixels, w, h);
   }
   setBorder(l: Look) {
     this.frame =
@@ -221,6 +333,7 @@ export class Developer {
     this.tuning = { grain, damage };
     if (!this.look) return;
     this.params = this.recipe(this.look);
+    this.light(renderer, this.preview);
     this.expose(renderer, this.layers[0], this.preview, this.params);
   }
   private recipe(l: Look): Record<string, unknown> {
@@ -230,6 +343,7 @@ export class Developer {
       grain: l.grain * grain,
       leak: l.leak * damage,
       burn: l.burn * damage,
+      scratch: l.scratch * Math.min(1, damage),
       damage,
       border: this.border,
       // Output size in pixels, so grain is drawn at the right scale.
@@ -258,8 +372,8 @@ export class Developer {
     th: number,
   ) {
     const { width: w, height: h } = this.source;
-    // Include the complete halation kernel on all sides of the tile.
-    const pad = Math.ceil(0.02 * Math.min(w, h)) + 2;
+    // Include the whole softening disc on all sides of the tile.
+    const pad = Math.ceil(0.012 * Math.min(w, h)) + 2;
     const left = Math.max(x - pad, 0),
       top = Math.max(y - pad, 0);
     const cw = Math.min(w, x + tw + pad) - left,
@@ -278,6 +392,7 @@ export class Developer {
     const t = texture(part);
     try {
       tile.setSize(tw, th);
+      this.light(renderer, this.preview);
       this.expose(renderer, tile, t, {
         ...this.params,
         strength,

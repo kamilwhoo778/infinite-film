@@ -17,16 +17,16 @@ describe("film developer", () => {
       const stock = families[l.family];
       expect(stock.isos).toContain(l.iso);
       expect(l.mixer).toHaveLength(9);
-      expect(l.curve.every((k) => k > 0.7 && k < 1.4)).toBe(true);
-      expect(l.lift.every((x) => x >= 0 && x < 0.06)).toBe(true);
-      expect(l.gain.every((x) => x > 0.8 && x <= 1)).toBe(true);
-      expect(l.grain).toBeGreaterThan(0.03);
-      expect(l.grain).toBeLessThan(0.12);
-      expect(l.grainDensity).toBeGreaterThan(500);
-      expect(l.grainDensity).toBeLessThan(2600);
-      expect(Math.abs(l.exposure)).toBeLessThan(0.5);
-      expect(l.leak).toBeLessThanOrEqual(0.3);
-      expect(l.burn).toBeLessThanOrEqual(0.45);
+      expect(l.curve.every((k) => k > 0.65 && k < 1.65)).toBe(true);
+      expect(l.lift.every((x) => x >= 0 && x < 0.25)).toBe(true);
+      expect(l.gain.every((x) => x >= 0.5 && x <= 1)).toBe(true);
+      expect(l.grain).toBeGreaterThan(0.08);
+      expect(l.grain).toBeLessThan(0.45);
+      expect(l.grainDensity).toBeGreaterThan(250);
+      expect(l.grainDensity).toBeLessThan(1400);
+      expect(Math.abs(l.exposure)).toBeLessThan(1.2);
+      expect(l.leak).toBeLessThanOrEqual(0.9);
+      expect(l.burn).toBeLessThanOrEqual(0.8);
       expect(l.frameNo).toBeGreaterThanOrEqual(1);
       expect(l.frameNo).toBeLessThanOrEqual(36);
     }
