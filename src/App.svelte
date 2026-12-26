@@ -714,17 +714,10 @@
         }}
       >
         <svg aria-hidden="true" width="30" height="19" viewBox="0 0 42 26">
-          <defs>
-            <linearGradient id="loop" x1="0" x2="1">
-              <stop offset="0" stop-color="#ff9f0a" />
-              <stop offset=".5" stop-color="#ff375f" />
-              <stop offset="1" stop-color="#bf5af2" />
-            </linearGradient>
-          </defs>
           <path
             d="M21 13C-3 -21 -3 47 21 13S45 47 21 13"
             fill="none"
-            stroke="url(#loop)"
+            stroke="currentColor"
             stroke-width="4.3"
           />
         </svg>Infinite Film

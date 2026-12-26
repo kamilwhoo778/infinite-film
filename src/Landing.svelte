@@ -333,17 +333,10 @@
   <nav class:lp-solid={nav}>
     <span class="lp-brand">
       <svg aria-hidden="true" width="28" height="18" viewBox="0 0 42 26">
-        <defs>
-          <linearGradient id="nav-loop" x1="0" x2="1">
-            <stop offset="0" stop-color="#ff9f0a" />
-            <stop offset=".5" stop-color="#ff375f" />
-            <stop offset="1" stop-color="#bf5af2" />
-          </linearGradient>
-        </defs>
         <path
           d="M21 13C-3 -21 -3 47 21 13S45 47 21 13"
           fill="none"
-          stroke="url(#nav-loop)"
+          stroke="currentColor"
           stroke-width="4.3"
         />
       </svg>
@@ -369,9 +362,8 @@
     ></video>
     <div class="lp-hero-shade"></div>
     <div class="lp-hero-copy">
-      <p class="lp-eyebrow lp-rise">Infinite Film</p>
       <h1 class="lp-rise" style:--d="80ms">
-        Every tap.<br /><span class="lp-grad">A new film.</span>
+        Every tap.<br /><span class="lp-quiet">A new film.</span>
       </h1>
       <p class="lp-lede lp-rise" style:--d="160ms">
         Real grain, glowing highlights and light leaks for your photos and
@@ -399,7 +391,7 @@
 
   <section id="compare" class="lp-compare">
     <div class="lp-compare-copy" use:reveal>
-      <h2>Digital in.<br /><span class="lp-grad">Film out.</span></h2>
+      <h2>Digital in.<br /><span class="lp-quiet">Film out.</span></h2>
       <p>Drag across the photo. Same picture, one tap in Infinite Film.</p>
     </div>
     <!-- svelte-ignore a11y_no_static_element_interactions (the range input inside is the accessible control) -->
@@ -637,7 +629,7 @@
 
   <section class="lp-final">
     <div use:reveal>
-      <h2>Your next roll<br /><span class="lp-grad">is ready.</span></h2>
+      <h2>Your next roll<br /><span class="lp-quiet">is ready.</span></h2>
       <div class="lp-ctas">
         <button class="lp-pill" onclick={() => onstart()}>Start filming</button>
         <button class="lp-pill lp-ghost" onclick={() => picker.click()}>
@@ -680,11 +672,8 @@
     font-size: 22px;
     font-weight: 600;
   }
-  .lp-grad {
-    background: linear-gradient(90deg, #ff9f0a, #ff375f, #bf5af2);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+  .lp-quiet {
+    color: var(--dim);
   }
   h1,
   h2 {
@@ -849,12 +838,6 @@
     padding: 80px 24px 40px;
     max-width: 900px;
   }
-  .lp-eyebrow {
-    margin: 0 0 10px;
-    font-size: 17px;
-    font-weight: 600;
-    color: var(--dim);
-  }
   h1 {
     font-size: clamp(44px, 8.5vw, 104px);
   }
@@ -946,7 +929,7 @@
   }
   .lp-wipe {
     position: relative;
-    width: min(1100px, 100%, calc((100svh - 220px) * 1.5));
+    width: min(1100px, 100%, max(320px, calc((100svh - 220px) * 1.5)));
     min-width: min(100%, 320px);
     aspect-ratio: 1400 / 934;
     border-radius: 20px;
@@ -1463,6 +1446,103 @@
   :global(.landing .lp-in) {
     opacity: 1 !important;
     transform: none !important;
+  }
+  /* Phones held sideways and other short screens. */
+  @media (orientation: landscape) and (max-height: 520px) {
+    h1 {
+      font-size: clamp(32px, 11svh, 56px);
+    }
+    h2 {
+      font-size: clamp(26px, 8svh, 40px);
+    }
+    .lp-hero-copy {
+      padding: 56px 24px 24px;
+    }
+    .lp-lede {
+      margin-top: 10px;
+      font-size: 15px;
+    }
+    .lp-ctas {
+      margin-top: 16px;
+    }
+    .lp-scroll-cue {
+      display: none;
+    }
+    .lp-compare {
+      display: grid;
+      grid-template-columns:
+        minmax(180px, 0.6fr)
+        min(calc(100vw - 260px), calc((100svh - 110px) * 1.5));
+      grid-template-areas:
+        "copy wipe"
+        "switch wipe";
+      align-items: center;
+      justify-content: center;
+      column-gap: 28px;
+      row-gap: 14px;
+      padding: 64px 24px;
+    }
+    .lp-compare-copy {
+      grid-area: copy;
+      align-self: end;
+      text-align: left;
+    }
+    .lp-compare-copy p {
+      margin-left: 0;
+    }
+    .lp-wipe {
+      grid-area: wipe;
+      width: 100%;
+      min-width: 0;
+    }
+    .lp-switch {
+      grid-area: switch;
+      align-self: start;
+      justify-self: start;
+    }
+    .lp-films,
+    .lp-video,
+    .lp-formats {
+      padding: 64px 0;
+    }
+    .lp-head {
+      margin-bottom: 20px;
+    }
+    .lp-cards {
+      grid-auto-columns: min(46svh, 300px);
+    }
+    .lp-card-copy span {
+      display: none;
+    }
+    .lp-grain .lp-sticky {
+      gap: 24px;
+      padding: 56px 24px 16px;
+    }
+    .lp-zoom {
+      max-height: 76svh;
+    }
+    .lp-grain-copy ul {
+      margin-top: 12px;
+      gap: 8px;
+    }
+    .lp-grain-copy li {
+      font-size: 14px;
+    }
+    .lp-clip video {
+      max-height: 72svh;
+      width: auto;
+      max-width: 100%;
+      margin: 0 auto;
+    }
+    .lp-clip.lp-tall {
+      width: auto;
+    }
+    .lp-crop-stage {
+      max-height: 70svh;
+    }
+    .lp-final {
+      padding: 80px 24px;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .lp-rise,
