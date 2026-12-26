@@ -64,19 +64,54 @@
     frame ||= requestAnimationFrame(update);
   };
 
-  /** Plays muted showcase videos only while they are on screen. */
-  function autoplay(video: HTMLVideoElement) {
+  // Share one decoder across the landing page. In particular, never start both
+  // examples together when they enter the iPad viewport side by side.
+  let playing = $state<HTMLVideoElement>();
+  function release(video: HTMLVideoElement) {
+    if (playing === video) playing = undefined;
+    if (!video.hasAttribute("src")) return;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }
+  function playDemo(video: HTMLVideoElement) {
+    if (playing) release(playing);
+    playing = video;
     video.muted = true;
-    if (reduced) return;
+    video.src = video.dataset.src!;
+    video.play().catch(() => {
+      if (playing === video) release(video);
+    });
+  }
+  function demo(video: HTMLVideoElement, background = false) {
+    let visible = false;
+    function updateDemo() {
+      if (!visible || document.hidden) release(video);
+      else if (background && !reduced && !playing) playDemo(video);
+    }
     const io = new IntersectionObserver(
       ([e]) => {
-        if (e.isIntersecting) video.play().catch(() => {});
-        else video.pause();
+        if (!video.isConnected) return;
+        visible = e.intersectionRatio >= 0.25;
+        updateDemo();
       },
       { threshold: 0.25 },
     );
     io.observe(video);
-    return { destroy: () => io.disconnect() };
+    document.addEventListener("visibilitychange", updateDemo);
+    return {
+      destroy() {
+        io.disconnect();
+        document.removeEventListener("visibilitychange", updateDemo);
+        release(video);
+      },
+    };
+  }
+  function toggleDemo(button: HTMLButtonElement) {
+    const video = button.querySelector("video");
+    if (!video) return;
+    if (playing === video) release(video);
+    else playDemo(video);
   }
 
   let flipped = $state<Record<string, boolean>>({});
@@ -256,13 +291,13 @@
   <header class="lp-hero">
     <video
       class="lp-hero-video"
-      src="{S}balloons.mp4"
+      use:demo={true}
+      data-src="{S}balloons.mp4"
       poster="{S}balloons.webp"
-      autoplay={!reduced}
       muted
       loop
       playsinline
-      preload="auto"
+      preload="none"
       aria-hidden="true"
     ></video>
     <div class="lp-hero-shade"></div>
@@ -443,28 +478,37 @@
       </p>
     </div>
     <div class="lp-clips">
+      {#snippet clip(name: string)}
+        {@const active = playing?.dataset.src === S + name + ".mp4"}
+        <button
+          class="lp-demo"
+          aria-label={(active ? "Stop" : "Play") + " " + name + " demo"}
+          onclick={(event) => toggleDemo(event.currentTarget)}
+        >
+          <video
+            use:demo
+            data-src="{S}{name}.mp4"
+            poster="{S}{name}.webp"
+            loop
+            playsinline
+            muted
+            preload="none"
+            aria-hidden="true"
+          ></video>
+          {#if !active}
+            <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
+              <circle cx="24" cy="24" r="24" fill="#0009" />
+              <path d="M19 14 35 24 19 34Z" fill="white" />
+            </svg>
+          {/if}
+        </button>
+      {/snippet}
       <figure class="lp-clip lp-tall" use:reveal>
-        <!-- svelte-ignore a11y_media_has_caption (silent clip, described below) -->
-        <video
-          use:autoplay
-          src="{S}dancer.mp4"
-          poster="{S}dancer.webp"
-          loop
-          playsinline
-          preload="metadata"
-        ></video>
+        {@render clip("dancer")}
         <figcaption>9:16 for Stories, with moving grain</figcaption>
       </figure>
       <figure class="lp-clip lp-wide" use:reveal style:--d="120ms">
-        <!-- svelte-ignore a11y_media_has_caption (silent clip, described below) -->
-        <video
-          use:autoplay
-          src="{S}waves.mp4"
-          poster="{S}waves.webp"
-          loop
-          playsinline
-          preload="metadata"
-        ></video>
+        {@render clip("waves")}
         <figcaption>Original format, 24 fps grain and flicker</figcaption>
       </figure>
     </div>
@@ -793,7 +837,7 @@
   @keyframes settle {
     from {
       transform: scale(1.12);
-      filter: brightness(0.4);
+      opacity: 0.4;
     }
   }
   .lp-hero-shade {
@@ -826,7 +870,6 @@
     from {
       opacity: 0;
       transform: translateY(24px);
-      filter: blur(8px);
     }
   }
   .lp-scroll-cue {
@@ -1296,6 +1339,18 @@
   }
   .lp-clip {
     margin: 0;
+  }
+  .lp-demo {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    padding: 0;
+    border-radius: 20px;
+    position: relative;
+  }
+  .lp-demo svg {
+    position: absolute;
+    pointer-events: none;
   }
   .lp-clip video {
     display: block;
