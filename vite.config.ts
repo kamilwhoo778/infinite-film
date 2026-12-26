@@ -10,8 +10,16 @@ export default defineConfig({
       manifest: {
         name: "Infinite Film",
         short_name: "Film",
-        theme_color: "#fbfbfd",
-        icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
+        id: "/",
+        start_url: "/app",
+        scope: "/",
+        display: "standalone",
+        theme_color: "#f2f2f7",
+        background_color: "#f2f2f7",
+        icons: [
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+          { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+        ],
       },
       workbox: {
         maximumFileSizeToCacheInBytes: 4000000,

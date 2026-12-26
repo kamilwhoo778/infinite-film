@@ -15,6 +15,13 @@ export const ENCODE_EDGE = apple
     ? 2560
     : 1920;
 
+/** A rendered frame: pixels from the worker, or the canvas it was drawn on. */
+export type Frame = ImageData | HTMLCanvasElement;
+export function put(ctx: CanvasRenderingContext2D, frame: Frame) {
+  if (frame instanceof ImageData) ctx.putImageData(frame, 0, 0);
+  else ctx.drawImage(frame, 0, 0);
+}
+
 type FrameVideo = HTMLVideoElement & {
   requestVideoFrameCallback?: (cb: () => void) => number;
   cancelVideoFrameCallback?: (id: number) => void;
@@ -27,18 +34,26 @@ export function isVideo(file: File) {
   );
 }
 
+const urls = new WeakMap<HTMLVideoElement, string>();
+
+const loaded = (video: HTMLVideoElement, url: string) =>
+  new Promise<void>((resolve, reject) => {
+    video.onloadeddata = () => resolve();
+    video.onerror = () => reject(Error("Unsupported video"));
+    video.src = url;
+  });
+
 export async function openVideo(file: File) {
   const video = document.createElement("video") as FrameVideo;
   video.muted = true;
   video.loop = true;
   video.playsInline = true;
   video.preload = "auto";
-  video.src = URL.createObjectURL(file);
+  const url = URL.createObjectURL(file);
+  urls.set(video, url);
   try {
-    await new Promise<void>((resolve, reject) => {
-      video.onloadeddata = () => resolve();
-      video.onerror = () => reject(Error("Unsupported video"));
-    });
+    // The first load can fail while the system decoder is still starting.
+    await loaded(video, url).catch(() => loaded(video, url));
     if (!video.videoWidth || !video.videoHeight) throw Error("No picture");
   } catch (e) {
     closeVideo(video);
@@ -49,9 +64,23 @@ export async function openVideo(file: File) {
 
 export function closeVideo(video: HTMLVideoElement) {
   video.pause();
-  URL.revokeObjectURL(video.src);
+  URL.revokeObjectURL(urls.get(video) ?? "");
+  urls.delete(video);
+  unload(video);
+}
+
+/** Frees the decoder and its frames but keeps the clip, so it can come back. */
+export function unload(video: HTMLVideoElement) {
+  video.pause();
   video.removeAttribute("src");
   video.load();
+  const canvas = scratch.get(video);
+  if (canvas) canvas.width = canvas.height = 1;
+}
+export async function reload(video: HTMLVideoElement) {
+  const url = urls.get(video);
+  if (!url || video.getAttribute("src")) return;
+  await loaded(video, url);
 }
 
 /** The crop for a format, scaled to fit a longest edge (even sizes for encoders). */
@@ -250,7 +279,7 @@ export function canRecord() {
  */
 export async function record(
   video: FrameVideo,
-  render: (bitmap: ImageBitmap) => Promise<ImageData>,
+  render: (bitmap: ImageBitmap) => Promise<Frame>,
   progress: (fraction: number) => void,
   aspect = 0,
 ) {
@@ -266,8 +295,7 @@ export async function record(
   canvas.height = height;
   const ctx = canvas.getContext("2d", { alpha: false })!;
   const draw = async () => {
-    const image = await render(await grab(video, EXPORT_EDGE, aspect, true));
-    ctx.putImageData(image, 0, 0);
+    put(ctx, await render(await grab(video, EXPORT_EDGE, aspect, true)));
   };
   video.pause();
   video.loop = false;
@@ -317,6 +345,7 @@ export async function record(
     video.muted = true;
     video.loop = true;
     await finished;
+    canvas.width = canvas.height = 1;
   }
   progress(1);
   const type = mimeType.split(";")[0];

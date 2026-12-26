@@ -84,13 +84,20 @@ export class Developer {
     this.paperTexture?.dispose();
     this.lastPaper?.dispose();
     this.border?.dispose();
-    this.exportTarget?.dispose();
+    this.endExport();
     this.zoomTarget?.dispose();
     this.layers.forEach((layer) => layer.dispose());
   }
   /** Swaps in the next video frame and re-bakes the current look on it. */
   update(renderer: WebGLRenderer, frame: ImageBitmap, jitter: number) {
     const previous = this.preview.image as ImageBitmap;
+    if (previous.width !== frame.width || previous.height !== frame.height) {
+      // GPU textures have a fixed size. After a format change the frames have a
+      // new one, and uploading them into the old texture fails silently.
+      this.preview.dispose();
+      this.layers.forEach((layer) => layer.setSize(frame.width, frame.height));
+      this.params = { ...this.params, res: [frame.width, frame.height] };
+    }
     this.preview.image = frame;
     this.preview.needsUpdate = true;
     previous.close();
@@ -134,9 +141,45 @@ export class Developer {
       frame.close();
     }
   }
+  exportTexture?: Texture;
+  /**
+   * Draws one export frame straight onto the renderer's own canvas. Nothing is
+   * read back from the GPU and one texture is reused for the whole clip.
+   */
+  paintFrame(
+    renderer: WebGLRenderer,
+    frame: ImageBitmap,
+    strength: number,
+    jitter: number,
+  ) {
+    const { width: w, height: h } = frame;
+    const canvas = renderer.domElement;
+    if (canvas.width !== w || canvas.height !== h)
+      renderer.setSize(w, h, false);
+    try {
+      if (!this.exportTexture) this.exportTexture = texture(frame);
+      this.exportTexture.image = frame;
+      this.exportTexture.needsUpdate = true;
+      this.expose(renderer, null, this.exportTexture, {
+        ...this.params,
+        res: [w, h],
+        jitter,
+        strength,
+      });
+    } finally {
+      frame.close();
+    }
+    return canvas;
+  }
+  /** Frees what an export needed. */
+  endExport() {
+    this.exportTexture?.dispose();
+    this.exportTarget?.dispose();
+    this.exportTexture = this.exportTarget = undefined;
+  }
   private expose(
     renderer: WebGLRenderer,
-    destination: WebGLRenderTarget,
+    destination: WebGLRenderTarget | null,
     photo: Texture,
     params: Record<string, unknown>,
   ) {

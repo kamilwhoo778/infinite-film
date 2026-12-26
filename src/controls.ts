@@ -11,9 +11,9 @@ export function cropEditor(
   const panel = document.createElement("dialog");
   panel.className = "crop-editor";
   panel.setAttribute("aria-label", "Position crop");
-  panel.innerHTML = `<header><button>Cancel</button><strong>Crop</strong><button>Done</button></header>
+  panel.innerHTML = `<header><button class="plain">Cancel</button><h2>Crop</h2><button class="plain strong">Done</button></header>
     <div class="crop-stage"><img draggable="false" alt=""><div class="crop-window"></div></div>
-    <footer><span>Drag to position the crop</span><button>Center</button></footer>`;
+    <footer><button class="plain">Reset</button></footer>`;
   const stage = panel.querySelector<HTMLElement>(".crop-stage")!;
   const frame = panel.querySelector<HTMLElement>(".crop-window")!;
   const picture = panel.querySelector("img")!;
@@ -30,27 +30,24 @@ export function cropEditor(
       top: (stage.clientHeight - h) * point.y + "px",
     });
   }
+  /** Where the drag began: the finger and the crop at that moment. */
+  let from: { x: number; y: number; point: CropPoint } | undefined;
   function move(event: PointerEvent) {
-    const box = stage.getBoundingClientRect();
-    const dx = box.width - frame.offsetWidth,
-      dy = box.height - frame.offsetHeight;
-    point.x =
-      dx > 1
-        ? clamp((event.clientX - box.left - frame.offsetWidth / 2) / dx)
-        : 0.5;
-    point.y =
-      dy > 1
-        ? clamp((event.clientY - box.top - frame.offsetHeight / 2) / dy)
-        : 0.5;
+    if (!from) return;
+    const dx = stage.clientWidth - frame.offsetWidth,
+      dy = stage.clientHeight - frame.offsetHeight;
+    point = {
+      x: dx > 1 ? clamp(from.point.x + (event.clientX - from.x) / dx) : 0.5,
+      y: dy > 1 ? clamp(from.point.y + (event.clientY - from.y) / dy) : 0.5,
+    };
     draw();
   }
   stage.onpointerdown = (event) => {
     stage.setPointerCapture(event.pointerId);
-    move(event);
+    from = { x: event.clientX, y: event.clientY, point };
   };
-  stage.onpointermove = (event) => {
-    if (stage.hasPointerCapture(event.pointerId)) move(event);
-  };
+  stage.onpointermove = move;
+  stage.onpointerup = stage.onpointercancel = () => (from = undefined);
   const observer = new ResizeObserver(draw);
   const url = URL.createObjectURL(file);
   cancel.onclick = () => panel.close();
