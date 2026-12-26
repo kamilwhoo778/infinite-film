@@ -1,6 +1,10 @@
 # Infinite Film
 
-The app opens straight into a live demo: the sample photo develops a new film look every few seconds, with its name, family, description and tags shown underneath. The demo stops as soon as you touch anything. Choose Use my photo or Use my video, or drop or paste a file. Tap the print or New film to roll again, hold the compare button to see the original, adjust Strength and save. Space or Enter rolls a new look. S saves.
+The app opens straight into a live demo: the sample photo develops a new film look every few seconds, with its name, family, description and tags shown underneath. The demo stops as soon as you touch anything. Choose Use my photo or Use my video, or drop or paste a file.
+
+Tap the print, swipe left or press → for a new film. Swipe right, press ← or ⌘/Ctrl+Z, or choose Previous look to go back. Hold Before to see the original. The chips above the toolbar switch the slider between Strength, Grain and Damage (dust, scratches, leaks and burns, 0–200%). Double-click a slider to reset it. Format crops to 4:5 or 1:1 for feeds, 9:16 for Stories or 2.39:1 Cinema. S saves, L saves the look.
+
+On phones, Save and Export open the share sheet. Exports keep the original file name, and JPEG exports keep the camera's EXIF data (orientation reset, thumbnail removed).
 
 ## Run and deploy
 
@@ -10,7 +14,9 @@ Cloudflare Pages uses the project root, build command `npm run build` and output
 
 ## Video
 
-Choose Video, or drop or paste any video file. The film look plays live on the clip, with grain that moves from frame to frame. Export plays the clip once in real time, runs every frame through the look at up to 1280 px on the long edge and records it with the original sound. Chrome and Safari save MP4 where supported, other browsers save WebM. Video skips the film border. Export needs MediaRecorder and canvas capture; without them the preview still works and Export is disabled.
+Choose Use my video, or drop or paste any video file. The film look plays live on the clip, with grain, flicker, scratches and gate weave changing every frame.
+
+Export decodes and encodes every frame with WebCodecs (Mediabunny), so it is frame-exact and usually faster than real time. Output is H.264 MP4 where supported, otherwise VP9 WebM, at up to 1920 px on the long edge (2560 px on machines with 8 or more cores), with the original sound. Cinema exports at 24 fps; other formats keep the source frame rate. Tap Export again to stop. Browsers without WebCodecs fall back to a real-time recording at up to 1280 px. WebCodecs needs HTTPS or localhost. Video skips the film border.
 
 ## Saved looks
 

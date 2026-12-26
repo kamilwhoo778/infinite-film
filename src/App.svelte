@@ -8,7 +8,9 @@
     openVideo,
     preview,
     record,
+    canEncode,
   } from "./video";
+  import { aspectOf, formats, type Format } from "./crop";
   import Saved from "./Saved.svelte";
   import { isSaved, toggle } from "./favorites.svelte";
   import type { Favorite } from "./favorites";
@@ -32,14 +34,40 @@
   let clip = $state<HTMLVideoElement>();
   let live: ReturnType<typeof preview> | undefined;
   let progress = $state<number>();
-  let exported:
-    | { resolve: (i: ImageData) => void; reject: (e: unknown) => void }
-    | undefined;
+  /** Export frames waiting for the worker, by id. */
+  // Plain map on purpose: nothing renders from it.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  const waiting = new Map<
+    number,
+    { resolve: (i: ImageData) => void; reject: (e: unknown) => void }
+  >();
+  let frameId = 0;
+  const renderFrame = (bitmap: ImageBitmap) =>
+    new Promise<ImageData>((resolve, reject) => {
+      const id = ++frameId;
+      waiting.set(id, { resolve, reject });
+      worker?.postMessage({ type: "exportFrame", bitmap, id }, [bitmap]);
+    });
   const recordable = canRecord();
+  const encodable = canEncode();
+  /** The video file itself, for frame-exact export. */
+  let clipFile: File | undefined;
+  let cancelExport: (() => void) | undefined;
+  /** Which adjustment the toolbar slider controls. */
+  let tool = $state<"strength" | "grain" | "damage" | "format">("strength");
+  let grain = $state(100),
+    damage = $state(100),
+    format = $state<Format>("original");
   const stream = (video: HTMLVideoElement) =>
-    preview(video, (bitmap) =>
-      worker?.postMessage({ type: "frame", bitmap }, [bitmap]),
+    preview(
+      video,
+      (bitmap) => worker?.postMessage({ type: "frame", bitmap }, [bitmap]),
+      () => aspectOf(format),
     );
+  /** Looks seen so far, for undo and swiping back. */
+  let past: number[] = [],
+    undoing = false;
+  let canUndo = $state(false);
   /** A saved look waiting for the next photo. */
   let queued: Favorite | undefined;
   const hearted = $derived(isSaved(current));
@@ -174,13 +202,10 @@
               return;
             }
             if (d.type === "exported") {
-              exported?.resolve(d.image);
-              exported = undefined;
-              return;
-            }
-            if (d.type === "error" && d.action === "exportFrame") {
-              exported?.reject(Error(d.reason));
-              exported = undefined;
+              const job = waiting.get(d.id);
+              waiting.delete(d.id);
+              if (d.failed) job?.reject(Error("Frame failed"));
+              else job?.resolve(d.image);
               return;
             }
             if (d.type === "ready") {
@@ -188,6 +213,11 @@
                 sample = loadingSample;
                 if (clip && !live) live = stream(clip);
               }
+              if (d.first) past = [];
+              else if (!undoing && current !== undefined && current !== d.seed)
+                past = [...past.slice(-49), current];
+              undoing = false;
+              canUndo = past.length > 0;
               stock = d.name;
               about = d.about;
               code = d.code;
@@ -320,6 +350,7 @@
       const first = await createImageBitmap(video);
       stopVideo();
       clip = video;
+      clipFile = file;
       // Film borders are for prints; videos keep their own edges.
       frameEnabled = false;
       send("frame", { enabled: false });
@@ -337,36 +368,129 @@
     picker.click();
   }
   async function exportVideo() {
-    if (!clip || busy || !recordable) return;
-    const video = clip;
+    if (cancelExport) {
+      cancelExport();
+      return;
+    }
+    if (!clip || busy || !(encodable || recordable)) return;
+    const video = clip,
+      file = clipFile;
     live?.stop();
     live = undefined;
+    video.pause();
     busy = "Exporting…";
     progress = 0;
     error = "";
     send("exportStart");
+    const aspect = aspectOf(format);
+    let cancelled = false;
     try {
-      const { blob, extension } = await record(
-        video,
-        (bitmap) =>
-          new Promise<ImageData>((resolve, reject) => {
-            exported = { resolve, reject };
-            worker?.postMessage({ type: "exportFrame", bitmap }, [bitmap]);
-          }),
-        (f) => (progress = f),
-      );
-      await deliver(
-        blob,
-        stock.toLowerCase().replace(/\s+/g, "-") + "_" + code + "." + extension,
-      );
+      let result: { blob: Blob; extension: string } | undefined;
+      if (encodable && file) {
+        const signal: { cancel?: () => void } = {};
+        cancelExport = () => {
+          cancelled = true;
+          signal.cancel?.();
+        };
+        try {
+          const { encode } = await import("./encode");
+          result = await encode(
+            file,
+            renderFrame,
+            (f) => (progress = f),
+            aspect,
+            format === "cinema" ? 24 : undefined,
+            signal,
+          );
+        } catch (e) {
+          if (cancelled || !recordable) throw e;
+          console.warn("Frame-exact export failed; recording instead.", e);
+        }
+      }
+      if (!result && !cancelled) {
+        cancelExport = () => {
+          cancelled = true;
+          video.pause();
+          video.dispatchEvent(new Event("ended"));
+        };
+        progress = 0;
+        result = await record(
+          video,
+          renderFrame,
+          (f) => (progress = f),
+          aspect,
+        );
+      }
+      if (result && !cancelled)
+        await deliver(
+          result.blob,
+          stock.toLowerCase().replace(/\s+/g, "-") +
+            "_" +
+            code +
+            "." +
+            result.extension,
+        );
+      else notify("Export cancelled");
     } catch {
-      error = "Couldn’t export this video. Try a shorter clip.";
+      if (cancelled) notify("Export cancelled");
+      else error = "Couldn’t export this video. Try a shorter clip.";
     } finally {
+      cancelExport = undefined;
+      waiting.forEach((job) => job.reject(Error("Stopped")));
+      waiting.clear();
       send("exportEnd");
       busy = "";
       progress = undefined;
       if (clip === video) live = stream(video);
     }
+  }
+  function setFormat(id: Format) {
+    if (format === id || busy) return;
+    format = id;
+    tap();
+    send("format", { aspect: aspectOf(id) });
+  }
+  function tune() {
+    send("tune", { grain: grain / 100, damage: damage / 100 });
+  }
+  function undo() {
+    if (busy || fatal || !past.length) return;
+    const seed = past[past.length - 1];
+    past = past.slice(0, -1);
+    canUndo = past.length > 0;
+    undoing = true;
+    tap();
+    send("apply", { seed });
+  }
+  /** Swipe left for a new film, right to go back. */
+  let swipe: { x: number; y: number } | undefined,
+    swiped = false;
+  function swipeStart(e: PointerEvent) {
+    swipe = { x: e.clientX, y: e.clientY };
+    swiped = false;
+  }
+  function swipeEnd(e: PointerEvent) {
+    if (!swipe || !stock) return;
+    const dx = e.clientX - swipe.x,
+      dy = e.clientY - swipe.y;
+    swipe = undefined;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    swiped = true;
+    if (dx < 0) roll();
+    else undo();
+  }
+  let hinted = false;
+  /** One-time tip about hold-to-compare after the first manual roll. */
+  function compareTip() {
+    if (hinted || sample) return;
+    hinted = true;
+    try {
+      if (localStorage.getItem("infinite-film-compare-tip")) return;
+      localStorage.setItem("infinite-film-compare-tip", "1");
+    } catch {
+      return;
+    }
+    setTimeout(() => notify("Tip: hold ◐ to compare with the original"), 1400);
   }
   /** Puts a saved look's settings in place, then replays it on the photo. */
   function use(favorite: Favorite) {
@@ -374,8 +498,15 @@
     error = "";
     amount = favorite.opacity;
     frameEnabled = favorite.frame;
+    grain = favorite.grain ?? 100;
+    damage = favorite.damage ?? 100;
     send("opacity", { value: amount });
     send("frame", { enabled: frameEnabled });
+    tune();
+    if (favorite.format && favorite.format !== format) {
+      format = favorite.format as Format;
+      send("format", { aspect: aspectOf(format) });
+    }
     if (stock && !busy) {
       send("apply", { seed: favorite.seed });
       return;
@@ -393,6 +524,9 @@
       name: stock,
       opacity: amount,
       frame: frameEnabled,
+      grain,
+      damage,
+      format,
     });
   }
   let comparing = $state(false);
@@ -409,9 +543,14 @@
     if (stock) {
       tap();
       send("roll");
+      compareTip();
     } else picker.click();
   }
   function save() {
+    if (cancelExport) {
+      cancelExport();
+      return;
+    }
     if (busy || !stock || fatal) return;
     if (clip) {
       exportVideo();
@@ -423,7 +562,26 @@
   }
   function keyboard(e: KeyboardEvent) {
     if (document.querySelector("dialog[open]")) return;
+    if (
+      stock &&
+      e.key.toLowerCase() === "z" &&
+      (e.metaKey || e.ctrlKey) &&
+      !e.shiftKey
+    ) {
+      e.preventDefault();
+      undo();
+      return;
+    }
     if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+    if (e.target instanceof HTMLInputElement) return;
+    if (stock && e.key === "ArrowRight") {
+      e.preventDefault();
+      roll();
+    }
+    if (stock && e.key === "ArrowLeft") {
+      e.preventDefault();
+      undo();
+    }
     if (e.key.toLowerCase() === "s" && stock) {
       e.preventDefault();
       save();
@@ -574,7 +732,12 @@
         disabled={fatal || !!busy}
         style:width={stock ? frameWidth + "px" : "100%"}
         style:height={stock ? frameHeight + "px" : "100%"}
-        onclick={roll}
+        onclick={() => {
+          if (swiped) swiped = false;
+          else roll();
+        }}
+        onpointerdown={swipeStart}
+        onpointerup={swipeEnd}
         onpointermove={tilt}
         onpointerleave={() => send("tilt", { x: 0, y: 0 })}
       ></button>
@@ -619,12 +782,51 @@
           </ul>
         </section>
       {/key}
-      {#if sample}
-        <p class="hint">Tap the photo for the next film</p>
+      {#if canUndo}
+        <button class="previous" onclick={undo} disabled={!!busy}>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+          </svg>Previous look
+        </button>
+      {:else if sample}
+        <p class="hint">Tap or swipe the photo for the next film</p>
       {/if}
     {/if}
   </div>
   {#if stock}
+    <div
+      class="adjust"
+      role="tablist"
+      aria-label="Adjust"
+      in:fly={{ y: 24, duration: ms(520), delay: ms(180), easing: cubicOut }}
+    >
+      {#each [["strength", "Strength"], ["grain", "Grain"], ["damage", "Damage"], ["format", "Format"]] as const as [id, label] (id)}
+        <button
+          role="tab"
+          aria-selected={tool === id}
+          onclick={() => {
+            tool = id;
+            tap();
+          }}
+        >
+          {label}{#if id === "format" && format !== "original"}<span
+              class="badge"
+            >
+              {formats.find((f) => f.id === format)?.label}
+            </span>{/if}
+        </button>
+      {/each}
+    </div>
     <div
       class="tools"
       in:fly={{ y: 48, duration: ms(620), delay: ms(250), easing: backOut }}
@@ -685,26 +887,66 @@
             d="M12 4.5h5.5a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H12Z"
             fill="currentColor"
           />
-        </svg>
+        </svg><span class="label">Before</span>
       </button>
-      <label class="amount">
-        <span>Strength</span><input
-          type="range"
-          aria-label="Strength"
-          min="0"
-          max="100"
-          step="1"
-          value={amount}
-          style:--fill={amount + "%"}
-          aria-valuetext={amount + " percent"}
-          oninput={(e) => {
-            amount = e.currentTarget.valueAsNumber;
-            hitArea();
-            send("opacity", { value: amount });
-          }}
-          disabled={!!busy || fatal}
-        /><output>{amount}%</output>
-      </label>
+      {#if tool === "format"}
+        <div class="formats" role="radiogroup" aria-label="Format">
+          {#each formats as f (f.id)}
+            <button
+              role="radio"
+              aria-checked={format === f.id}
+              disabled={!!busy || fatal}
+              onclick={() => setFormat(f.id)}
+            >
+              {f.label}
+            </button>
+          {/each}
+        </div>
+      {:else}
+        {@const max = tool === "strength" ? 100 : 200}
+        {@const value =
+          tool === "strength" ? amount : tool === "grain" ? grain : damage}
+        {@const label =
+          tool === "strength"
+            ? "Strength"
+            : tool === "grain"
+              ? "Grain"
+              : "Damage"}
+        <label class="amount">
+          <span>{label}</span><input
+            type="range"
+            aria-label={label}
+            min="0"
+            {max}
+            step="1"
+            {value}
+            style:--fill={(value / max) * 100 + "%"}
+            aria-valuetext={value + " percent"}
+            oninput={(e) => {
+              const v = e.currentTarget.valueAsNumber;
+              if (tool === "strength") {
+                amount = v;
+                hitArea();
+                send("opacity", { value: amount });
+              } else {
+                if (tool === "grain") grain = v;
+                else damage = v;
+                tune();
+              }
+            }}
+            ondblclick={() => {
+              if (tool === "grain") grain = 100;
+              else if (tool === "damage") damage = 100;
+              else {
+                amount = 100;
+                send("opacity", { value: 100 });
+              }
+              tune();
+            }}
+            disabled={!!busy || fatal}
+          /><output>{value}%</output>
+        </label>
+      {/if}
       {#if !clip}
         <button
           type="button"
@@ -726,6 +968,7 @@
         class="like"
         aria-pressed={hearted}
         aria-label={hearted ? "Remove from saved looks" : "Save this look"}
+        title={hearted ? "Remove from saved looks" : "Save this look"}
         aria-keyshortcuts="L"
         disabled={!!busy || fatal || current === undefined}
         onclick={heart}
@@ -739,7 +982,9 @@
       <button
         class="save"
         class:exporting={progress !== undefined}
-        disabled={!!busy || fatal || (!!clip && !recordable)}
+        disabled={(!!busy && progress === undefined) ||
+          fatal ||
+          (!!clip && !recordable && !encodable)}
         onclick={save}
         aria-keyshortcuts="S"
         style:--progress={progress === undefined
@@ -759,7 +1004,7 @@
         >
           <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />
         </svg>{progress !== undefined
-          ? Math.round(progress * 100) + "%"
+          ? Math.round(progress * 100) + "% · Stop"
           : busy || (clip ? "Export" : "Save")}
       </button>
     </div>

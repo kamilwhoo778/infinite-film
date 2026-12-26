@@ -58,6 +58,8 @@
                 <span class="meta">
                   {shortCode(favorite.seed)} · {favorite.opacity}%{favorite.frame
                     ? " · frame"
+                    : ""}{favorite.format && favorite.format !== "original"
+                    ? " · " + favorite.format
                     : ""}
                 </span>
                 <span class="apply">

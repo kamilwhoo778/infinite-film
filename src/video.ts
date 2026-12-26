@@ -1,7 +1,14 @@
+import { cropRect } from "./crop";
+
 /** Longest edge of the live video preview. Matches the worker's preview size. */
 export const PREVIEW_EDGE = 960;
-/** Longest edge of exported videos. Keeps real-time export smooth. */
+/** Longest edge for the real-time fallback recorder. */
 export const EXPORT_EDGE = 1280;
+/** Longest edge for frame-exact exports: 1440p on fast machines, 1080p elsewhere. */
+export const ENCODE_EDGE =
+  typeof navigator !== "undefined" && navigator.hardwareConcurrency >= 8
+    ? 2560
+    : 1920;
 
 type FrameVideo = HTMLVideoElement & {
   requestVideoFrameCallback?: (cb: () => void) => number;
@@ -42,18 +49,39 @@ export function closeVideo(video: HTMLVideoElement) {
   video.load();
 }
 
-/** Scales a video to fit a longest edge, keeping even dimensions for encoders. */
-export function scaled(video: HTMLVideoElement, edge: number, even = false) {
-  const { videoWidth: w, videoHeight: h } = video;
-  const scale = Math.min(1, edge / Math.max(w, h));
+/** The crop for a format, scaled to fit a longest edge (even sizes for encoders). */
+export function framing(
+  width: number,
+  height: number,
+  aspect: number,
+  edge: number,
+  even = false,
+) {
+  const crop = cropRect(width, height, aspect);
+  const scale = Math.min(1, edge / Math.max(crop.width, crop.height));
   const round = (n: number) =>
     even ? Math.max(2, Math.round(n / 2) * 2) : Math.max(1, Math.round(n));
-  return { width: round(w * scale), height: round(h * scale) };
+  return {
+    crop,
+    width: round(crop.width * scale),
+    height: round(crop.height * scale),
+  };
 }
 
-export function grab(video: HTMLVideoElement, edge: number, even = false) {
-  const { width, height } = scaled(video, edge, even);
-  return createImageBitmap(video, {
+export function grab(
+  video: HTMLVideoElement,
+  edge: number,
+  aspect = 0,
+  even = false,
+) {
+  const { crop, width, height } = framing(
+    video.videoWidth,
+    video.videoHeight,
+    aspect,
+    edge,
+    even,
+  );
+  return createImageBitmap(video, crop.x, crop.y, crop.width, crop.height, {
     resizeWidth: width,
     resizeHeight: height,
     resizeQuality: "high",
@@ -85,6 +113,7 @@ export function everyFrame(video: FrameVideo, tick: () => void) {
 export function preview(
   video: FrameVideo,
   send: (bitmap: ImageBitmap) => void,
+  aspect: () => number,
 ) {
   let busy = false,
     stopped = false;
@@ -92,7 +121,7 @@ export function preview(
   const stop = everyFrame(video, () => {
     if (busy || stopped) return;
     busy = true;
-    grab(video, PREVIEW_EDGE)
+    grab(video, PREVIEW_EDGE, aspect())
       .then((bitmap) => {
         if (stopped) {
           bitmap.close();
@@ -162,14 +191,21 @@ export async function record(
   video: FrameVideo,
   render: (bitmap: ImageBitmap) => Promise<ImageData>,
   progress: (fraction: number) => void,
+  aspect = 0,
 ) {
-  const { width, height } = scaled(video, EXPORT_EDGE, true);
+  const { width, height } = framing(
+    video.videoWidth,
+    video.videoHeight,
+    aspect,
+    EXPORT_EDGE,
+    true,
+  );
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { alpha: false })!;
   const draw = async () => {
-    const image = await render(await grab(video, EXPORT_EDGE, true));
+    const image = await render(await grab(video, EXPORT_EDGE, aspect, true));
     ctx.putImageData(image, 0, 0);
   };
   video.pause();
@@ -228,3 +264,7 @@ export async function record(
     extension: type === "video/mp4" ? "mp4" : "webm",
   };
 }
+
+/** True when the browser can encode video frame by frame (WebCodecs). */
+export const canEncode = () =>
+  typeof VideoEncoder !== "undefined" && typeof VideoFrame !== "undefined";

@@ -11,7 +11,7 @@ varying vec2 v;
 uniform sampler2D photo, border;
 uniform vec2 ratio, offset, span;
 uniform vec3 shadows, highlights;
-uniform float warmth,contrast,saturation,toe,power,grain,size,halo,vignette,leak,side,burn,spot,salt,strength,shoulder,jitter;
+uniform float warmth,contrast,saturation,toe,power,grain,size,halo,vignette,leak,side,burn,spot,salt,strength,shoulder,jitter,damage;
 
 uniform vec2 cropStart,cropSize;
 vec4 samplePhoto(vec2 p){return texture2D(photo,(vec2(p.x,1.-p.y)-cropStart)/cropSize);}
@@ -28,6 +28,8 @@ vec3 noise(vec2 p){
 float lum(vec3 c){return dot(c,vec3(.27,.65,.08));}
 void main(){
  vec2 uv=offset+v*span;
+ // Video frames wander a hair in the gate, like film running through a camera.
+ if(jitter>0.) uv+=(hash(vec2(jitter,7.3)).xy-.5)*.0009*min(damage,1.5);
  vec2 p=uv-.5;
  float radius=dot(p,p)*2.;
  vec3 raw=samplePhoto(uv).rgb;
@@ -48,7 +50,7 @@ void main(){
  vec3 c=mix(src,nearLight,.11+.32*radius*radius);
  // Uneven emulsion: slow density drift across the frame.
  c*=1.+.06*noise(uv*ratio*2.6+salt).r+.03*noise(uv*ratio*7.+salt*2.).g;
- if(jitter>0.) c*=1.+.05*(hash(vec2(jitter,salt)).x-.5);
+ if(jitter>0.) c*=1.+.05*min(damage,1.5)*(hash(vec2(jitter,salt)).x-.5);
  float y=lum(c);
  // Film holds colour in the shadows and mids, and bleaches it in the highlights.
  float sat=saturation*(1.+.22*(1.-y))*(1.-.36*smoothstep(.6,1.,y));
@@ -81,10 +83,10 @@ void main(){
    float x=r.x+.003*sin(uv.y*7.+r.y*20.);
    float line=1.-smoothstep(0.,.0011,abs(uv.x-x));
    line*=smoothstep(r.y-.4,r.y,uv.y)*(1.-smoothstep(r.y+.3,r.y+.7,uv.y));
-   c=mix(c,r.y>.5?vec3(.97,.94,.86):vec3(.08,.06,.05),line*.32);
+   c=mix(c,r.y>.5?vec3(.97,.94,.86):vec3(.08,.06,.05),clamp(line*.32*damage,0.,1.));
  }
  if(saturation==0.) c=vec3(lum(c));
- c=mix(clamp(c,0.,1.),frame.rgb,frame.a);
+ c=mix(clamp(c,0.,1.),frame.rgb,clamp(frame.a*damage,0.,1.));
  gl_FragColor=vec4(mix(raw,c,strength),1.);
 }`;
 

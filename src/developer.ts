@@ -160,8 +160,28 @@ export class Developer {
       this.source.height,
     );
     this.layers.reverse();
-    this.params = {
+    this.look = l;
+    this.params = this.recipe(l);
+    this.expose(renderer, this.layers[0], this.preview, this.params);
+  }
+  /** User multipliers on top of the recipe: grain and damage (dust, scratches, leaks). */
+  tuning = { grain: 1, damage: 1 };
+  look?: Look;
+  /** Re-bakes the current look with new grain and damage amounts. */
+  tune(renderer: WebGLRenderer, grain: number, damage: number) {
+    this.tuning = { grain, damage };
+    if (!this.look) return;
+    this.params = this.recipe(this.look);
+    this.expose(renderer, this.layers[0], this.preview, this.params);
+  }
+  private recipe(l: Look): Record<string, unknown> {
+    const { grain, damage } = this.tuning;
+    return {
       ...l,
+      grain: l.grain * grain,
+      leak: l.leak * damage,
+      burn: l.burn * damage,
+      damage,
       border: this.border,
       power: l.gamma,
       highlights: l.lights,
@@ -174,7 +194,6 @@ export class Developer {
       cropSize: [1, 1],
       jitter: 0,
     };
-    this.expose(renderer, this.layers[0], this.preview, this.params);
   }
   async save(renderer: WebGLRenderer, strength: number) {
     const { width: w, height: h } = this.source;
@@ -234,7 +253,7 @@ export class Developer {
             part.close();
           }
         }
-      return await output.convertToBlob({ type: "image/jpeg", quality: 0.92 });
+      return await output.convertToBlob({ type: "image/jpeg", quality: 0.95 });
     } finally {
       tile.dispose();
     }
