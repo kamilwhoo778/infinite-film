@@ -1,8 +1,13 @@
 <script lang="ts">
   import { center, cropEditor } from "./controls";
-  import "./controls.css";
+  import "./editor.css";
+  import Alert from "./Alert.svelte";
+  import ExportSheet from "./ExportSheet.svelte";
+  import Segmented from "./Segmented.svelte";
+  import Spinner from "./Spinner.svelte";
+  import { sweep } from "./scratch";
   import type { Bridge } from "./local";
-  import { apple, grab, PREVIEW_EDGE } from "./video";
+  import { apple, grab, PREVIEW_EDGE, type Frame } from "./video";
   let photoFile: File | undefined,
     point = center();
   import { fit, paper } from "./layout";
@@ -15,21 +20,23 @@
     preview,
     record,
     canEncode,
+    reload,
+    unload,
   } from "./video";
   import { aspectOf, formats, type Format } from "./crop";
   import Saved from "./Saved.svelte";
   import { isSaved, toggle } from "./favorites.svelte";
   import type { Favorite } from "./favorites";
-  import { onMount, tick } from "svelte";
-  import { fly, fade, scale } from "svelte/transition";
-  import { cubicOut, backOut } from "svelte/easing";
+  import { onMount } from "svelte";
+  import { fly, fade } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
   let canvas: HTMLCanvasElement, picker: HTMLInputElement;
   let worker: Worker | Bridge | undefined;
   let stock = $state(""),
     amount = $state(100),
     frameEnabled = $state(false),
     busy = $state(""),
-    error = $state(""),
+    problem = $state<{ title: string; message: string }>(),
     dragging = $state(false),
     fatal = $state(false),
     current = $state<number>();
@@ -53,11 +60,11 @@
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   const waiting = new Map<
     number,
-    { resolve: (i: ImageData) => void; reject: (e: unknown) => void }
+    { resolve: (i: Frame) => void; reject: (e: unknown) => void }
   >();
   let frameId = 0;
   const renderFrame = (bitmap: ImageBitmap) =>
-    new Promise<ImageData>((resolve, reject) => {
+    new Promise<Frame>((resolve, reject) => {
       const id = ++frameId;
       waiting.set(id, { resolve, reject });
       worker?.postMessage({ type: "exportFrame", bitmap, id }, [bitmap]);
@@ -68,7 +75,9 @@
   let clipFile: File | undefined;
   let cancelExport: (() => void) | undefined;
   /** Which adjustment the toolbar slider controls. */
-  let tool = $state<"strength" | "grain" | "damage" | "format">("strength");
+  let tool = $state<"strength" | "grain" | "damage" | "format" | "border">(
+    "strength",
+  );
   let grain = $state(100),
     damage = $state(100),
     format = $state<Format>("original");
@@ -85,12 +94,23 @@
   /** A saved look waiting for the next photo. */
   let queued: Favorite | undefined;
   const hearted = $derived(isSaved(current));
+  const sliders = [
+    { id: "strength", label: "Strength", max: 100 },
+    { id: "grain", label: "Grain", max: 200 },
+    { id: "damage", label: "Damage", max: 200 },
+  ] as const;
+  const tabs = [
+    ...sliders,
+    { id: "format", label: "Format" },
+    { id: "border", label: "Border" },
+  ] as const;
+  const valueOf = (id: (typeof sliders)[number]["id"]) =>
+    id === "strength" ? amount : id === "grain" ? grain : damage;
   let sample = $state(false),
     loadingSample = false;
   async function trySample() {
     if (busy || fatal) return;
     busy = "Loading…";
-    error = "";
     try {
       const response = await fetch("/sample.webp");
       if (!response.ok) throw Error();
@@ -101,7 +121,6 @@
       load(photo, true);
     } catch {
       busy = "";
-      error = "";
     }
   }
   let negative = $state.raw<{
@@ -115,7 +134,6 @@
     { id: "120", label: "120 film" },
     { id: "instant", label: "Instant" },
   ] as const;
-  let framesOpen = $state(false);
   const borderId = $derived(
     frameEnabled && negative ? negative.frame : "clean",
   );
@@ -184,8 +202,10 @@
   function fail() {
     fatal = true;
     busy = "";
-    error =
-      "WebGL2 could not start. Close other graphics tabs and reload the editor.";
+    problem = {
+      title: "Graphics Stopped",
+      message: "Close other tabs that use a lot of graphics, then reload.",
+    };
   }
   onMount(() => {
     const observer = new ResizeObserver(resize);
@@ -287,10 +307,16 @@
               return;
             }
             if (d.type === "error")
-              error =
+              problem =
                 d.action === "load"
-                  ? "Couldn’t open that photo. Try a JPEG, PNG or WebP."
-                  : "Couldn’t process this photo. Try a smaller file.";
+                  ? {
+                      title: "Couldn’t Open Photo",
+                      message: "Try a JPEG, HEIC, PNG or WebP photo.",
+                    }
+                  : {
+                      title: "Couldn’t Finish",
+                      message: "This photo is too large. Try a smaller one.",
+                    };
             if (d.type === "download") deliver(d.blob, d.filename);
           };
           worker.postMessage(
@@ -310,6 +336,7 @@
         }
       }),
     );
+    sweep();
     window.addEventListener("deviceorientation", orient);
     motion.addEventListener("change", resize);
     lowPower.addEventListener("change", resize);
@@ -317,6 +344,7 @@
       disposed = true;
       cancelAnimationFrame(start);
       observer.disconnect();
+      cancelExport?.();
       worker?.terminate();
       stopVideo();
       window.removeEventListener("deviceorientation", orient);
@@ -328,28 +356,44 @@
   });
   /** The user's file name without extension, kept on exports. */
   let sourceName = "";
-  const touchDevice = matchMedia("(pointer: coarse)");
+  /** iPads report a mouse when a trackpad is attached, so ask Safari too. */
+  const touchDevice =
+    (apple && navigator.maxTouchPoints > 1) ||
+    matchMedia("(pointer: coarse)").matches;
+  /** A finished file waiting for a tap. */
+  let ready = $state.raw<File>();
+  const shares = (file: File) =>
+    touchDevice && !!navigator.canShare?.({ files: [file] });
   /**
-   * Hands a finished file to the user. Phones get the share sheet, so it goes
-   * straight to Photos, Instagram or Messages. Everything else downloads.
+   * Hands a finished file to the user. Phones and iPads get the share sheet, so
+   * it goes straight to Photos, Instagram or Messages. Everything else downloads.
+   * Safari only opens the share sheet right after a tap, so a video, which takes
+   * longer than that, asks for one first.
    */
   async function deliver(blob: Blob, name: string) {
     const filename = sourceName ? sourceName + "_" + name : name;
     const file = new File([blob], filename, { type: blob.type });
-    if (touchDevice.matches && navigator.canShare?.({ files: [file] })) {
+    if (touchDevice && clip) ready = file;
+    else await hand(file);
+  }
+  async function hand(file: File) {
+    if (shares(file)) {
       try {
         await navigator.share({ files: [file] });
-        notify("Shared");
-        return;
+        ready = undefined;
+        notify("Done");
       } catch (e) {
-        if ((e as DOMException).name === "AbortError") return;
+        // Closing the share sheet keeps a video, so nothing has to be redone.
+        if ((e as DOMException).name !== "AbortError") ready = file;
       }
+      return;
     }
     const a = document.createElement("a");
-    a.download = filename;
+    a.download = file.name;
     a.href = URL.createObjectURL(file);
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    ready = undefined;
     notify("Saved to Downloads");
   }
   function load(file?: File, demo = false) {
@@ -362,10 +406,12 @@
           .replace(/[^\p{L}\p{N}_-]+/gu, "-")
           .slice(0, 60);
     if (file.type === "image/svg+xml") {
-      error = "Use a JPEG, PNG or WebP photo.";
+      problem = {
+        title: "Couldn’t Open Photo",
+        message: "Try a JPEG, HEIC, PNG or WebP photo.",
+      };
       return;
     }
-    error = "";
     loadingSample = demo;
     busy = "Loading…";
     if (!worker) {
@@ -395,7 +441,7 @@
       photoFile = undefined;
       point = center();
       stopVideo();
-      framesOpen = false;
+      if (tool === "border") tool = "strength";
       clip = video;
       clipFile = file;
       // Film borders are for prints; videos keep their own edges.
@@ -407,30 +453,42 @@
       queued = undefined;
     } catch {
       busy = "";
-      error = "Couldn’t open that video. Try an MP4, MOV or WebM.";
+      problem = {
+        title: "Couldn’t Open Video",
+        message: "Try an MP4, MOV or WebM video.",
+      };
     }
   }
   function choose(kind: "photo" | "video") {
     picker.accept = kind === "video" ? "video/*" : "image/*,.heic,.heif";
     picker.click();
   }
-  async function exportVideo() {
-    if (cancelExport) {
-      cancelExport();
-      return;
+  /** Keeps the screen on, because iPadOS stops the export when it locks. */
+  async function stayAwake() {
+    try {
+      const lock = await navigator.wakeLock.request("screen");
+      return () => void lock.release().catch(() => {});
+    } catch {
+      return () => {};
     }
-    if (!clip || busy || !(encodable || recordable)) return;
+  }
+  async function exportVideo() {
+    if (!clip || busy || cancelExport || !(encodable || recordable)) return;
     const video = clip,
       file = clipFile;
+    let cancelled = false,
+      left = false;
+    cancelExport = () => (cancelled = true);
     live?.stop();
     live = undefined;
     video.pause();
     busy = "Exporting…";
     progress = 0;
-    error = "";
     send("exportStart");
     const aspect = aspectOf(format);
-    let cancelled = false;
+    const hidden = () => (left ||= document.hidden);
+    document.addEventListener("visibilitychange", hidden);
+    const release = await stayAwake();
     try {
       let result: { blob: Blob; extension: string } | undefined;
       if (encodable && file) {
@@ -439,8 +497,11 @@
           cancelled = true;
           signal.cancel?.();
         };
+        // The export decodes the file itself; two decoders are too much for iPad.
+        unload(video);
         try {
           const { encode } = await import("./encode");
+          if (cancelled) throw Error("Cancelled");
           result = await encode(
             file,
             renderFrame,
@@ -450,8 +511,9 @@
             signal,
           );
         } catch (e) {
-          if (cancelled || !recordable) throw e;
+          if (cancelled || left || !recordable) throw e;
           console.warn("Frame-exact export failed; recording instead.", e);
+          await reload(video);
         }
       }
       if (!result && !cancelled) {
@@ -477,18 +539,29 @@
             "." +
             result.extension,
         );
-      else notify("Export cancelled");
-    } catch {
-      if (cancelled) notify("Export cancelled");
-      else error = "Couldn’t export this video. Try a shorter clip.";
+    } catch (e) {
+      if (!cancelled) {
+        console.warn("Export failed.", e);
+        problem = {
+          title: "Export Stopped",
+          message: left
+            ? "Exporting stops when you leave the page. Keep it open and try again."
+            : "This video couldn’t be exported. Try a shorter clip.",
+        };
+      }
     } finally {
+      document.removeEventListener("visibilitychange", hidden);
+      release();
       cancelExport = undefined;
       waiting.forEach((job) => job.reject(Error("Stopped")));
       waiting.clear();
       send("exportEnd");
       busy = "";
       progress = undefined;
-      if (clip === video) live = stream(video);
+      if (clip === video) {
+        await reload(video).catch(() => {});
+        if (clip === video && !live) live = stream(video);
+      }
     }
   }
   function setFormat(id: Format) {
@@ -527,15 +600,6 @@
     if (id === "grain") grain = v;
     else damage = v;
     tune();
-  }
-  async function toggleBorders(event: MouseEvent) {
-    const trigger = event.currentTarget as HTMLButtonElement;
-    framesOpen = !framesOpen;
-    tap();
-    if (!framesOpen) return;
-    await tick();
-    const panel = trigger.closest(".panel");
-    if (panel) panel.scrollTop = panel.scrollHeight;
   }
   function chooseFrame(style: Look["frame"]) {
     if (!negative || clip || busy || fatal) return;
@@ -777,12 +841,11 @@
     } catch {
       return;
     }
-    setTimeout(() => notify("Tip: hold ◐ to compare with the original"), 1400);
+    setTimeout(() => notify("Hold Before to see the original"), 1400);
   }
   /** Puts a saved look's settings in place, then replays it on the photo. */
   function use(favorite: Favorite) {
     if (fatal) return;
-    error = "";
     amount = favorite.opacity;
     frameEnabled = favorite.frame;
     grain = favorite.grain ?? 100;
@@ -829,7 +892,6 @@
   }
   function roll() {
     if (busy || fatal) return;
-    error = "";
     if (stock) {
       tap();
       send("roll");
@@ -837,25 +899,16 @@
     } else picker.click();
   }
   function save() {
-    if (cancelExport) {
-      cancelExport();
-      return;
-    }
     if (busy || !stock || fatal) return;
     if (clip) {
       exportVideo();
       return;
     }
     busy = "Saving…";
-    error = "";
     send("save");
   }
   function keyboard(e: KeyboardEvent) {
     if (document.querySelector("dialog[open]")) return;
-    if (e.key === "Escape" && framesOpen) {
-      framesOpen = false;
-      return;
-    }
     if (
       stock &&
       e.key.toLowerCase() === "z" &&
@@ -955,7 +1008,12 @@
     }
   }}
 />
-<main class:loaded={!!stock && !sample} class:dragging>
+<main
+  class="editor"
+  class:loaded={!!stock && !sample}
+  class:dragging
+  class:exporting={progress !== undefined}
+>
   <input
     type="file"
     hidden
@@ -967,32 +1025,36 @@
     }}
   />
   <header class="bar">
-    {#if stock && !sample}
-      <button
-        class="back"
-        disabled={fatal || !!busy}
-        onclick={() => {
-          picker.accept = "image/*,video/*,.heic,.heif";
-          picker.click();
-        }}
-        aria-label="Open another photo or video"
-      >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+    <div class="leading">
+      {#if stock && !sample}
+        <button
+          class="bar-button"
+          disabled={fatal || !!busy}
+          onclick={() => {
+            picker.accept = "image/*,video/*,.heic,.heif";
+            picker.click();
+          }}
+          aria-label="Open another photo or video"
         >
-          <path d="M15 5l-7 7 7 7" />
-        </svg>
-        <span>New</span>
-      </button>
-    {/if}
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>New
+        </button>
+      {/if}
+      {#if canUndo}
+        <button
+          class="bar-button round"
+          disabled={!!busy || fatal}
+          onclick={undo}
+          aria-label="Previous look"
+          title="Previous look"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8.5 13.5 4 9l4.5-4.5M4 9h10.5a5.5 5.5 0 0 1 0 11H9" />
+          </svg>
+        </button>
+      {/if}
+    </div>
     <h1 class="brand">
       <a
         href="/"
@@ -1018,25 +1080,21 @@
   <div class="studio">
     {#if !stock}
       <section class="hero" aria-labelledby="intro-title">
-        <h2 id="intro-title">A new film. Every tap.</h2>
-        <p class="lede">
-          Real grain, glow and light leaks on your photos and videos. Billions
-          of looks, never the same twice.
-        </p>
-        <div class="actions">
+        <h2 id="intro-title">A new film, every tap</h2>
+        <div class="start">
           <button
-            class="primary"
+            class="filled"
             onclick={() => choose("photo")}
-            disabled={fatal || (!!busy && !sample)}
+            disabled={fatal || !!busy}
           >
-            {dragging ? "Drop here" : "Use my photo"}
+            {dragging ? "Drop Here" : "Choose Photo"}
           </button>
           <button
-            class="secondary"
+            class="tinted"
             onclick={() => choose("video")}
-            disabled={fatal || (!!busy && !sample)}
+            disabled={fatal || !!busy}
           >
-            Use my video
+            Choose Video
           </button>
         </div>
       </section>
@@ -1097,21 +1155,9 @@
           aria-label="Zoom to 100%"
           title="Zoom to 100% (double-tap the photo)"
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <circle cx="10.5" cy="10.5" r="6.5" /><path
-              d="M20 20l-4.8-4.8M10.5 7.5v6M7.5 10.5h6"
-            />
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5" />
           </svg>
-          100%
         </button>
       {/if}
       {#if zoom}
@@ -1129,211 +1175,154 @@
             bind:this={loupe}
             style:transform="translate({pan.x}px, {pan.y}px)"
           ></canvas>
-          <button class="zoom-btn fit" onclick={closeZoom}>Fit</button>
-          <span class="zoom-label">100% · drag to look around</span>
+          <button class="loupe-done" onclick={closeZoom}>Done</button>
+          <span class="zoom-label">Actual Size</span>
+        </div>
+      {/if}
+      {#if busy && progress === undefined}
+        <div
+          class="hud"
+          role="status"
+          in:fade={{ duration: ms(150), delay: 250 }}
+        >
+          <Spinner size={32} />{busy}
         </div>
       {/if}
     </div>
   </div>
   {#if stock}
-    <aside
-      class="panel"
-      in:fly={{ y: 24, duration: ms(520), delay: ms(150), easing: cubicOut }}
-    >
-      {#if sample}
-        <div class="start">
-          <button
-            class="primary"
-            onclick={() => choose("photo")}
-            disabled={fatal || (!!busy && !sample)}
-          >
-            Use my photo
-          </button>
-          <button
-            class="secondary"
-            onclick={() => choose("video")}
-            disabled={fatal || (!!busy && !sample)}
-          >
-            Use my video
-          </button>
-        </div>
-      {/if}
-      {#if about}
-        {#key current}
-          <section class="about" aria-live="polite">
-            <p
-              class="name"
-              in:fly={{ y: 10, duration: ms(420), easing: cubicOut }}
+    <aside class="panel" in:fade={{ duration: ms(300) }}>
+      <div class="content">
+        {#if sample}
+          <div class="start">
+            <button
+              class="filled"
+              onclick={() => choose("photo")}
+              disabled={fatal || !!busy}
             >
-              {stock}
-            </p>
-            <p
-              class="kind"
-              in:fly={{ y: 8, duration: ms(420), easing: cubicOut }}
+              Choose Photo
+            </button>
+            <button
+              class="tinted"
+              onclick={() => choose("video")}
+              disabled={fatal || !!busy}
             >
-              {about.kind}
-            </p>
-            <p
-              class="inspired"
-              in:fly={{
-                y: 8,
-                duration: ms(420),
-                delay: ms(30),
-                easing: cubicOut,
-              }}
-            >
-              {about.inspired}
-            </p>
-            <p
-              class="text"
-              in:fly={{
-                y: 8,
-                duration: ms(420),
-                delay: ms(50),
-                easing: cubicOut,
-              }}
-            >
-              {about.text}
-            </p>
-            <ul class="tags">
-              {#each about.tags as tag, i (tag)}<li
-                  in:scale={{
-                    start: 0.8,
-                    duration: ms(380),
-                    delay: ms(110 + i * 45),
-                    easing: backOut,
-                  }}
-                >
-                  {tag}
-                </li>{/each}
-            </ul>
-          </section>
-        {/key}
-        {#if canUndo}
-          <button class="previous" onclick={undo} disabled={!!busy}>
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" />
-            </svg>Previous look
-          </button>
-        {:else if sample}
-          <p class="hint">
-            Swipe left for the next film, right to like it. Double-tap to zoom.
-          </p>
-        {/if}
-      {/if}
-      <div class="desk sliders">
-        {#each [["strength", "Strength", 100], ["grain", "Grain", 200], ["damage", "Damage", 200]] as const as [id, label, max] (id)}
-          {@const value =
-            id === "strength" ? amount : id === "grain" ? grain : damage}
-          <label class="slider">
-            <span class="row">
-              <span>{label}</span><output>{value}%</output>
-            </span>
-            <input
-              type="range"
-              min="0"
-              {max}
-              step="1"
-              {value}
-              style:--fill={(value / max) * 100 + "%"}
-              aria-valuetext={value + " percent"}
-              disabled={!!busy || fatal}
-              oninput={(e) => setValue(id, e.currentTarget.valueAsNumber)}
-              ondblclick={() => setValue(id, 100)}
-            />
-          </label>
-        {/each}
-        <div class="group">
-          <span class="row"><span>Format</span></span>
-          <div class="formats grid" role="radiogroup" aria-label="Format">
-            {#each formats as f (f.id)}
-              <button
-                role="radio"
-                aria-checked={format === f.id}
-                disabled={!!busy || fatal}
-                onclick={() => setFormat(f.id)}
-              >
-                {f.label}
-              </button>
-            {/each}
+              Choose Video
+            </button>
           </div>
-        </div>
-        {#if !clip}
-          <button
-            type="button"
-            class="frame wide"
-            aria-expanded={framesOpen}
-            disabled={!!busy || fatal}
-            onclick={toggleBorders}
-          >
-            Film border
-            <small>{borders.find((b) => b.id === borderId)?.label}</small>
-            <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true">
-              <path
-                d="M1 1.5 6 6.5 11 1.5"
-                stroke="currentColor"
-                stroke-width="1.7"
-                fill="none"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </button>
-          {#if framesOpen}{@render borderChoices()}{/if}
         {/if}
-      </div>
-      <div class="adjust mob" role="tablist" aria-label="Adjust">
-        {#each [["strength", "Strength"], ["grain", "Grain"], ["damage", "Damage"], ["format", "Format"]] as const as [id, label] (id)}
-          <button
-            role="tab"
-            aria-selected={!framesOpen && tool === id}
-            onclick={() => {
-              framesOpen = false;
+        {#if about}
+          <section class="about" aria-live="polite">
+            {#key current}
+              <div in:fade={{ duration: ms(220) }}>
+                <h2>{stock}</h2>
+                <p class="kind">{about.kind}</p>
+                <p class="text">{about.text}</p>
+                <p class="facts">
+                  {about.inspired}<br />{about.tags.join(" · ")}
+                </p>
+              </div>
+            {/key}
+          </section>
+        {/if}
+        <div class="desk">
+          <section class="card" aria-label="Adjust">
+            {#each sliders as { id, label, max } (id)}
+              {@const value = valueOf(id)}
+              <label class="slider">
+                <span class="row">
+                  <span>{label}</span><output>{value}%</output>
+                </span>
+                <input
+                  type="range"
+                  min="0"
+                  {max}
+                  step="1"
+                  {value}
+                  style:--fill={(value / max) * 100 + "%"}
+                  aria-valuetext={value + " percent"}
+                  disabled={!!busy || fatal}
+                  oninput={(e) => setValue(id, e.currentTarget.valueAsNumber)}
+                  ondblclick={() => setValue(id, 100)}
+                />
+              </label>
+            {/each}
+          </section>
+          <section class="group">
+            <h3>Format</h3>
+            <Segmented
+              items={formats}
+              value={format}
+              label="Format"
+              disabled={!!busy || fatal}
+              onselect={setFormat}
+            />
+          </section>
+          {#if !clip}
+            <section class="group">
+              <h3>Border</h3>
+              {@render borderChoices()}
+            </section>
+          {/if}
+        </div>
+        <div class="mob">
+          <div class="control">
+            {#if tool === "format"}
+              <Segmented
+                items={formats}
+                value={format}
+                label="Format"
+                disabled={!!busy || fatal}
+                onselect={setFormat}
+              />
+            {:else if tool === "border" && !clip}
+              {@render borderChoices()}
+            {:else}
+              {@const s = sliders.find((s) => s.id === tool) ?? sliders[0]}
+              {@const value = valueOf(s.id)}
+              <label class="slider inline">
+                <input
+                  type="range"
+                  aria-label={s.label}
+                  min="0"
+                  max={s.max}
+                  step="1"
+                  {value}
+                  style:--fill={(value / s.max) * 100 + "%"}
+                  aria-valuetext={value + " percent"}
+                  oninput={(e) => setValue(s.id, e.currentTarget.valueAsNumber)}
+                  ondblclick={() => setValue(s.id, 100)}
+                  disabled={!!busy || fatal}
+                /><output>{value}%</output>
+              </label>
+            {/if}
+          </div>
+          <Segmented
+            items={clip ? tabs.filter((t) => t.id !== "border") : tabs}
+            value={tool}
+            label="Adjust"
+            onselect={(id) => {
               tool = id;
               tap();
             }}
-          >
-            {label}{#if id === "format" && format !== "original"}<span
-                class="badge"
-              >
-                {formats.find((f) => f.id === format)?.label}
-              </span>{/if}
-          </button>
-        {/each}
+          />
+        </div>
       </div>
       <div class="tools">
         <button
-          class="roll"
+          class="gray roll"
           onclick={roll}
           disabled={!!busy || fatal}
           aria-keyshortcuts="Space"
         >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M6 6l12 12M18 6 6 18" />
-          </svg><span class="label">Next</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M3 7h3.5c2 0 3.2 1 4.2 2.6l2.6 4.8c1 1.6 2.2 2.6 4.2 2.6H21M3 17h3.5c1.3 0 2.3-.4 3-1.2M14.5 8.2c.8-.8 1.7-1.2 3-1.2H21M18 4l3 3-3 3M18 14l3 3-3 3"
+            />
+          </svg>Next
         </button>
         <button
-          class="compare"
+          class="gray compare"
           class:holding={comparing}
           aria-label="Hold to see the original"
           title="Hold to see the original"
@@ -1353,88 +1342,17 @@
           onkeyup={() => compare(false)}
           oncontextmenu={(e) => e.preventDefault()}
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-            <rect
-              x="3.5"
-              y="4.5"
-              width="17"
-              height="15"
-              rx="3"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-            />
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3.5" y="5" width="17" height="14" rx="3" />
             <path
-              d="M12 4.5h5.5a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H12Z"
+              d="M12 5h5.5a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H12Z"
               fill="currentColor"
             />
           </svg><span class="label">Before</span>
         </button>
-        {#if framesOpen && !clip}
-          <div class="mobile-borders mob">{@render borderChoices()}</div>
-        {:else if tool === "format"}
-          <div class="formats mob" role="radiogroup" aria-label="Format">
-            {#each formats as f (f.id)}
-              <button
-                role="radio"
-                aria-checked={format === f.id}
-                disabled={!!busy || fatal}
-                onclick={() => setFormat(f.id)}
-              >
-                {f.label}
-              </button>
-            {/each}
-          </div>
-        {:else}
-          {@const max = tool === "strength" ? 100 : 200}
-          {@const value =
-            tool === "strength" ? amount : tool === "grain" ? grain : damage}
-          {@const label =
-            tool === "strength"
-              ? "Strength"
-              : tool === "grain"
-                ? "Grain"
-                : "Damage"}
-          <label class="amount mob">
-            <span>{label}</span><input
-              type="range"
-              aria-label={label}
-              min="0"
-              {max}
-              step="1"
-              {value}
-              style:--fill={(value / max) * 100 + "%"}
-              aria-valuetext={value + " percent"}
-              oninput={(e) => setValue(tool, e.currentTarget.valueAsNumber)}
-              ondblclick={() => setValue(tool, 100)}
-              disabled={!!busy || fatal}
-            /><output>{value}%</output>
-          </label>
-        {/if}
-        {#if !clip}
-          <button
-            type="button"
-            class="frame mob"
-            aria-expanded={framesOpen}
-            disabled={!!busy || fatal}
-            onclick={toggleBorders}
-          >
-            Frame
-            <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true">
-              <path
-                d="M1 1.5 6 6.5 11 1.5"
-                stroke="currentColor"
-                stroke-width="1.7"
-                fill="none"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </button>
-        {/if}
         <button
           type="button"
-          class="like"
+          class="gray like"
           aria-pressed={hearted}
           aria-label={hearted ? "Remove from saved looks" : "Save this look"}
           title={hearted ? "Remove from saved looks" : "Save this look"}
@@ -1442,49 +1360,54 @@
           disabled={!!busy || fatal || current === undefined}
           onclick={heart}
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 7-6.9l.8.8.8-.8a4.9 4.9 0 0 1 7 6.9Z"
             />
           </svg>
         </button>
         <button
-          class="save"
-          class:exporting={progress !== undefined}
-          disabled={(!!busy && progress === undefined) ||
-            fatal ||
-            (!!clip && !recordable && !encodable)}
+          class="filled save"
+          disabled={!!busy || fatal || (!!clip && !recordable && !encodable)}
           onclick={save}
           aria-keyshortcuts="S"
-          style:--progress={progress === undefined
-            ? undefined
-            : Math.round(progress * 100) + "%"}
         >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />
-          </svg>{progress !== undefined
-            ? Math.round(progress * 100) + "% · Stop"
-            : busy || (clip ? "Export" : "Save")}
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 3.5V15m-4-4 4 4 4-4M8 8H6.5A1.5 1.5 0 0 0 5 9.5v9A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 17.5 8H16"
+            />
+          </svg>{clip ? "Export" : "Save"}
         </button>
       </div>
     </aside>
   {/if}
-  {#if error}<p class="alert" role="alert">{error}</p>{/if}
+  {#if problem}
+    <Alert
+      title={problem.title}
+      message={problem.message}
+      action={fatal ? "Reload" : "OK"}
+      onclose={() => {
+        problem = undefined;
+        if (fatal) location.reload();
+      }}
+    />
+  {/if}
+  {#if progress !== undefined || ready}
+    <ExportSheet
+      kind={ready && !clip ? "Photo" : "Video"}
+      {progress}
+      file={progress === undefined ? ready : undefined}
+      shares={!!ready && shares(ready)}
+      oncancel={() => cancelExport?.()}
+      onsave={() => ready && hand(ready)}
+      ondone={() => (ready = undefined)}
+    />
+  {/if}
   {#if toast}
     <div
       class="toast"
       role="status"
-      in:fly={{ y: -16, duration: ms(420), easing: backOut }}
+      in:fly={{ y: -16, duration: ms(300), easing: cubicOut }}
       out:fade={{ duration: ms(200) }}
     >
       {toast}

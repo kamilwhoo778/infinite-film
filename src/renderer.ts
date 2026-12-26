@@ -167,6 +167,7 @@ void main(){
     }
   }
   /** Grain offset that moves with every video frame, so the grain dances. */
+  let view: { w: number; h: number } | undefined;
   let jitter = 0,
     exporting = false,
     queue: Promise<void> = Promise.resolve();
@@ -201,7 +202,8 @@ void main(){
     request();
   }
   function request() {
-    if (disposed || running || paused || !renderer || !film) return;
+    if (disposed || running || paused || exporting || !renderer || !film)
+      return;
     running = true;
     if (typeof requestAnimationFrame === "function")
       requestAnimationFrame(draw);
@@ -209,7 +211,7 @@ void main(){
   }
   function draw(now: number) {
     running = false;
-    if (disposed || paused) return;
+    if (disposed || paused || exporting) return;
     const dt = Math.max(1, Math.min(80, now - last));
     last = now;
     // Measure sustained presentation cost instead of fingerprinting the GPU.
@@ -387,6 +389,9 @@ void main(){
           width = (height * d.w) / d.h;
           camera.aspect = d.w / d.h;
           camera.updateProjectionMatrix();
+          view = { w: d.w, h: d.h };
+          // An export borrows the canvas at the video's size.
+          if (exporting) break;
           if (
             renderer.domElement.width !== d.w ||
             renderer.domElement.height !== d.h
@@ -494,19 +499,29 @@ void main(){
           break;
         case "exportEnd":
           exporting = locked = false;
+          film?.endExport();
+          if (view) renderer.setSize(view.w, view.h, false);
           request();
           break;
         case "exportFrame": {
           // Frames arrive faster than they render; finish them strictly in order.
           const id = d.id;
           queue = queue.then(async () => {
-            if (!film) {
+            if (!film || !exporting) {
               d.bitmap.close();
               post({ type: "exported", id, failed: true });
               return;
             }
             try {
               jitter = (jitter + 37.13) % 997;
+              if (typeof document !== "undefined") {
+                post({
+                  type: "exported",
+                  id,
+                  image: film.paintFrame(renderer, d.bitmap, amount, jitter),
+                });
+                return;
+              }
               const image = await film.renderFrame(
                 renderer,
                 d.bitmap,
