@@ -21,17 +21,6 @@
     { img: "friends", family: 1, look: "Ruby 100" },
     { img: "food", family: 7, look: "Carmine 64" },
   ];
-  const strip = [
-    "road",
-    "friends",
-    "lake",
-    "portrait",
-    "food",
-    "city",
-    "beach",
-    "studio",
-  ];
-
   /** Adds `in` once the element scrolls into view. */
   function reveal(node: HTMLElement) {
     if (reduced || !("IntersectionObserver" in window)) {
@@ -161,102 +150,6 @@
     dragging_ = false;
   }
 
-  /** Endless photo strip: drifts on its own, and you can drag, swipe or scroll it. */
-  function glide(node: HTMLElement) {
-    let pausedUntil = 0,
-      id = 0,
-      last = performance.now(),
-      // Kept as a float: Safari rounds scrollLeft, so small steps would never move.
-      pos = 1,
-      down: { x: number; left: number } | undefined;
-    const half = () => node.scrollWidth / 2;
-    const wrap = () => {
-      if (node.scrollLeft >= half()) node.scrollLeft -= half();
-      else if (node.scrollLeft <= 0) node.scrollLeft += half();
-    };
-    const tick = (now: number) => {
-      const dt = Math.min(64, now - last);
-      last = now;
-      if (!reduced && !down && now > pausedUntil) {
-        pos += dt * 0.045;
-        if (pos >= half()) pos -= half();
-        node.scrollLeft = Math.round(pos);
-      } else pos = node.scrollLeft;
-      id = requestAnimationFrame(tick);
-    };
-    const pause = () => (pausedUntil = performance.now() + 2500);
-    const onDown = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return pause();
-      down = { x: e.clientX, left: node.scrollLeft };
-      node.setPointerCapture(e.pointerId);
-      node.classList.add("lp-grabbing");
-    };
-    const onMove = (e: PointerEvent) => {
-      if (!down) return;
-      node.scrollLeft = down.left - (e.clientX - down.x);
-      wrap();
-    };
-    const onUp = () => {
-      down = undefined;
-      node.classList.remove("lp-grabbing");
-      pause();
-    };
-    node.addEventListener("pointerdown", onDown);
-    node.addEventListener("pointermove", onMove);
-    node.addEventListener("pointerup", onUp);
-    node.addEventListener("pointercancel", onUp);
-    node.addEventListener("wheel", pause, { passive: true });
-    node.addEventListener("touchstart", pause, { passive: true });
-    node.addEventListener(
-      "scroll",
-      () => {
-        if (!down) wrap();
-      },
-      { passive: true },
-    );
-    requestAnimationFrame(() => {
-      node.scrollLeft = 1;
-      id = requestAnimationFrame(tick);
-    });
-    return { destroy: () => cancelAnimationFrame(id) };
-  }
-
-  /**
-   * Film carousel: moves to the next film every few seconds and loops back.
-   * Pauses while hovered or touched, and while off screen.
-   */
-  function advance(node: HTMLElement) {
-    if (reduced) return;
-    let visible = false,
-      hovered = false,
-      pausedUntil = 0;
-    const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting), {
-      threshold: 0.4,
-    });
-    io.observe(node);
-    const pause = () => (pausedUntil = performance.now() + 6000);
-    const enter = () => (hovered = true);
-    const leave = () => (hovered = false);
-    node.addEventListener("pointerenter", enter);
-    node.addEventListener("pointerleave", leave);
-    node.addEventListener("pointerdown", pause);
-    node.addEventListener("touchstart", pause, { passive: true });
-    node.addEventListener("wheel", pause, { passive: true });
-    const timer = setInterval(() => {
-      if (!visible || hovered || document.hidden) return;
-      if (performance.now() < pausedUntil) return;
-      const end = node.scrollWidth - node.clientWidth;
-      if (node.scrollLeft >= end - 4)
-        node.scrollTo({ left: 0, behavior: "smooth" });
-      else slide(1);
-    }, 3200);
-    return {
-      destroy() {
-        clearInterval(timer);
-        io.disconnect();
-      },
-    };
-  }
   /** Formats: one photo, a crop frame that morphs between shapes. */
   const shapes = [
     { ratio: "4:5", label: "Feed", aspect: 4 / 5 },
@@ -389,18 +282,6 @@
     <span class="lp-scroll-cue" aria-hidden="true"></span>
   </header>
 
-  <section
-    class="lp-marquee"
-    aria-label="Photos developed with Infinite Film"
-    use:glide
-  >
-    <div class="lp-track">
-      {#each [...strip, ...strip] as name, i (i)}
-        <img src="{S}{name}-after.webp" alt="" draggable="false" />
-      {/each}
-    </div>
-  </section>
-
   <section id="compare" class="lp-compare">
     <div class="lp-compare-copy" use:reveal>
       <h2>Digital in.<br /><span class="lp-quiet">Film out.</span></h2>
@@ -469,7 +350,7 @@
       </p>
     </div>
     <div class="lp-carousel">
-      <ul class="lp-cards" bind:this={cards} use:reveal use:advance>
+      <ul class="lp-cards" bind:this={cards} use:reveal>
         {#each gallery as g, i (g.img)}
           <li style:--d="{i * 70}ms" class="lp-card-item">
             <button
@@ -975,34 +856,6 @@
       transform: translateY(10px);
       opacity: 0;
     }
-  }
-
-  /* Endless strip: drifts, and can be dragged or swiped */
-  .lp-marquee {
-    padding: 24px 0 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    cursor: grab;
-    touch-action: pan-x pan-y;
-    mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-    user-select: none;
-    -webkit-user-select: none;
-  }
-  .lp-marquee::-webkit-scrollbar {
-    display: none;
-  }
-  :global(.lp-marquee.lp-grabbing) {
-    cursor: grabbing;
-  }
-  .lp-track {
-    display: flex;
-    gap: 12px;
-    width: max-content;
-  }
-  .lp-track img {
-    height: clamp(140px, 22vw, 240px);
-    border-radius: 14px;
-    pointer-events: none;
   }
 
   /* Before and after: drag the split */
