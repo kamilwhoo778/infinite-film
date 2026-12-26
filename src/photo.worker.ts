@@ -212,7 +212,10 @@ function draw(now: number) {
   }
   const time = now / 1000,
     elapsed = Math.max(0, now - start);
-  const t = clamp(elapsed / (flat ? 200 : motion === "save" ? 550 : 600));
+  // The preview shows exactly what Save produces: no tilt, light sweep, moving
+  // grain or film-strip effects. New looks crossfade in.
+  const still = true;
+  const t = clamp(elapsed / (still ? 200 : motion === "save" ? 550 : 600));
   const loading = motion === "load",
     rolling = motion === "advance",
     saving = motion === "save";
@@ -222,7 +225,7 @@ function draw(now: number) {
   ry += (ty - ry) * ease;
   opacity += (amount - opacity) * (1 - Math.exp(-dt / 35));
   if (Math.abs(amount - opacity) < 0.001) opacity = amount;
-  const sway = flat ? 0 : Math.sin(time * 0.43);
+  const sway = still ? 0 : Math.sin(time * 0.43);
   windowLight.position.x = -4 + sway * 0.68;
   // The canister is no longer shown; the photo is the presentation.
   can.visible = false;
@@ -254,14 +257,14 @@ function draw(now: number) {
         ? smooth(elapsed / 450)
         : 1;
     const speed = rolling ? Math.sin(u * Math.PI) : 0;
-    const unfold = flat || !loading ? 1 : 0.45 + 0.55 * u;
+    const unfold = still || !loading ? 1 : 0.45 + 0.55 * u;
     strip.scale.set(w * unfold, h * unfold, 1);
     strip.rotation.set(
-      flat ? 0 : -ry * 0.069,
-      flat ? 0 : rx * 0.069,
-      flat ? 0 : lift * 0.025,
+      still ? 0 : -ry * 0.069,
+      still ? 0 : rx * 0.069,
+      still ? 0 : lift * 0.025,
     );
-    strip.position.set(0, flat ? 0 : lift * 0.13, flat ? 0 : lift * 0.67);
+    strip.position.set(0, still ? 0 : lift * 0.13, still ? 0 : lift * 0.67);
     // Check the projected corners at the current tilt and print lift.
     // The camera is centred on the Z axis. Fit before perspective division.
     strip.updateMatrix();
@@ -284,43 +287,43 @@ function draw(now: number) {
       }
     strip.scale.multiplyScalar(scale);
     shade.material.uniforms.kind.value = 1;
-    shade.material.uniforms.opacity.value = flat
+    shade.material.uniforms.opacity.value = still
       ? 0
       : loading
         ? u
         : 1 - lift * 0.38;
     shade.position.set(0, -0.073 - lift * 0.18, -1.7);
     shade.scale.set(w * (1.322 + 0.1 * lift), h * (1.322 + 0.1 * lift), 1);
-    const shift = flat ? 0 : (1 - u) * (loading ? 0.5 : 1.018);
-    old.visible = !flat && rolling && u < 1;
+    const shift = still ? 0 : (1 - u) * (loading ? 0.5 : 1.018);
+    old.visible = !still && rolling && u < 1;
     for (const mesh of [print, old]) {
       if (!mesh.visible) continue;
       const fresh = mesh === print;
       mesh.position.x = shift - (fresh ? 0 : 1.018);
       const values = {
-        gate: flat || saving || motion === "idle" ? 0 : 1,
+        gate: still || saving || motion === "idle" ? 0 : 1,
         time,
-        alive: flat || saving || !fresh ? 0 : 1,
+        alive: 0,
         travel: mesh.position.x,
         inset: layout.inset,
         paperMap: fresh ? film.paperTexture : film.lastPaper,
         photo: film.preview,
         current: film.layers[fresh ? 0 : 1].texture,
         previous: film.layers[1].texture,
-        strength: opacity * (flat && loading ? t : 1),
-        blend: flat && rolling ? t : 1,
-        blur: flat ? 0 : 0.012 * speed,
-        strip: flat
+        strength: opacity * (still && loading ? t : 1),
+        blend: still && rolling ? t : 1,
+        blur: still ? 0 : 0.012 * speed,
+        strip: still
           ? 0
           : Math.max(speed, loading ? 1 - smooth((u - 0.35) / 0.65) : 0),
-        shine: flat ? 0 : 0.015 + Math.abs(rx) * 0.04,
+        shine: still ? 0 : 0.015 + Math.abs(rx) * 0.04,
         drift: 0.79 + rx * 0.77 + ry * 0.25 + 0.28 * Math.sin(time * 0.21),
         flash:
-          flat || !fresh || saving || motion === "idle"
+          still || !fresh || saving || motion === "idle"
             ? 0
             : 0.24 * Math.exp(-(((elapsed - 208) / 48) ** 2)),
         density:
-          !flat && fresh && (loading || rolling)
+          !still && fresh && (loading || rolling)
             ? out((elapsed - 200) / 400)
             : 1,
       };
@@ -330,7 +333,7 @@ function draw(now: number) {
   }
   renderer.render(scene, camera);
   if (t >= 1) motion = "idle";
-  if ((!flat && !locked) || motion !== "idle" || opacity !== amount) request();
+  if (motion !== "idle" || Math.abs(opacity - amount) > 0.001) request();
 }
 
 async function save() {
@@ -342,7 +345,6 @@ async function save() {
   const filename =
     look.name.toLowerCase() + "-" + look.iso + "_" + look.code + ".jpg";
   try {
-    if (!flat) await new Promise((r) => setTimeout(r, 560));
     let blob = await film.save(renderer, amount);
     if (exif)
       blob = new Blob([withExif(await blob.arrayBuffer(), exif)], {
