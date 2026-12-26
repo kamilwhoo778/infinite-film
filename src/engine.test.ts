@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { develop, frames } from "./engine";
+import { describe as about, develop, families, frames } from "./engine";
 describe("film developer", () => {
   it("replays all characteristics from a seed", () => {
     for (const seed of [0, 15432, 0xffffffff]) {
@@ -35,5 +35,14 @@ describe("film developer", () => {
         .filter((l) => l.family === 4)
         .every((l) => l.saturation === 0 && l.warmth === 0),
     ).toBe(true);
+  });
+  it("describes every look with its family and ISO", () => {
+    for (let i = 0; i < 500; i++) {
+      const look = develop(i);
+      const text = about(look);
+      expect(text.kind).toBe(families[look.family].kind);
+      expect(text.tags[0]).toBe("ISO " + look.iso);
+      expect(text.tags.includes("Light leak")).toBe(look.leak > 0);
+    }
   });
 });

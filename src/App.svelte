@@ -205,14 +205,7 @@
                 d.action === "load"
                   ? "Couldn’t open that photo. Try a JPEG, PNG or WebP."
                   : "Couldn’t process this photo. Try a smaller file.";
-            if (d.type === "download") {
-              const a = document.createElement("a");
-              a.download = d.filename;
-              a.href = URL.createObjectURL(d.blob);
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-              notify("Saved to Downloads");
-            }
+            if (d.type === "download") deliver(d.blob, d.filename);
           };
           worker.postMessage({ type: "init", canvas: offscreen }, [offscreen]);
           resize();
@@ -261,9 +254,41 @@
       battery?.removeEventListener("chargingchange", power);
     };
   });
+  /** The user's file name without extension, kept on exports. */
+  let sourceName = "";
+  const touchDevice = matchMedia("(pointer: coarse)");
+  /**
+   * Hands a finished file to the user. Phones get the share sheet, so it goes
+   * straight to Photos, Instagram or Messages. Everything else downloads.
+   */
+  async function deliver(blob: Blob, name: string) {
+    const filename = sourceName ? sourceName + "_" + name : name;
+    const file = new File([blob], filename, { type: blob.type });
+    if (touchDevice.matches && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        notify("Shared");
+        return;
+      } catch (e) {
+        if ((e as DOMException).name === "AbortError") return;
+      }
+    }
+    const a = document.createElement("a");
+    a.download = filename;
+    a.href = URL.createObjectURL(file);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    notify("Saved to Downloads");
+  }
   function load(file?: File, demo = false) {
     if (!file || busy || fatal || document.querySelector("dialog[open]"))
       return;
+    sourceName = demo
+      ? ""
+      : file.name
+          .replace(/\.[^.]+$/, "")
+          .replace(/[^\p{L}\p{N}_-]+/gu, "-")
+          .slice(0, 60);
     if (file.type === "image/svg+xml") {
       error = "Use a JPEG, PNG or WebP photo.";
       return;
@@ -330,13 +355,10 @@
           }),
         (f) => (progress = f),
       );
-      const a = document.createElement("a");
-      a.download =
-        stock.toLowerCase().replace(/\s+/g, "-") + "_" + code + "." + extension;
-      a.href = URL.createObjectURL(blob);
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      notify("Video saved to Downloads");
+      await deliver(
+        blob,
+        stock.toLowerCase().replace(/\s+/g, "-") + "_" + code + "." + extension,
+      );
     } catch {
       error = "Couldn’t export this video. Try a shorter clip.";
     } finally {
@@ -597,6 +619,9 @@
           </ul>
         </section>
       {/key}
+      {#if sample}
+        <p class="hint">Tap the photo for the next film</p>
+      {/if}
     {/if}
   </div>
   {#if stock}
