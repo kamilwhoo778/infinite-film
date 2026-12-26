@@ -152,6 +152,8 @@
     let pausedUntil = 0,
       id = 0,
       last = performance.now(),
+      // Kept as a float: Safari rounds scrollLeft, so small steps would never move.
+      pos = 1,
       down: { x: number; left: number } | undefined;
     const half = () => node.scrollWidth / 2;
     const wrap = () => {
@@ -162,9 +164,10 @@
       const dt = Math.min(64, now - last);
       last = now;
       if (!reduced && !down && now > pausedUntil) {
-        node.scrollLeft += dt * 0.04;
-        wrap();
-      }
+        pos += dt * 0.045;
+        if (pos >= half()) pos -= half();
+        node.scrollLeft = Math.round(pos);
+      } else pos = node.scrollLeft;
       id = requestAnimationFrame(tick);
     };
     const pause = () => (pausedUntil = performance.now() + 2500);
@@ -204,6 +207,77 @@
     return { destroy: () => cancelAnimationFrame(id) };
   }
 
+  /**
+   * Film carousel: moves to the next film every few seconds and loops back.
+   * Pauses while hovered or touched, and while off screen.
+   */
+  function advance(node: HTMLElement) {
+    if (reduced) return;
+    let visible = false,
+      hovered = false,
+      pausedUntil = 0;
+    const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting), {
+      threshold: 0.4,
+    });
+    io.observe(node);
+    const pause = () => (pausedUntil = performance.now() + 6000);
+    const enter = () => (hovered = true);
+    const leave = () => (hovered = false);
+    node.addEventListener("pointerenter", enter);
+    node.addEventListener("pointerleave", leave);
+    node.addEventListener("pointerdown", pause);
+    node.addEventListener("touchstart", pause, { passive: true });
+    node.addEventListener("wheel", pause, { passive: true });
+    const timer = setInterval(() => {
+      if (!visible || hovered || document.hidden) return;
+      if (performance.now() < pausedUntil) return;
+      const end = node.scrollWidth - node.clientWidth;
+      if (node.scrollLeft >= end - 4)
+        node.scrollTo({ left: 0, behavior: "smooth" });
+      else slide(1);
+    }, 3200);
+    return {
+      destroy() {
+        clearInterval(timer);
+        io.disconnect();
+      },
+    };
+  }
+  /** Formats: one photo, a crop frame that morphs between shapes. */
+  const shapes = [
+    { ratio: "4:5", label: "Feed", aspect: 4 / 5 },
+    { ratio: "1:1", label: "Square", aspect: 1 },
+    { ratio: "9:16", label: "Stories", aspect: 9 / 16 },
+    { ratio: "2.39:1", label: "Cinema", aspect: 2.39 },
+  ];
+  let shape = $state(0),
+    shapeTouched = false,
+    stageW = $state(0),
+    stageH = $state(0);
+  const crop = $derived.by(() => {
+    const a = shapes[shape].aspect;
+    const w = Math.min(stageW * 0.9, stageH * 0.9 * a);
+    const h = w / a;
+    return { w, h, x: (stageW - w) / 2, y: (stageH - h) / 2 };
+  });
+  function cycleShapes(node: HTMLElement) {
+    if (reduced) return;
+    let visible = false;
+    const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting), {
+      threshold: 0.5,
+    });
+    io.observe(node);
+    const timer = setInterval(() => {
+      if (visible && !shapeTouched && !document.hidden)
+        shape = (shape + 1) % shapes.length;
+    }, 2400);
+    return {
+      destroy() {
+        clearInterval(timer);
+        io.disconnect();
+      },
+    };
+  }
   let cards: HTMLUListElement;
   function slide(dir: number) {
     const card = cards.querySelector("li");
@@ -388,7 +462,7 @@
       </p>
     </div>
     <div class="lp-carousel">
-      <ul class="lp-cards" bind:this={cards} use:reveal>
+      <ul class="lp-cards" bind:this={cards} use:reveal use:advance>
         {#each gallery as g, i (g.img)}
           <li style:--d="{i * 70}ms">
             <button
@@ -491,14 +565,56 @@
       <h2>Every shape you post.</h2>
       <p>Crop to your feed, your Stories or a cinema frame in one tap.</p>
     </div>
-    <div class="lp-shapes">
-      {#each [["4:5", "Feed"], ["1:1", "Square"], ["9:16", "Stories"], ["2.39:1", "Cinema"]] as [ratio, label], i (ratio)}
-        <figure use:reveal style:--d="{i * 90}ms">
-          <div class="lp-shape" style:aspect-ratio={ratio.replace(":", "/")}>
-            <img src="{S}friends-after.webp" alt="" loading="lazy" />
-          </div>
-          <figcaption><strong>{ratio}</strong> {label}</figcaption>
-        </figure>
+    <div
+      class="lp-crop-stage"
+      bind:clientWidth={stageW}
+      bind:clientHeight={stageH}
+      use:cycleShapes
+    >
+      <img
+        class="lp-crop-bg"
+        src="{S}friends-after.webp"
+        alt=""
+        loading="lazy"
+      />
+      <div
+        class="lp-crop-window"
+        style:width="{crop.w}px"
+        style:height="{crop.h}px"
+        style:left="{crop.x}px"
+        style:top="{crop.y}px"
+      >
+        <img
+          src="{S}friends-after.webp"
+          alt="Friends on a pier, cropped to {shapes[shape].ratio}"
+          loading="lazy"
+          style:width="{stageW}px"
+          style:height="{stageH}px"
+          style:left="{-crop.x}px"
+          style:top="{-crop.y}px"
+        />
+        <span class="lp-crop-label">
+          <strong>{shapes[shape].ratio}</strong>
+          {shapes[shape].label}
+        </span>
+      </div>
+    </div>
+    <div
+      class="lp-switch lp-shape-switch"
+      role="radiogroup"
+      aria-label="Format"
+    >
+      {#each shapes as f, i (f.ratio)}
+        <button
+          role="radio"
+          aria-checked={shape === i}
+          onclick={() => {
+            shape = i;
+            shapeTouched = true;
+          }}
+        >
+          {f.ratio}<span class="lp-shape-name"> {f.label}</span>
+        </button>
       {/each}
     </div>
   </section>
@@ -937,7 +1053,8 @@
     font-weight: 600;
     cursor: pointer;
   }
-  .lp-switch button[aria-pressed="true"] {
+  .lp-switch button[aria-pressed="true"],
+  .lp-switch button[aria-checked="true"] {
     background: #fff;
     color: #000;
   }
@@ -1178,35 +1295,83 @@
     }
   }
 
-  /* Formats */
-  .lp-shapes {
+  /* Formats: one photo, a morphing crop frame */
+  .lp-formats {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: flex-end;
-    gap: 20px;
-    padding: 0 24px;
+    flex-direction: column;
+    align-items: center;
   }
-  .lp-shapes figure {
-    margin: 0;
-  }
-  .lp-shape {
-    height: clamp(160px, 26vw, 300px);
-    border-radius: 14px;
+  .lp-crop-stage {
+    position: relative;
+    width: min(960px, calc(100% - 32px));
+    aspect-ratio: 16 / 10;
+    max-height: 62svh;
+    border-radius: 20px;
     overflow: hidden;
-    box-shadow: 0 20px 50px rgb(0 0 0 / 0.5);
+    background: #0b0b0c;
   }
-  .lp-shape img {
+  @media (max-width: 900px) and (orientation: portrait) {
+    .lp-crop-stage {
+      aspect-ratio: 4 / 5;
+      max-height: 64svh;
+    }
+  }
+  .lp-crop-bg {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
+    opacity: 0.22;
+    filter: grayscale(0.4) blur(1px);
   }
-  .lp-shapes figure:last-child .lp-shape {
-    height: auto;
-    width: min(88vw, clamp(300px, 46vw, 560px));
+  .lp-crop-window {
+    position: absolute;
+    overflow: hidden;
+    border-radius: 12px;
+    box-shadow:
+      0 0 0 2px #fff,
+      0 24px 60px rgb(0 0 0 / 0.6);
+    transition:
+      width 800ms cubic-bezier(0.65, 0, 0.35, 1),
+      height 800ms cubic-bezier(0.65, 0, 0.35, 1),
+      left 800ms cubic-bezier(0.65, 0, 0.35, 1),
+      top 800ms cubic-bezier(0.65, 0, 0.35, 1);
   }
-  .lp-shapes strong {
-    color: var(--fg);
+  .lp-crop-window img {
+    position: absolute;
+    max-width: none;
+    object-fit: cover;
+    transition:
+      left 800ms cubic-bezier(0.65, 0, 0.35, 1),
+      top 800ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .lp-crop-label {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.6);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .lp-shape-switch {
+    margin-top: 20px;
+  }
+  @media (max-width: 420px) {
+    .lp-shape-name {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lp-crop-window,
+    .lp-crop-window img {
+      transition: none;
+    }
   }
 
   /* Features */
@@ -1276,7 +1441,6 @@
   .lp-head,
   .lp-compare-copy,
   .lp-clip,
-  .lp-shapes figure,
   .lp-features li,
   .lp-final > div {
     opacity: 0;
@@ -1299,7 +1463,6 @@
     .lp-compare-copy,
     .lp-cards li,
     .lp-clip,
-    .lp-shapes figure,
     .lp-features li,
     .lp-final > div {
       opacity: 1;
