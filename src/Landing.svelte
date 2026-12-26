@@ -40,7 +40,7 @@
     return { destroy: () => io.disconnect() };
   }
 
-  /** Sets --p from 0 to 1 while a tall section scrolls past its sticky child. */
+  /** Sets --p from 0, as a section enters at the bottom, to 1 at the top. */
   // Plain set on purpose: nothing renders from it.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   const tracked = new Set<HTMLElement>();
@@ -55,8 +55,7 @@
     const vh = innerHeight;
     for (const node of tracked) {
       const r = node.getBoundingClientRect();
-      const span = Math.max(1, r.height - vh);
-      const p = reduced ? 1 : Math.min(1, Math.max(0, -r.top / span));
+      const p = reduced ? 1 : Math.min(1, Math.max(0, 1 - r.top / vh));
       node.style.setProperty("--p", p.toFixed(4));
     }
   }
@@ -605,16 +604,6 @@
     </div>
   </section>
 
-  <section class="lp-features">
-    <ul>
-      {#each [["Private", "Photos and videos never leave your device. No account, no upload."], ["Billions of looks", "Each one has a name and a code, so you can make it again."], ["Saved looks", "Heart a look and use it on your next photo or clip."], ["Straight to Instagram", "On your phone, Save opens the share sheet."]] as [title, text], i (title)}
-        <li use:reveal style:--d="{i * 70}ms">
-          <strong>{title}</strong><span>{text}</span>
-        </li>
-      {/each}
-    </ul>
-  </section>
-
   <section class="lp-final">
     <div use:reveal>
       <h2>Your next roll<br /><span class="lp-quiet">is ready.</span></h2>
@@ -625,6 +614,15 @@
         </button>
       </div>
       <p class="lp-note">Free. Works offline once loaded.</p>
+    </div>
+    <div class="lp-features">
+      <ul>
+        {#each [["Private", "Photos and videos never leave your device. No account, no upload."], ["Billions of looks", "Each one has a name and a code, so you can make it again."], ["Saved looks", "Heart a look and use it on your next photo or clip."], ["Straight to Instagram", "On your phone, Save opens the share sheet."]] as [title, text], i (title)}
+          <li use:reveal style:--d="{i * 70}ms">
+            <strong>{title}</strong><span>{text}</span>
+          </li>
+        {/each}
+      </ul>
     </div>
   </section>
 
@@ -730,11 +728,30 @@
     text-wrap: balance;
   }
   h2 {
-    font-size: clamp(32px, 5vw, 60px);
+    font-size: clamp(28px, 4vw, 48px);
+  }
+  /* One screen per section; the page settles on each one like a slide. */
+  :global(html:has(.landing)) {
+    scroll-snap-type: y proximity;
+  }
+  .lp-hero,
+  .lp-compare,
+  .lp-films,
+  .lp-frames,
+  .lp-grain,
+  .lp-video,
+  .lp-formats,
+  .lp-final {
+    scroll-snap-align: start;
+    box-sizing: border-box;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
   .lp-head {
     max-width: 760px;
-    margin: 0 auto 40px;
+    margin: 0 auto 24px;
     padding: 0 24px;
     text-align: center;
   }
@@ -743,7 +760,7 @@
     margin: 14px auto 0;
     max-width: 46ch;
     color: var(--dim);
-    font-size: clamp(16px, 1.6vw, 20px);
+    font-size: clamp(15px, 1.4vw, 18px);
     line-height: 1.4;
     text-wrap: balance;
   }
@@ -885,12 +902,12 @@
     max-width: 900px;
   }
   h1 {
-    font-size: clamp(44px, 8.5vw, 104px);
+    font-size: clamp(40px, 7vw, 84px);
   }
   .lp-lede {
     margin: 20px auto 0;
     max-width: 40ch;
-    font-size: clamp(17px, 1.9vw, 22px);
+    font-size: clamp(16px, 1.6vw, 20px);
     line-height: 1.4;
     color: #d2d2d7;
     text-wrap: balance;
@@ -935,21 +952,19 @@
 
   /* Before and after: drag the split */
   .lp-compare {
-    padding: clamp(80px, 12svh, 140px) 20px;
-    display: flex;
-    flex-direction: column;
+    padding: 64px 20px 32px;
     align-items: center;
-    gap: 28px;
+    gap: 20px;
   }
   .lp-compare-copy {
     text-align: center;
   }
   .lp-wipe {
     position: relative;
-    width: min(1100px, 100%, max(320px, calc((100svh - 220px) * 1.5)));
+    width: min(960px, 100%, max(300px, calc((100svh - 330px) * 1.5)));
     min-width: min(100%, 320px);
     aspect-ratio: 1400 / 934;
-    border-radius: 20px;
+    border-radius: 16px;
     overflow: hidden;
     box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
     cursor: ew-resize;
@@ -1167,7 +1182,7 @@
   .lp-frames,
   .lp-video,
   .lp-formats {
-    padding: clamp(80px, 14svh, 160px) 0;
+    padding: 64px 0 32px;
   }
   section[id] {
     scroll-margin-top: 56px;
@@ -1181,8 +1196,8 @@
     padding: 0 max(24px, calc((100vw - 1200px) / 2)) 8px;
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: min(78vw, 360px);
-    gap: 20px;
+    grid-auto-columns: min(64vw, 280px, calc((100svh - 330px) * 0.8));
+    gap: 16px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scroll-padding: 0 max(24px, calc((100vw - 1200px) / 2));
@@ -1194,6 +1209,7 @@
   }
   .lp-cards li {
     scroll-snap-align: start;
+    scroll-snap-stop: always;
     opacity: 0;
     transform: translateY(40px);
     transition:
@@ -1209,7 +1225,7 @@
     justify-content: flex-end;
     gap: 10px;
     max-width: 1200px;
-    margin: 18px auto 0;
+    margin: 12px auto 0;
     padding: 0 24px;
   }
   .lp-arrows button {
@@ -1234,7 +1250,7 @@
     aspect-ratio: 4 / 5;
     padding: 0;
     border: 0;
-    border-radius: 20px;
+    border-radius: 16px;
     overflow: hidden;
     background: #111;
     cursor: pointer;
@@ -1265,8 +1281,8 @@
   }
   .lp-card-copy {
     display: grid;
-    gap: 4px;
-    padding: 16px 4px 0;
+    gap: 2px;
+    padding: 12px 4px 0;
   }
   .lp-kind {
     margin: 0;
@@ -1282,12 +1298,17 @@
     font-size: 12px;
   }
   .lp-card-copy strong {
-    font-size: 21px;
+    font-size: 18px;
     letter-spacing: -0.02em;
   }
   .lp-card-copy span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
     color: var(--dim);
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.4;
   }
 
@@ -1303,10 +1324,11 @@
     gap: 28px;
     padding: 64px 20px 24px;
   }
-  .lp-grain {
-    height: 220svh;
-  }
   .lp-grain .lp-sticky {
+    position: static;
+    height: auto;
+    width: 100%;
+    box-sizing: border-box;
     flex-direction: row;
     gap: clamp(24px, 5vw, 72px);
     max-width: 1200px;
@@ -1315,32 +1337,34 @@
   .lp-zoom {
     flex: 1.2;
     aspect-ratio: 4 / 3;
-    max-height: 70svh;
-    border-radius: 20px;
+    max-height: 60svh;
+    border-radius: 16px;
     overflow: hidden;
   }
   .lp-zoom img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transform: scale(calc(1 + var(--p, 0) * 1.1));
+    transform: scale(calc(1 + var(--p, 0) * 0.9));
     transform-origin: 55% 35%;
   }
   .lp-grain-copy {
     flex: 1;
-    opacity: clamp(0, calc(var(--p, 0) * 4), 1);
-    transform: translateY(calc((1 - clamp(0, var(--p, 0) * 4, 1)) * 30px));
+    opacity: clamp(0, calc(var(--p, 0) * 2.5 - 1), 1);
+    transform: translateY(
+      calc((1 - clamp(0, var(--p, 0) * 2.5 - 1, 1)) * 30px)
+    );
   }
   .lp-grain-copy ul {
     list-style: none;
-    margin: 28px 0 0;
+    margin: 20px 0 0;
     padding: 0;
     display: grid;
-    gap: 18px;
+    gap: 12px;
   }
   .lp-grain-copy li {
     color: var(--dim);
-    font-size: 17px;
+    font-size: 15px;
     line-height: 1.45;
   }
   .lp-grain-copy strong {
@@ -1353,7 +1377,10 @@
     .lp-zoom {
       width: 100%;
       flex: none;
-      max-height: 44svh;
+      max-height: 38svh;
+    }
+    .lp-grain .lp-sticky {
+      gap: 20px;
     }
     .lp-grain-copy h2 br {
       display: none;
@@ -1365,8 +1392,8 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: end;
-    gap: clamp(12px, 2vw, 28px);
-    max-width: 1200px;
+    gap: clamp(12px, 2vw, 24px);
+    max-width: min(1000px, calc((100svh - 300px) * 2.6));
     margin: 0 auto;
     padding: 0 24px;
     list-style: none;
@@ -1392,13 +1419,22 @@
   }
   @media (max-width: 760px) {
     .lp-borders {
-      grid: auto / auto-flow 62%;
+      grid: auto / auto-flow min(48vw, calc((100svh - 330px) * 0.62));
+      width: 100%;
+      max-width: none;
+      box-sizing: border-box;
       overflow-x: auto;
       scroll-snap-type: x mandatory;
+      scroll-padding: 0 24px;
+      overscroll-behavior-x: contain;
       scrollbar-width: none;
     }
+    .lp-borders::-webkit-scrollbar {
+      display: none;
+    }
     .lp-borders li {
-      scroll-snap-align: center;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
     }
   }
 
@@ -1430,7 +1466,9 @@
   .lp-clip video {
     display: block;
     width: 100%;
-    border-radius: 20px;
+    max-height: 58svh;
+    object-fit: cover;
+    border-radius: 16px;
     background: #111;
   }
   .lp-clip.lp-tall {
@@ -1447,14 +1485,18 @@
   }
   @media (max-width: 700px) {
     .lp-clips {
-      flex-direction: column;
-      align-items: center;
+      flex-direction: row;
+      align-items: flex-end;
+      gap: 12px;
     }
     .lp-clip.lp-tall {
-      width: 62%;
+      width: 36%;
     }
     .lp-clip.lp-wide {
-      width: 100%;
+      width: auto;
+    }
+    .lp-clip.lp-wide video {
+      aspect-ratio: 3 / 4;
     }
   }
 
@@ -1468,15 +1510,15 @@
     position: relative;
     width: min(960px, calc(100% - 32px));
     aspect-ratio: 16 / 10;
-    max-height: 62svh;
-    border-radius: 20px;
+    max-height: 52svh;
+    border-radius: 16px;
     overflow: hidden;
     background: #0b0b0c;
   }
   @media (max-width: 900px) and (orientation: portrait) {
     .lp-crop-stage {
       aspect-ratio: 4 / 5;
-      max-height: 64svh;
+      max-height: 52svh;
     }
   }
   .lp-crop-bg {
@@ -1540,8 +1582,9 @@
   /* Features */
   .lp-features ul {
     list-style: none;
-    margin: 0 auto;
-    padding: 0 24px;
+    margin: 40px auto 0;
+    padding: 0;
+    text-align: left;
     max-width: 1100px;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -1549,17 +1592,17 @@
   }
   .lp-features li {
     display: grid;
-    gap: 8px;
-    padding: 28px 24px;
-    border-radius: 20px;
+    gap: 6px;
+    padding: 20px;
+    border-radius: 16px;
     background: #161617;
   }
   .lp-features strong {
-    font-size: 19px;
+    font-size: 17px;
   }
   .lp-features span {
     color: var(--dim);
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.45;
   }
 
@@ -1570,17 +1613,20 @@
   }
   @media (max-width: 520px) {
     .lp-features ul {
-      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .lp-features li {
+      padding: 14px;
     }
   }
 
   /* Final call */
   .lp-final {
-    padding: clamp(100px, 18svh, 200px) 24px;
+    padding: 64px 24px 32px;
     text-align: center;
   }
   .lp-final h2 {
-    font-size: clamp(40px, 7vw, 88px);
+    font-size: clamp(34px, 5.5vw, 64px);
   }
   .lp-note {
     margin-top: 16px;
@@ -1605,7 +1651,7 @@
   .lp-compare-copy,
   .lp-clip,
   .lp-features li,
-  .lp-final > div {
+  .lp-final > div:first-child {
     opacity: 0;
     transform: translateY(40px);
     transition:
@@ -1724,7 +1770,7 @@
     .lp-cards li,
     .lp-clip,
     .lp-features li,
-    .lp-final > div {
+    .lp-final > div:first-child {
       opacity: 1;
       transform: none;
       transition: none;
