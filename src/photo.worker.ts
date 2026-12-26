@@ -75,6 +75,8 @@ function frame() {
           "inset",
           "paperMap",
           "travel",
+          "time",
+          "alive",
         ].map((k) => [k, { value: 0 }]),
       ),
     }),
@@ -259,6 +261,8 @@ function draw(now: number) {
       mesh.position.x = shift - (fresh ? 0 : 1.018);
       const values = {
         gate: flat || saving || motion === "idle" ? 0 : 1,
+        time,
+        alive: flat || saving || !fresh ? 0 : 1,
         travel: mesh.position.x,
         inset: layout.inset,
         paperMap: fresh ? film.paperTexture : film.lastPaper,
