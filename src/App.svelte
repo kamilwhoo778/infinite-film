@@ -228,8 +228,16 @@
       EventTarget & { level: number; charging: boolean }
     >;
   };
+  /** Set after the GPU dropped the context once; remembered on this device. */
+  const SLOW_KEY = "infinite-film-slow-gpu";
   let batteryLow = false,
-    slowGPU = false,
+    slowGPU = (() => {
+      try {
+        return localStorage.getItem(SLOW_KEY) === "1";
+      } catch {
+        return false;
+      }
+    })(),
     flat = false;
   function resize() {
     if (!area) return;
@@ -332,6 +340,17 @@
             if (d.type === "slow") {
               slowGPU = true;
               resize();
+              return;
+            }
+            if (d.type === "restored") {
+              // The GPU came back after a loss; stay light on this device.
+              try {
+                localStorage.setItem(SLOW_KEY, "1");
+              } catch {
+                /* private mode */
+              }
+              busy = "";
+              printSheet();
               return;
             }
             if (["ready", "download", "error"].includes(d.type)) busy = "";
