@@ -112,6 +112,52 @@
     if (playing === video) release(video);
     else playDemo(video);
   }
+  /**
+   * The examples play on their own while their section is on screen, one after
+   * the other: when one clip ends the next one starts. Still one decoder.
+   */
+  function showreel(node: HTMLElement) {
+    const clips = [...node.querySelectorAll("video")];
+    let visible = false,
+      timer: ReturnType<typeof setTimeout> | undefined;
+    function start(video: HTMLVideoElement) {
+      playDemo(video);
+      // A clip that stalls or cannot play here still hands over in time.
+      clearTimeout(timer);
+      timer = setTimeout(() => advance(video), 12000);
+    }
+    function advance(video: HTMLVideoElement) {
+      clearTimeout(timer);
+      if (!visible || document.hidden || playing !== video) return;
+      start(clips[(clips.indexOf(video) + 1) % clips.length]);
+    }
+    const next = (e: Event) => advance(e.currentTarget as HTMLVideoElement);
+    clips.forEach((v) => v.addEventListener("ended", next));
+    function sync() {
+      const mine = playing && clips.includes(playing);
+      if (!visible || document.hidden) {
+        clearTimeout(timer);
+        if (mine) release(playing!);
+      } else if (!reduced && !mine) start(clips[0]);
+    }
+    const io = new IntersectionObserver(
+      ([e]) => {
+        visible = e.intersectionRatio >= 0.5;
+        sync();
+      },
+      { threshold: [0, 0.5] },
+    );
+    io.observe(node);
+    document.addEventListener("visibilitychange", sync);
+    return {
+      destroy() {
+        io.disconnect();
+        clearTimeout(timer);
+        document.removeEventListener("visibilitychange", sync);
+        clips.forEach((v) => v.removeEventListener("ended", next));
+      },
+    };
+  }
 
   let flipped = $state<Record<string, boolean>>({});
 
@@ -234,17 +280,156 @@
     cards.scrollBy({ left: dir * step, behavior: reduced ? "auto" : "smooth" });
   }
   let nav = $state(false);
+  let page: HTMLDivElement;
+  /*
+   * One swipe, wheel flick or key press moves exactly one screen, like the
+   * product pages on apple.com. The page follows the finger and then settles
+   * on the next or previous section. A section taller than the screen (a phone
+   * on its side) is paged through first. Sideways swipes stay native, so the
+   * carousels and the before/after slider work as before.
+   */
+  let moving = 0;
+  function stops() {
+    return [
+      ...page.querySelectorAll<HTMLElement>(
+        ":scope > header, :scope > section, :scope > footer",
+      ),
+    ].map((el) => ({
+      top: el.offsetTop,
+      bottom: el.offsetTop + el.offsetHeight,
+    }));
+  }
+  function settle(top: number) {
+    top = Math.max(0, Math.min(page.scrollHeight - page.clientHeight, top));
+    moving = performance.now() + (reduced ? 150 : 900);
+    page.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
+  }
+  /** Where one step up or down from `y` lands. */
+  function step(dir: 1 | -1, y = page.scrollTop) {
+    const vh = page.clientHeight,
+      all = stops();
+    const here = all.findLast((s) => s.top <= y + 4) ?? all[0];
+    if (dir > 0) {
+      if (here.bottom > y + vh + 4) return Math.min(here.bottom - vh, y + vh);
+      return all.find((s) => s.top > y + 4)?.top ?? y;
+    }
+    if (here.top < y - 4) return Math.max(here.top, y - vh);
+    const prev = all.findLast((s) => s.top < y - 4);
+    if (!prev) return 0;
+    return Math.max(prev.top, prev.bottom - vh);
+  }
+  const go = (dir: 1 | -1) => settle(step(dir));
+  const open = () => !!document.querySelector(".landing dialog[open]");
+  function wheel(e: WheelEvent) {
+    if (open() || e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    // Trackpads keep sending momentum after a flick; that is still one page.
+    if (moving > performance.now()) {
+      moving = Math.max(moving, performance.now() + 250);
+      return;
+    }
+    if (Math.abs(e.deltaY) >= 4) go(e.deltaY > 0 ? 1 : -1);
+  }
+  let finger:
+    | { x: number; y: number; t: number; from: number; axis?: "x" | "y" }
+    | undefined;
+  function touchstart(e: TouchEvent) {
+    if (e.touches.length !== 1 || open()) {
+      finger = undefined;
+      return;
+    }
+    const t = e.touches[0];
+    // Grabbing the page mid-glide continues from the screen it was heading to.
+    const all = stops(),
+      y = page.scrollTop;
+    const from = all.reduce(
+      (best, s) => (Math.abs(s.top - y) < Math.abs(best - y) ? s.top : best),
+      0,
+    );
+    finger = {
+      x: t.clientX,
+      y: t.clientY,
+      t: performance.now(),
+      from: moving > performance.now() ? from : y,
+    };
+  }
+  function touchmove(e: TouchEvent) {
+    if (!finger || e.touches.length !== 1) return;
+    const t = e.touches[0],
+      dx = t.clientX - finger.x,
+      dy = t.clientY - finger.y;
+    if (!finger.axis && Math.abs(dx) + Math.abs(dy) > 6)
+      finger.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    if (finger.axis !== "y") return;
+    e.preventDefault();
+    moving = 0;
+    page.scrollTo({ top: finger.from - dy, behavior: "instant" });
+  }
+  function touchend(e: TouchEvent) {
+    const f = finger;
+    finger = undefined;
+    if (!f || f.axis !== "y") return;
+    const dy = e.changedTouches[0].clientY - f.y,
+      speed = Math.abs(dy) / Math.max(1, performance.now() - f.t);
+    const far = Math.abs(dy) > page.clientHeight * 0.15,
+      flick = speed > 0.3 && Math.abs(dy) > 16;
+    settle(far || flick ? step(dy < 0 ? 1 : -1, f.from) : f.from);
+  }
+  function keys(e: KeyboardEvent) {
+    const el = e.target as HTMLElement;
+    if (open() || el.closest("input, textarea, button, a, video")) return;
+    const dir = (
+      {
+        ArrowDown: 1,
+        PageDown: 1,
+        " ": e.shiftKey ? -1 : 1,
+        ArrowUp: -1,
+        PageUp: -1,
+      } as Record<string, 1 | -1>
+    )[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    go(dir);
+  }
+  /** After a rotation, sit squarely on the section that was showing. */
+  function realign() {
+    const y = page.scrollTop;
+    const near = stops().reduce(
+      (best, s) => (Math.abs(s.top - y) < Math.abs(best - y) ? s.top : best),
+      0,
+    );
+    page.scrollTo({ top: near, behavior: "instant" });
+  }
   onMount(() => {
-    const top = () => (nav = scrollY > 40);
+    const top = () => (nav = page.scrollTop > 40);
     top();
-    addEventListener("scroll", top, { passive: true });
-    return () => removeEventListener("scroll", top);
+    const opts = { passive: false } as const;
+    page.addEventListener("scroll", top, { passive: true });
+    page.addEventListener("wheel", wheel, opts);
+    page.addEventListener("touchstart", touchstart, { passive: true });
+    page.addEventListener("touchmove", touchmove, opts);
+    page.addEventListener("touchend", touchend);
+    page.addEventListener("touchcancel", touchend);
+    addEventListener("keydown", keys);
+    addEventListener("orientationchange", realign);
+    return () => {
+      page.removeEventListener("scroll", top);
+      page.removeEventListener("wheel", wheel);
+      page.removeEventListener("touchstart", touchstart);
+      page.removeEventListener("touchmove", touchmove);
+      page.removeEventListener("touchend", touchend);
+      page.removeEventListener("touchcancel", touchend);
+      removeEventListener("keydown", keys);
+      removeEventListener("orientationchange", realign);
+    };
   });
 </script>
 
 <svelte:window
-  {onscroll}
-  onresize={update}
+  onresize={() => {
+    update();
+    realign();
+  }}
   onpaste={(e) => {
     const f = e.clipboardData?.files[0];
     if (f) onstart(f);
@@ -276,7 +461,7 @@
   }}
 />
 
-<div class="landing" class:dragging>
+<div class="landing" class:dragging bind:this={page} {onscroll}>
   <nav class:lp-solid={nav}>
     <span class="lp-brand">
       <svg aria-hidden="true" width="28" height="18" viewBox="0 0 42 26">
@@ -508,7 +693,7 @@
         with the sound, at 24 fps in Cinema.
       </p>
     </div>
-    <div class="lp-clips">
+    <div class="lp-clips" use:showreel>
       {#snippet clip(name: string)}
         {@const active = playing?.dataset.src === S + name + ".mp4"}
         <button
@@ -520,7 +705,6 @@
             use:demo
             data-src="{S}{name}.mp4"
             poster="{S}{name}.webp"
-            loop
             playsinline
             muted
             preload="none"
@@ -700,8 +884,16 @@
     --line: rgb(255 255 255 / 0.12);
     background: var(--bg);
     color: var(--fg);
-    min-height: 100svh;
+    /*
+     * The page scrolls inside this box, one full screen at a time, like a
+     * product page on apple.com. The document itself stays still, so Safari's
+     * toolbar does not resize the screens halfway through a swipe.
+     */
+    position: fixed;
+    inset: 0;
     overflow-x: clip;
+    overflow-y: auto;
+    overscroll-behavior: none;
   }
   .landing.dragging::after {
     content: "Drop to start";
@@ -731,8 +923,10 @@
     font-size: clamp(28px, 4vw, 48px);
   }
   /* One screen per section; the page settles on each one like a slide. */
-  :global(html:has(.landing)) {
-    scroll-snap-type: y proximity;
+  :global(html:has(.landing)),
+  :global(html:has(.landing) body) {
+    overflow: hidden;
+    overscroll-behavior: none;
   }
   .lp-hero,
   .lp-compare,
@@ -742,9 +936,8 @@
   .lp-video,
   .lp-formats,
   .lp-final {
-    scroll-snap-align: start;
     box-sizing: border-box;
-    min-height: 100svh;
+    min-height: 100%;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -871,7 +1064,7 @@
     position: relative;
     display: grid;
     place-items: center;
-    min-height: 100svh;
+    min-height: 100%;
     overflow: hidden;
     text-align: center;
   }
@@ -1183,9 +1376,6 @@
   .lp-video,
   .lp-formats {
     padding: 64px 0 32px;
-  }
-  section[id] {
-    scroll-margin-top: 56px;
   }
   .lp-carousel {
     position: relative;
