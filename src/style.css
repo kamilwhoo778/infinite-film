@@ -162,18 +162,6 @@ input:focus-visible {
   font-weight: 700;
   letter-spacing: -0.045em;
   text-wrap: balance;
-  background: linear-gradient(
-    90deg,
-    #ff9f0a,
-    #ff375f,
-    #bf5af2,
-    #ff375f,
-    #ff9f0a
-  );
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }
 .lede {
   margin: 10px auto 0;
@@ -634,9 +622,7 @@ input[type="range"]::-moz-range-thumb {
   animation-delay: 180ms;
 }
 .hero h2 {
-  animation:
-    rise 900ms cubic-bezier(0.16, 1, 0.3, 1) both,
-    sheen 8s linear infinite;
+  animation: rise 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .frame span::after {
   transition: transform 360ms var(--spring);
