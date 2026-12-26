@@ -89,6 +89,127 @@
   }
 
   let flipped = $state<Record<string, boolean>>({});
+
+  /** Before/after split: percent of the frame showing film, from the left. */
+  let split = $state(100);
+  let dragging_ = false,
+    raf = 0;
+  function animateSplit(to: number, ms = 700) {
+    cancelAnimationFrame(raf);
+    if (reduced) {
+      split = to;
+      return;
+    }
+    const from = split,
+      t0 = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / ms);
+      const e = 1 - (1 - t) ** 3;
+      split = from + (to - from) * e;
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  /** On first view, sweep from all film to a half split so the change is obvious. */
+  function intro(node: HTMLElement) {
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        split = 100;
+        setTimeout(() => animateSplit(0, 900), 400);
+        setTimeout(() => animateSplit(50, 900), 1500);
+      },
+      { threshold: 0.55 },
+    );
+    io.observe(node);
+    return { destroy: () => io.disconnect() };
+  }
+  function at(e: PointerEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    split = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100));
+  }
+  function dragStart(e: PointerEvent) {
+    if (
+      (e.target as HTMLElement).tagName === "INPUT" &&
+      e.pointerType !== "mouse"
+    )
+      return;
+    cancelAnimationFrame(raf);
+    dragging_ = true;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    at(e);
+  }
+  function dragMove(e: PointerEvent) {
+    if (dragging_) at(e);
+  }
+  function dragEnd() {
+    dragging_ = false;
+  }
+
+  /** Endless photo strip: drifts on its own, and you can drag, swipe or scroll it. */
+  function glide(node: HTMLElement) {
+    let pausedUntil = 0,
+      id = 0,
+      last = performance.now(),
+      down: { x: number; left: number } | undefined;
+    const half = () => node.scrollWidth / 2;
+    const wrap = () => {
+      if (node.scrollLeft >= half()) node.scrollLeft -= half();
+      else if (node.scrollLeft <= 0) node.scrollLeft += half();
+    };
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      if (!reduced && !down && now > pausedUntil) {
+        node.scrollLeft += dt * 0.04;
+        wrap();
+      }
+      id = requestAnimationFrame(tick);
+    };
+    const pause = () => (pausedUntil = performance.now() + 2500);
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return pause();
+      down = { x: e.clientX, left: node.scrollLeft };
+      node.setPointerCapture(e.pointerId);
+      node.classList.add("lp-grabbing");
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!down) return;
+      node.scrollLeft = down.left - (e.clientX - down.x);
+      wrap();
+    };
+    const onUp = () => {
+      down = undefined;
+      node.classList.remove("lp-grabbing");
+      pause();
+    };
+    node.addEventListener("pointerdown", onDown);
+    node.addEventListener("pointermove", onMove);
+    node.addEventListener("pointerup", onUp);
+    node.addEventListener("pointercancel", onUp);
+    node.addEventListener("wheel", pause, { passive: true });
+    node.addEventListener("touchstart", pause, { passive: true });
+    node.addEventListener(
+      "scroll",
+      () => {
+        if (!down) wrap();
+      },
+      { passive: true },
+    );
+    requestAnimationFrame(() => {
+      node.scrollLeft = 1;
+      id = requestAnimationFrame(tick);
+    });
+    return { destroy: () => cancelAnimationFrame(id) };
+  }
+
+  let cards: HTMLUListElement;
+  function slide(dir: number) {
+    const card = cards.querySelector("li");
+    const step = (card?.getBoundingClientRect().width ?? 300) + 20;
+    cards.scrollBy({ left: dir * step, behavior: reduced ? "auto" : "smooth" });
+  }
   let nav = $state(false);
   onMount(() => {
     const top = () => (nav = scrollY > 40);
@@ -188,34 +309,73 @@
     <span class="lp-scroll-cue" aria-hidden="true"></span>
   </header>
 
-  <section class="lp-marquee" aria-label="Photos developed with Infinite Film">
-    <div class="lp-track" class:lp-still={reduced}>
+  <section
+    class="lp-marquee"
+    aria-label="Photos developed with Infinite Film"
+    use:glide
+  >
+    <div class="lp-track">
       {#each [...strip, ...strip] as name, i (i)}
-        <img src="{S}{name}-after.webp" alt="" loading="lazy" />
+        <img src="{S}{name}-after.webp" alt="" draggable="false" />
       {/each}
     </div>
   </section>
 
-  <section id="compare" class="lp-compare" use:progress>
-    <div class="lp-sticky">
-      <div class="lp-compare-copy">
-        <h2>Digital in.<br /><span class="lp-grad">Film out.</span></h2>
-        <p>Scroll to develop. Same photo, one tap.</p>
-      </div>
-      <div class="lp-wipe">
-        <img
-          src="{S}lake-before.webp"
-          alt="A mountain lake, straight from the camera"
-        />
-        <img
-          class="lp-after"
-          src="{S}lake-after.webp"
-          alt="The same lake developed as Nival 400 slide film"
-        />
-        <span class="lp-divider" aria-hidden="true"></span>
-        <span class="lp-tag lp-left">Digital</span>
-        <span class="lp-tag lp-right">Nival 400 · Slide film</span>
-      </div>
+  <section id="compare" class="lp-compare">
+    <div class="lp-compare-copy" use:reveal>
+      <h2>Digital in.<br /><span class="lp-grad">Film out.</span></h2>
+      <p>Drag across the photo. Same picture, one tap in Infinite Film.</p>
+    </div>
+    <!-- svelte-ignore a11y_no_static_element_interactions (the range input inside is the accessible control) -->
+    <div
+      class="lp-wipe"
+      style:--split="{split}%"
+      use:intro
+      onpointerdown={dragStart}
+      onpointermove={dragMove}
+      onpointerup={dragEnd}
+      onpointercancel={dragEnd}
+    >
+      <img
+        src="{S}lake-before.webp"
+        alt="A mountain lake, straight from the camera"
+        draggable="false"
+      />
+      <img
+        class="lp-after"
+        src="{S}lake-golden.webp"
+        alt="The same lake developed as Orionne 100 golden hour film"
+        draggable="false"
+      />
+      <span class="lp-divider" aria-hidden="true">
+        <span class="lp-knob"></span>
+      </span>
+      <span class="lp-tag lp-left">Orionne 100 · Film</span>
+      <span class="lp-tag lp-right">Digital original</span>
+      <input
+        class="lp-range"
+        type="range"
+        min="0"
+        max="100"
+        step="0.5"
+        bind:value={split}
+        aria-label="Compare film and original"
+        aria-valuetext="{Math.round(split)}% film"
+      />
+    </div>
+    <div class="lp-switch" role="group" aria-label="Show">
+      <button aria-pressed={split > 99} onclick={() => animateSplit(100)}>
+        Film
+      </button>
+      <button
+        aria-pressed={split > 1 && split <= 99}
+        onclick={() => animateSplit(50)}
+      >
+        Split
+      </button>
+      <button aria-pressed={split <= 1} onclick={() => animateSplit(0)}>
+        Original
+      </button>
     </div>
   </section>
 
@@ -227,32 +387,38 @@
         Hover or tap a photo to see the original.
       </p>
     </div>
-    <ul class="lp-cards">
-      {#each gallery as g, i (g.img)}
-        <li use:reveal style:--d="{i * 70}ms">
-          <button
-            class="lp-card"
-            onclick={() => (flipped[g.img] = !flipped[g.img])}
-            aria-pressed={!!flipped[g.img]}
-            aria-label="{g.look}: show the original"
-          >
-            <img src="{S}{g.img}-after.webp" alt="" loading="lazy" />
-            <img
-              class="lp-before"
-              class:lp-on={flipped[g.img]}
-              src="{S}{g.img}-before.webp"
-              alt=""
-              loading="lazy"
-            />
-          </button>
-          <div class="lp-card-copy">
-            <p class="lp-kind">{families[g.family].kind}</p>
-            <strong>{g.look}</strong>
-            <span>{families[g.family].text}</span>
-          </div>
-        </li>
-      {/each}
-    </ul>
+    <div class="lp-carousel">
+      <ul class="lp-cards" bind:this={cards} use:reveal>
+        {#each gallery as g, i (g.img)}
+          <li style:--d="{i * 70}ms">
+            <button
+              class="lp-card"
+              onclick={() => (flipped[g.img] = !flipped[g.img])}
+              aria-pressed={!!flipped[g.img]}
+              aria-label="{g.look}: show the original"
+            >
+              <img src="{S}{g.img}-after.webp" alt="" loading="lazy" />
+              <img
+                class="lp-before"
+                class:lp-on={flipped[g.img]}
+                src="{S}{g.img}-before.webp"
+                alt=""
+                loading="lazy"
+              />
+            </button>
+            <div class="lp-card-copy">
+              <p class="lp-kind">{families[g.family].kind}</p>
+              <strong>{g.look}</strong>
+              <span>{families[g.family].text}</span>
+            </div>
+          </li>
+        {/each}
+      </ul>
+      <div class="lp-arrows">
+        <button aria-label="Previous films" onclick={() => slide(-1)}>‹</button>
+        <button aria-label="More films" onclick={() => slide(1)}>›</button>
+      </div>
+    </div>
   </section>
 
   <section class="lp-grain" use:progress>
@@ -265,7 +431,7 @@
         />
       </div>
       <div class="lp-grain-copy">
-        <h2>Real film.<br />Not a filter.</h2>
+        <h2>Real film. <br />Not a filter.</h2>
         <ul>
           <li>
             <strong>Silver grain</strong> that clumps at three sizes and lives in
@@ -617,57 +783,57 @@
     }
   }
 
-  /* Endless strip */
+  /* Endless strip: drifts, and can be dragged or swiped */
   .lp-marquee {
     padding: 24px 0 8px;
-    overflow: hidden;
-    mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+    overflow-x: auto;
+    scrollbar-width: none;
+    cursor: grab;
+    touch-action: pan-x pan-y;
+    mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .lp-marquee::-webkit-scrollbar {
+    display: none;
+  }
+  :global(.lp-marquee.lp-grabbing) {
+    cursor: grabbing;
   }
   .lp-track {
     display: flex;
     gap: 12px;
     width: max-content;
-    animation: drift 60s linear infinite;
-  }
-  .lp-track.lp-still {
-    animation: none;
   }
   .lp-track img {
     height: clamp(140px, 22vw, 240px);
     border-radius: 14px;
-  }
-  @keyframes drift {
-    to {
-      transform: translateX(-50%);
-    }
+    pointer-events: none;
   }
 
-  /* Before and after on scroll */
+  /* Before and after: drag the split */
   .lp-compare {
-    height: 260svh;
-  }
-  .lp-sticky {
-    position: sticky;
-    top: 0;
-    height: 100svh;
+    padding: clamp(80px, 12svh, 140px) 20px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     gap: 28px;
-    padding: 64px 20px 24px;
   }
   .lp-compare-copy {
     text-align: center;
   }
   .lp-wipe {
     position: relative;
-    width: min(1100px, 100%, calc((100svh - 300px) * 1.5));
+    width: min(1100px, 100%, calc((100svh - 220px) * 1.5));
+    min-width: min(100%, 320px);
     aspect-ratio: 1400 / 934;
     border-radius: 20px;
     overflow: hidden;
     box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
-    transform: scale(calc(0.9 + 0.1 * min(1, var(--p, 0) * 3)));
+    cursor: ew-resize;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
   }
   .lp-wipe img {
     position: absolute;
@@ -675,26 +841,67 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-  }
-  .lp-wipe {
-    --wipe: clamp(0, calc((var(--p, 0) - 0.15) / 0.65), 1);
+    pointer-events: none;
   }
   .lp-wipe .lp-after {
-    clip-path: inset(0 calc((1 - var(--wipe)) * 100%) 0 0);
+    clip-path: inset(0 calc(100% - var(--split)) 0 0);
   }
   .lp-divider {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: calc(var(--wipe) * 100%);
+    left: var(--split);
     width: 2px;
+    margin-left: -1px;
     background: #fff;
-    box-shadow: 0 0 20px rgb(255 255 255 / 0.8);
-    opacity: calc(1 - var(--wipe) * var(--wipe) * var(--wipe));
+    box-shadow: 0 0 12px rgb(0 0 0 / 0.5);
+    pointer-events: none;
+  }
+  .lp-knob {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.92);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.4);
+  }
+  .lp-knob::before,
+  .lp-knob::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 0;
+    height: 0;
+    margin-top: -6px;
+    border: 6px solid transparent;
+  }
+  .lp-knob::before {
+    left: 7px;
+    border-right-color: #1d1d1f;
+  }
+  .lp-knob::after {
+    right: 7px;
+    border-left-color: #1d1d1f;
+  }
+  .lp-range {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+  }
+  .lp-wipe:has(.lp-range:focus-visible) {
+    outline: 3px solid #2997ff;
+    outline-offset: 4px;
   }
   .lp-tag {
     position: absolute;
-    bottom: 16px;
+    top: 16px;
     padding: 6px 12px;
     border-radius: 999px;
     background: rgb(0 0 0 / 0.55);
@@ -702,14 +909,37 @@
     -webkit-backdrop-filter: blur(10px);
     font-size: 13px;
     font-weight: 600;
+    pointer-events: none;
+    transition: opacity 200ms;
   }
   .lp-tag.lp-left {
-    right: 16px;
-    opacity: calc(1 - var(--wipe));
+    left: 16px;
   }
   .lp-tag.lp-right {
-    left: 16px;
-    opacity: var(--wipe);
+    right: 16px;
+  }
+  .lp-switch {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.1);
+  }
+  .lp-switch button {
+    min-height: 32px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--dim);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .lp-switch button[aria-pressed="true"] {
+    background: #fff;
+    color: #000;
   }
 
   /* Film families */
@@ -718,27 +948,63 @@
   .lp-formats {
     padding: clamp(80px, 14svh, 160px) 0;
   }
+  section[id] {
+    scroll-margin-top: 56px;
+  }
+  .lp-carousel {
+    position: relative;
+  }
   .lp-cards {
     list-style: none;
     margin: 0;
-    padding: 0 max(24px, calc((100vw - 1200px) / 2));
+    padding: 0 max(24px, calc((100vw - 1200px) / 2)) 8px;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: min(78vw, 360px);
     gap: 20px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 max(24px, calc((100vw - 1200px) / 2));
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
   }
-  @media (max-width: 900px) {
-    .lp-cards {
-      grid-auto-flow: column;
-      grid-template-columns: none;
-      grid-auto-columns: min(78vw, 340px);
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      scrollbar-width: none;
-      padding-bottom: 8px;
-    }
-    .lp-cards li {
-      scroll-snap-align: center;
-    }
+  .lp-cards::-webkit-scrollbar {
+    display: none;
+  }
+  .lp-cards li {
+    scroll-snap-align: start;
+    opacity: 0;
+    transform: translateY(40px);
+    transition:
+      opacity 1s var(--d, 0ms) cubic-bezier(0.16, 1, 0.3, 1),
+      transform 1s var(--d, 0ms) cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  :global(.lp-cards.lp-in li) {
+    opacity: 1;
+    transform: none;
+  }
+  .lp-arrows {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    max-width: 1200px;
+    margin: 18px auto 0;
+    padding: 0 24px;
+  }
+  .lp-arrows button {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.12);
+    color: var(--fg);
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 200ms;
+  }
+  .lp-arrows button:hover {
+    background: rgb(255 255 255 / 0.22);
   }
   .lp-card {
     position: relative;
@@ -800,6 +1066,17 @@
   }
 
   /* Grain zoom */
+  .lp-sticky {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 64px 20px 24px;
+  }
   .lp-grain {
     height: 220svh;
   }
@@ -939,7 +1216,7 @@
     padding: 0 24px;
     max-width: 1100px;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    grid-template-columns: repeat(4, 1fr);
     gap: 16px;
   }
   .lp-features li {
@@ -956,6 +1233,17 @@
     color: var(--dim);
     font-size: 15px;
     line-height: 1.45;
+  }
+
+  @media (max-width: 1000px) {
+    .lp-features ul {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+  @media (max-width: 520px) {
+    .lp-features ul {
+      grid-template-columns: 1fr;
+    }
   }
 
   /* Final call */
@@ -986,7 +1274,7 @@
 
   /* Scroll reveal */
   .lp-head,
-  .lp-cards li,
+  .lp-compare-copy,
   .lp-clip,
   .lp-shapes figure,
   .lp-features li,
@@ -1008,6 +1296,7 @@
       animation: none;
     }
     .lp-head,
+    .lp-compare-copy,
     .lp-cards li,
     .lp-clip,
     .lp-shapes figure,
