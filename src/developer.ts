@@ -84,6 +84,7 @@ export class Developer {
     this.lastPaper?.dispose();
     this.border?.dispose();
     this.exportTarget?.dispose();
+    this.zoomTarget?.dispose();
     this.layers.forEach((layer) => layer.dispose());
   }
   /** Swaps in the next video frame and re-bakes the current look on it. */
@@ -196,6 +197,81 @@ export class Developer {
       jitter: 0,
     };
   }
+  /**
+   * Renders one rectangle of the full-resolution photo, exactly as Save would.
+   * Used for export tiles and for 100% zoom.
+   */
+  private async tileAt(
+    renderer: WebGLRenderer,
+    tile: WebGLRenderTarget,
+    strength: number,
+    x: number,
+    y: number,
+    tw: number,
+    th: number,
+  ) {
+    const { width: w, height: h } = this.source;
+    // Include the complete halation kernel on all sides of the tile.
+    const pad = Math.ceil(0.02 * Math.min(w, h)) + 2;
+    const left = Math.max(x - pad, 0),
+      top = Math.max(y - pad, 0);
+    const cw = Math.min(w, x + tw + pad) - left,
+      ch = Math.min(h, y + th + pad) - top;
+    // Flatten EXIF orientation before cropping. Bitmap crop rectangles can
+    // otherwise be interpreted in the encoded sensor coordinate system.
+    const region = new OffscreenCanvas(cw, ch);
+    const ctx = region.getContext("2d")!;
+    ctx.drawImage(this.source, -left, -top);
+    const part = region.transferToImageBitmap();
+    region.width = 1;
+    region.height = 1;
+    const t = texture(part);
+    try {
+      tile.setSize(tw, th);
+      this.expose(renderer, tile, t, {
+        ...this.params,
+        strength,
+        res: [w, h],
+        cropStart: [left / w, top / h],
+        cropSize: [cw / w, ch / h],
+        offset: [x / w, 1 - y / h],
+        span: [tw / w, -th / h],
+      });
+      const pixels = new Uint8ClampedArray(tw * th * 4);
+      await renderer.readRenderTargetPixelsAsync(tile, 0, 0, tw, th, pixels);
+      return new ImageData(pixels, tw, th);
+    } finally {
+      t.dispose();
+      part.close();
+    }
+  }
+  /** A full-resolution crop for 100% zoom, clamped to the photo. */
+  async region(
+    renderer: WebGLRenderer,
+    strength: number,
+    cx: number,
+    cy: number,
+    rw: number,
+    rh: number,
+  ) {
+    const { width: w, height: h } = this.source;
+    const tw = Math.max(1, Math.min(w, Math.round(rw), 2048)),
+      th = Math.max(1, Math.min(h, Math.round(rh), 2048));
+    const x = Math.round(Math.max(0, Math.min(w - tw, cx - tw / 2))),
+      y = Math.round(Math.max(0, Math.min(h - th, cy - th / 2)));
+    this.zoomTarget ??= target(tw, th);
+    const image = await this.tileAt(
+      renderer,
+      this.zoomTarget,
+      strength,
+      x,
+      y,
+      tw,
+      th,
+    );
+    return { image, x, y };
+  }
+  zoomTarget?: WebGLRenderTarget;
   async save(renderer: WebGLRenderer, strength: number) {
     const { width: w, height: h } = this.source;
     const sheet = this.layout();
@@ -204,57 +280,23 @@ export class Developer {
     if (!c) throw Error("Insufficient memory");
     if (this.paperTexture && sheet.height > h)
       c.drawImage(this.paperTexture.image, 0, 0, sheet.width, sheet.height);
-    // Include the complete halation kernel on all sides of each tile.
-    const side = 1536,
-      pad = Math.ceil(0.02 * Math.min(w, h)) + 2;
+    const side = 1536;
     const tile = target(Math.min(w, side), Math.min(h, side));
     try {
       for (let y = 0; y < h; y += side)
         for (let x = 0; x < w; x += side) {
           const tw = Math.min(side, w - x),
             th = Math.min(side, h - y);
-          const left = Math.max(x - pad, 0),
-            top = Math.max(y - pad, 0);
-          const cw = Math.min(w, x + tw + pad) - left,
-            ch = Math.min(h, y + th + pad) - top;
-          // Flatten EXIF orientation before cropping. Bitmap crop rectangles can
-          // otherwise be interpreted in the encoded sensor coordinate system.
-          const region = new OffscreenCanvas(cw, ch);
-          const ctx = region.getContext("2d")!;
-          ctx.drawImage(this.source, -left, -top);
-          const part = region.transferToImageBitmap();
-          region.width = 1;
-          region.height = 1;
-          const t = texture(part);
-          try {
-            tile.setSize(tw, th);
-            this.expose(renderer, tile, t, {
-              ...this.params,
-              strength,
-              res: [w, h],
-              cropStart: [left / w, top / h],
-              cropSize: [cw / w, ch / h],
-              offset: [x / w, 1 - y / h],
-              span: [tw / w, -th / h],
-            });
-            const pixels = new Uint8Array(tw * th * 4);
-            await renderer.readRenderTargetPixelsAsync(
-              tile,
-              0,
-              0,
-              tw,
-              th,
-              pixels,
-            );
-            c.putImageData(
-              new ImageData(new Uint8ClampedArray(pixels.buffer), tw, th),
-              x + sheet.left,
-              y + sheet.top,
-            );
-          } finally {
-            t.dispose();
-            part.close();
-          }
+          const image = await this.tileAt(
+            renderer,
+            tile,
+            strength,
+            x,
+            y,
+            tw,
+            th,
+          );
+          c.putImageData(image, x + sheet.left, y + sheet.top);
         }
       return await output.convertToBlob({ type: "image/jpeg", quality: 0.95 });
     } finally {

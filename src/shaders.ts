@@ -66,17 +66,21 @@ void main(){
  src=mix(src,nearLight,.03+.22*radius*radius);
 
  // Develop: exposure and dye crosstalk in linear light.
- vec3 lin=toLinear(src)*exp2(exposure);
+ float meter=exp2(exposure-.7);
+ vec3 lin=toLinear(src)*meter;
  lin=max(mixer*lin,0.);
  if(mono>.5) lin=vec3(dot(lin,monoMix));
  // Uneven emulsion: a slow density drift across the frame.
  lin*=1.+.035*noise(uv*ratio*2.6+salt).r;
  if(jitter>0.) lin*=1.+.04*min(damage,1.5)*(hash(vec2(jitter,salt)).x-.5);
- // Per-channel film S-curve on stops around mid grey: toe, shoulder and crossover.
- vec3 stops=log2(max(lin,1e-5)/.18)-.2;
- vec3 dev=1./(1.+exp(-curve*stops*.92));
- // Scale so a white in the scene prints at the paper white, not a dull grey.
- dev/=1./(1.+exp(-curve*(log2(1./.18)-.2)*.92));
+ // Film tone: per-channel contrast around mid grey (colour crossover), then a
+ // filmic shoulder that never clips and a soft toe that keeps shadow detail.
+ // Scene white is scaled to print just under paper white, as a lab scan does.
+ vec3 graded=.18*pow(max(lin,1e-6)/.18,curve);
+ vec3 white=.18*pow(vec3(meter)/.18,curve);
+ vec3 shoulder=(graded*(2.51*graded+.03))/(graded*(2.43*graded+.59)+.14);
+ vec3 paper=(white*(2.51*white+.03))/(white*(2.43*white+.59)+.14);
+ vec3 dev=pow(clamp(shoulder/paper*.965,0.,1.),vec3(1./2.2));
  vec3 c=lift+(gain-lift)*dev;
 
  // Colour rendering: saturation by tone, then hue-selective film character.

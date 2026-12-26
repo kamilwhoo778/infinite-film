@@ -60,3 +60,11 @@ Each section lists what works, what doesn't, and what was changed in this pass. 
 
 - **Fixed:** there are now 12 stocks inspired by Kodak Portra 400, Ektar 100, Gold 200, Vision3 500T, Kodachrome 64, Tri-X 400 and T-Max 100, Fujifilm Pro 400H, Superia 400 and Velvia 50, CineStill 800T and Ilford HP5 Plus. Each roll still varies slightly.
 - **Note:** these are inspired looks, not official emulations. Brand names are used only to describe the inspiration.
+
+## Third pass: tester and film photographer
+
+- **Fixed: crushed blacks and clipped whites.** Colour negative has very wide latitude: 2 to 3 stops under and several stops over, and scanned highlights effectively never clip ([PetaPixel](https://petapixel.com/2016/03/29/exposure-affects-film-photos/), [Kubus Photo on Portra 400](https://www.kubusphoto.com/blog/kodak-portra-400-review)). Lab scans also keep shadow detail; Noritsu scans especially are described as flatter, with more highlight and shadow detail ([Kubus Photo](https://www.kubusphoto.com/blog/noritsu-vs-frontier-scans)). The tone curve is now a filmic toe and shoulder with scene white at about 96%. Measured on the landing photos: 0% clipped highlights, and the darkest 0.5% sit at 2–120 out of 255 instead of 0. Sources are paraphrased.
+- **Fixed: looks changed on their own** in the editor. Autoplay is gone.
+- **Fixed: switching looks.** Swiping works like a card: left or up for next, right to like and keep, down to go back. A tap does nothing, so looks no longer change by accident.
+- **Fixed: no zoom.** The editor has a real 100% view rendered at full resolution, and the landing photos open full screen with Fit/100% and Film/Original.
+- **Fixed: portrait iPad editing.** The photo now gets the full width, with the controls in a two-column card directly under it.

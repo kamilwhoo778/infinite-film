@@ -548,6 +548,33 @@ onmessage = async ({ data: d }) => {
         });
         break;
       }
+      case "zoom": {
+        // 100% view: render the requested rectangle at full resolution.
+        const id = d.id;
+        queue = queue.then(async () => {
+          if (!film || exporting) {
+            self.postMessage({ type: "zoomed", id, failed: true });
+            return;
+          }
+          try {
+            const { image, x, y } = await film.region(
+              renderer,
+              amount,
+              d.x,
+              d.y,
+              d.w,
+              d.h,
+            );
+            self.postMessage(
+              { type: "zoomed", id, image, x, y },
+              { transfer: [image.data.buffer] },
+            );
+          } catch {
+            self.postMessage({ type: "zoomed", id, failed: true });
+          }
+        });
+        break;
+      }
       case "roll":
         if (!locked) advance();
         break;
