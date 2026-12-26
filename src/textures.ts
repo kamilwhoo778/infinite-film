@@ -102,7 +102,7 @@ export function dust(l: Look, aspect: number) {
   return artwork(w, h, (c) => {
     const rand = generator(l.seed ^ 823);
     // Silver dust, occasional emulsion scratches and a loose fibre.
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 70; i++) {
       c.fillStyle =
         rand() < 0.65 ? "rgba(255,244,218,.5)" : "rgba(34,20,16,.36)";
       c.beginPath();
@@ -119,7 +119,7 @@ export function dust(l: Look, aspect: number) {
     }
     c.lineWidth = s * 0.0009;
     c.strokeStyle = "#ffedd740";
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 2; i++) {
       const x = rand() * w,
         y = rand() * h;
       c.beginPath();
@@ -127,7 +127,7 @@ export function dust(l: Look, aspect: number) {
       c.lineTo(x + (rand() - 0.5) * s * 0.01, y + s * rand() * 0.45);
       c.stroke();
     }
-    if (rand() < 0.75) {
+    if (rand() < 0.35) {
       const x = w * rand(),
         y = h * rand();
       c.strokeStyle = "#160c084a";

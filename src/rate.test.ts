@@ -6,8 +6,9 @@ test("frame rates settle on the one the camera aimed for", () => {
   expect(steady(30)).toBe(30);
   expect(steady(23.976)).toBeCloseTo(24000 / 1001);
   expect(steady(27.4)).toBe(30);
-  expect(steady(59.1)).toBe(60);
-  expect(steady(240)).toBe(60);
+  expect(steady(59.1)).toBe(30);
+  expect(steady(240)).toBe(30);
+  expect(steady(50)).toBe(25);
   expect(steady(NaN)).toBe(30);
 });
 

@@ -2,6 +2,9 @@
   import { center, cropEditor } from "./controls";
   import "./editor.css";
   import Alert from "./Alert.svelte";
+  import ContactSheet from "./ContactSheet.svelte";
+  import { alike, newRoll } from "./roll";
+  import { SvelteMap } from "svelte/reactivity";
   import ExportSheet from "./ExportSheet.svelte";
   import Segmented from "./Segmented.svelte";
   import Spinner from "./Spinner.svelte";
@@ -75,11 +78,13 @@
   let clipFile: File | undefined;
   let cancelExport: (() => void) | undefined;
   /** Which adjustment the toolbar slider controls. */
-  let tool = $state<"strength" | "grain" | "damage" | "format" | "border">(
-    "strength",
-  );
+  let tool = $state<Tool>("film");
+  /** What the inspector shows beside the photo. */
+  let pane = $state<"film" | "adjust">("film");
   let grain = $state(100),
     damage = $state(100),
+    exposure = $state(100),
+    warmth = $state(100),
     format = $state<Format>("original");
   const stream = (video: HTMLVideoElement) =>
     preview(
@@ -96,16 +101,78 @@
   const hearted = $derived(isSaved(current));
   const sliders = [
     { id: "strength", label: "Strength", max: 100 },
+    { id: "exposure", label: "Exposure", max: 200, middle: true },
+    { id: "warmth", label: "Warmth", max: 200, middle: true },
     { id: "grain", label: "Grain", max: 200 },
     { id: "damage", label: "Damage", max: 200 },
   ] as const;
+  type Slider = (typeof sliders)[number];
+  type Tool = "film" | "format" | "border" | Slider["id"];
   const tabs = [
+    { id: "film", label: "Film" },
     ...sliders,
     { id: "format", label: "Format" },
     { id: "border", label: "Border" },
   ] as const;
-  const valueOf = (id: (typeof sliders)[number]["id"]) =>
-    id === "strength" ? amount : id === "grain" ? grain : damage;
+  const valueOf = (id: Slider["id"]) =>
+    ({ strength: amount, exposure, warmth, grain, damage })[id];
+  const signed = (n: number, digits: number) =>
+    (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(digits);
+  /** Exposure reads in stops, like on a camera. */
+  const reading = (id: Slider["id"]) =>
+    id === "exposure"
+      ? signed((exposure - 100) / 50, 1)
+      : id === "warmth"
+        ? signed(warmth - 100, 0)
+        : valueOf(id) + "%";
+  /** The blue part of a track: from the left, or from the middle. */
+  const track = (s: Slider) => {
+    const at = (valueOf(s.id) / s.max) * 100,
+      from = "middle" in s ? 50 : 0;
+    return `--a: ${Math.min(at, from)}%; --b: ${Math.max(at, from)}%`;
+  };
+  /** The contact sheet: twelve looks and their small prints, by seed. */
+  let roll = $state<number[]>([]);
+  const prints = new SvelteMap<number, ImageData>();
+  let sheetId = 0,
+    printed = "";
+  /** Has every look on the sheet printed on the picture that is open now. */
+  function printSheet() {
+    prints.clear();
+    send("sheet", { id: ++sheetId, seeds: $state.snapshot(roll), edge: 200 });
+  }
+  function fill(seeds: number[]) {
+    roll = seeds;
+    printSheet();
+  }
+  function pick(seed: number) {
+    if (busy || fatal || seed === current) return;
+    tap();
+    send("apply", { seed });
+    compareTip();
+  }
+  function loadRoll() {
+    if (busy || fatal) return;
+    if (!stock) {
+      picker.click();
+      return;
+    }
+    const seeds = newRoll();
+    fill(seeds);
+    pick(seeds[0]);
+  }
+  function moreLikeThis() {
+    if (busy || fatal || current === undefined) return;
+    tap();
+    fill(alike(current));
+  }
+  /** The next or previous frame; past the last one a new roll starts. */
+  function step(by: 1 | -1) {
+    const i = roll.indexOf(current ?? -1) + by;
+    if (i >= roll.length) loadRoll();
+    else if (i >= 0) pick(roll[i]);
+    else undo();
+  }
   let sample = $state(false),
     loadingSample = false;
   async function trySample() {
@@ -276,6 +343,10 @@
               if (!d.failed) showZoom(d);
               return;
             }
+            if (d.type === "print") {
+              if (d.id === sheetId) prints.set(d.seed, d.image);
+              return;
+            }
             if (d.type === "exported") {
               const job = waiting.get(d.id);
               waiting.delete(d.id);
@@ -298,6 +369,12 @@
               code = d.code;
               current = d.seed;
               negative = d;
+              // A saved look or a step back may not be on this sheet.
+              const missing = !roll.includes(d.seed);
+              if (missing) roll = [d.seed, ...roll.slice(0, -1)];
+              const size = d.width + "x" + d.height;
+              if (d.first || missing || size !== printed) printSheet();
+              printed = size;
               frameEnabled = d.frameEnabled;
               resize();
               if (zoom) requestZoom();
@@ -425,8 +502,14 @@
     stopVideo();
     photoFile = file;
     point = center();
-    send("load", { file, seed: queued?.seed });
+    send("load", { file, seed: opening() });
     queued = undefined;
+  }
+  /** A new picture gets a new roll; its first frame is what you see first. */
+  function opening() {
+    roll = newRoll();
+    if (queued) roll[0] = queued.seed;
+    return roll[0];
   }
   function stopVideo() {
     live?.stop();
@@ -441,13 +524,13 @@
       photoFile = undefined;
       point = center();
       stopVideo();
-      if (tool === "border") tool = "strength";
+      if (tool === "border") tool = "film";
       clip = video;
       clipFile = file;
       // Film borders are for prints; videos keep their own edges.
       frameEnabled = false;
       send("frame", { enabled: false });
-      worker?.postMessage({ type: "load", bitmap: first, seed: queued?.seed }, [
+      worker?.postMessage({ type: "load", bitmap: first, seed: opening() }, [
         first,
       ]);
       queued = undefined;
@@ -589,6 +672,7 @@
     clearTimeout(zoomTimer);
     zoomTimer = setTimeout(requestZoom, 120);
   }
+  let sheetTimer: ReturnType<typeof setTimeout> | undefined;
   function setValue(id: string, v: number) {
     refreshZoom();
     if (id === "strength") {
@@ -597,9 +681,14 @@
       send("opacity", { value: amount });
       return;
     }
-    if (id === "grain") grain = v;
+    // Sliders with a middle click into it.
+    if (id === "exposure") exposure = Math.abs(v - 100) < 5 ? 100 : v;
+    else if (id === "warmth") warmth = Math.abs(v - 100) < 5 ? 100 : v;
+    else if (id === "grain") grain = v;
     else damage = v;
     tune();
+    clearTimeout(sheetTimer);
+    sheetTimer = setTimeout(printSheet, 350);
   }
   function chooseFrame(style: Look["frame"]) {
     if (!negative || clip || busy || fatal) return;
@@ -613,7 +702,12 @@
     tap();
   }
   function tune() {
-    send("tune", { grain: grain / 100, damage: damage / 100 });
+    send("tune", {
+      grain: grain / 100,
+      damage: damage / 100,
+      exposure: (exposure - 100) / 50,
+      warmth: (warmth - 100) / 100,
+    });
   }
   function undo() {
     if (busy || fatal || !past.length) return;
@@ -625,27 +719,16 @@
     send("apply", { seed });
   }
   /**
-   * The print works like a card. Swipe left (or up) for the next film, right
-   * to like and keep it, down to go back. Double-tap or pinch to zoom to 100%.
+   * Swipe through the sheet like through Photos: left for the next frame, right
+   * for the one before. Double-tap or pinch to zoom to 100%.
    */
-  let drag = $state<{ dx: number; dy: number; fly?: string }>(),
+  let drag = $state<number>(),
     start_: { x: number; y: number; id: number } | undefined,
     lastTap = 0;
   // Plain map on purpose: nothing renders from it.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   const pointers = new Map<number, { x: number; y: number }>();
   let pinchFrom = 0;
-  const badge = $derived.by(() => {
-    if (!drag || drag.fly) return undefined;
-    const { dx, dy } = drag;
-    if (Math.abs(dx) >= Math.abs(dy))
-      return dx > 0
-        ? { text: "Like", side: "left", o: Math.min(1, dx / 110) }
-        : { text: "Next", side: "right", o: Math.min(1, -dx / 110) };
-    return dy < 0
-      ? { text: "Next", side: "bottom", o: Math.min(1, -dy / 110) }
-      : { text: "Back", side: "top", o: Math.min(1, dy / 110) };
-  });
   function cardDown(e: PointerEvent) {
     if (!stock || busy || fatal || zoom) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -675,7 +758,7 @@
     if (!start_ || start_.id !== e.pointerId) return;
     const dx = e.clientX - start_.x,
       dy = e.clientY - start_.y;
-    if (drag || Math.hypot(dx, dy) > 8) drag = { dx, dy };
+    if (drag !== undefined || Math.hypot(dx, dy) > 8) drag = dx;
   }
   function cardUp(e: PointerEvent) {
     pointers.delete(e.pointerId);
@@ -685,7 +768,7 @@
     start_ = undefined;
     const dx = e.clientX - s0.x,
       dy = e.clientY - s0.y;
-    if (!drag) {
+    if (drag === undefined) {
       // A tap. Two quick taps zoom to 100% at that point.
       const now = performance.now();
       if (e.pointerType !== "mouse" && now - lastTap < 320) {
@@ -694,46 +777,17 @@
       } else lastTap = now;
       return;
     }
-    const far = 90;
-    const horizontal = Math.abs(dx) >= Math.abs(dy);
-    if (horizontal && dx > far) {
-      // Like: the look stays on screen and is saved to your looks.
-      drag = undefined;
-      if (!hearted) heart();
-      else notify("Already in Saved");
-      return;
-    }
-    if ((horizontal && dx < -far) || (!horizontal && dy < -far)) {
-      drag = { dx, dy, fly: horizontal ? "left" : "up" };
-      setTimeout(() => {
-        roll();
-        drag = undefined;
-      }, ms(220));
-      return;
-    }
-    if (!horizontal && dy > far) {
-      drag = undefined;
-      undo();
-      return;
-    }
     drag = undefined;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
   }
   function cardCancel(e: PointerEvent) {
     pointers.delete(e.pointerId);
     start_ = undefined;
     drag = undefined;
   }
-  const cardStyle = $derived.by(() => {
-    if (!drag) return "";
-    if (drag.fly === "left")
-      return "transform: translateX(-110%) rotate(-12deg); opacity: 0; transition: transform 220ms ease-in, opacity 220ms ease-in";
-    if (drag.fly === "up")
-      return "transform: translateY(-80%); opacity: 0; transition: transform 220ms ease-in, opacity 220ms ease-in";
-    const { dx, dy } = drag;
-    return Math.abs(dx) >= Math.abs(dy)
-      ? `transform: translateX(${dx}px) rotate(${dx * 0.04}deg)`
-      : `transform: translateY(${dy * 0.6}px)`;
-  });
+  const cardStyle = $derived(
+    drag === undefined ? "" : `transform: translateX(${drag * 0.4}px)`,
+  );
 
   /** 100% zoom: a full-resolution crop rendered exactly like Save. */
   let zoom = $state<{ cx: number; cy: number }>(),
@@ -850,6 +904,8 @@
     frameEnabled = favorite.frame;
     grain = favorite.grain ?? 100;
     damage = favorite.damage ?? 100;
+    exposure = favorite.exposure ?? 100;
+    warmth = favorite.warmth ?? 100;
     send("opacity", { value: amount });
     send("frame", { enabled: frameEnabled, style: favorite.border });
     tune();
@@ -879,6 +935,8 @@
       border: frameEnabled ? negative?.frame : undefined,
       grain,
       damage,
+      exposure,
+      warmth,
       format,
     });
   }
@@ -889,14 +947,6 @@
     comparing = on;
     if (on) tap();
     send("opacity", { value: on ? 0 : amount });
-  }
-  function roll() {
-    if (busy || fatal) return;
-    if (stock) {
-      tap();
-      send("roll");
-      compareTip();
-    } else picker.click();
   }
   function save() {
     if (busy || !stock || fatal) return;
@@ -927,11 +977,15 @@
     }
     if (stock && e.key === "ArrowRight") {
       e.preventDefault();
-      roll();
+      step(1);
     }
     if (stock && e.key === "ArrowLeft") {
       e.preventDefault();
-      undo();
+      step(-1);
+    }
+    if (e.key.toLowerCase() === "r" && stock) {
+      e.preventDefault();
+      loadRoll();
     }
     if (e.key.toLowerCase() === "s" && stock) {
       e.preventDefault();
@@ -946,7 +1000,7 @@
       !(e.target instanceof HTMLButtonElement)
     ) {
       e.preventDefault();
-      roll();
+      step(1);
     }
   }
   let neutral: number | undefined;
@@ -966,6 +1020,77 @@
     });
   }
 </script>
+
+{#snippet sheet()}
+  <ContactSheet
+    seeds={roll}
+    {prints}
+    {current}
+    saved={isSaved}
+    disabled={!!busy || fatal}
+    onpick={pick}
+  />
+{/snippet}
+{#snippet rolls()}
+  <div class="rolls">
+    <button
+      class="tinted"
+      disabled={!!busy || fatal || current === undefined}
+      onclick={moreLikeThis}
+    >
+      More Like This
+    </button>
+    <button
+      class="tinted"
+      disabled={!!busy || fatal}
+      onclick={loadRoll}
+      aria-keyshortcuts="R"
+    >
+      New Roll
+    </button>
+  </div>
+{/snippet}
+{#snippet adjustments()}
+  <section class="card" aria-label="Adjust">
+    {#each sliders as s (s.id)}
+      {@const { id, label, max } = s}
+      {@const value = valueOf(id)}
+      <label class="slider">
+        <span class="row">
+          <span>{label}</span><output>{reading(id)}</output>
+        </span>
+        <input
+          type="range"
+          min="0"
+          {max}
+          step="1"
+          {value}
+          style={track(s)}
+          aria-valuetext={reading(id)}
+          disabled={!!busy || fatal}
+          oninput={(e) => setValue(id, e.currentTarget.valueAsNumber)}
+          ondblclick={() => setValue(id, 100)}
+        />
+      </label>
+    {/each}
+  </section>
+  <section class="group">
+    <h3>Format</h3>
+    <Segmented
+      items={formats}
+      value={format}
+      label="Format"
+      disabled={!!busy || fatal}
+      onselect={setFormat}
+    />
+  </section>
+  {#if !clip}
+    <section class="group">
+      <h3>Border</h3>
+      {@render borderChoices()}
+    </section>
+  {/if}
+{/snippet}
 
 {#snippet borderChoices()}
   <div class="film-choices" role="group" aria-label="Film border">
@@ -1104,12 +1229,12 @@
         bind:this={canvas}
         aria-hidden="true"
         style={cardStyle}
-        class:dragging-card={!!drag && !drag.fly}
+        class:dragging-card={drag !== undefined}
       ></canvas>
       <button
         class="target"
         aria-label={stock
-          ? "Photo. Swipe left for the next film, right to like it, down to go back. Double-tap to zoom."
+          ? "Photo. Swipe left for the next film, right for the one before. Double-tap to zoom."
           : "Choose a photo"}
         disabled={fatal || !!busy}
         style:width={stock ? frameWidth + "px" : "100%"}
@@ -1126,26 +1251,6 @@
         onpointercancel={cardCancel}
         onpointerleave={() => send("tilt", { x: 0, y: 0 })}
       ></button>
-      {#if badge}
-        <span
-          class="swipe-badge {badge.side}"
-          class:like={badge.text === "Like"}
-          style:opacity={badge.o}
-          aria-hidden="true"
-        >
-          {#if badge.text === "Like"}<svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                fill="currentColor"
-                d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 7-6.9l.8.8.8-.8a4.9 4.9 0 0 1 7 6.9Z"
-              />
-            </svg>{/if}{badge.text}
-        </span>
-      {/if}
       {#if stock && !clip && !zoom}
         <button
           class="zoom-btn"
@@ -1211,6 +1316,23 @@
             </button>
           </div>
         {/if}
+        <div class="desk">
+          <Segmented
+            items={[
+              { id: "film", label: "Film" },
+              { id: "adjust", label: "Adjust" },
+            ]}
+            value={pane}
+            label="Inspector"
+            onselect={(id) => (pane = id)}
+          />
+          {#if pane === "film"}
+            {@render sheet()}
+            {@render rolls()}
+          {:else}
+            {@render adjustments()}
+          {/if}
+        </div>
         {#if about}
           <section class="about" aria-live="polite">
             {#key current}
@@ -1225,49 +1347,11 @@
             {/key}
           </section>
         {/if}
-        <div class="desk">
-          <section class="card" aria-label="Adjust">
-            {#each sliders as { id, label, max } (id)}
-              {@const value = valueOf(id)}
-              <label class="slider">
-                <span class="row">
-                  <span>{label}</span><output>{value}%</output>
-                </span>
-                <input
-                  type="range"
-                  min="0"
-                  {max}
-                  step="1"
-                  {value}
-                  style:--fill={(value / max) * 100 + "%"}
-                  aria-valuetext={value + " percent"}
-                  disabled={!!busy || fatal}
-                  oninput={(e) => setValue(id, e.currentTarget.valueAsNumber)}
-                  ondblclick={() => setValue(id, 100)}
-                />
-              </label>
-            {/each}
-          </section>
-          <section class="group">
-            <h3>Format</h3>
-            <Segmented
-              items={formats}
-              value={format}
-              label="Format"
-              disabled={!!busy || fatal}
-              onselect={setFormat}
-            />
-          </section>
-          {#if !clip}
-            <section class="group">
-              <h3>Border</h3>
-              {@render borderChoices()}
-            </section>
-          {/if}
-        </div>
         <div class="mob">
           <div class="control">
-            {#if tool === "format"}
+            {#if tool === "film"}
+              {@render sheet()}
+            {:else if tool === "format"}
               <Segmented
                 items={formats}
                 value={format}
@@ -1288,38 +1372,48 @@
                   max={s.max}
                   step="1"
                   {value}
-                  style:--fill={(value / s.max) * 100 + "%"}
-                  aria-valuetext={value + " percent"}
+                  style={track(s)}
+                  aria-valuetext={reading(s.id)}
                   oninput={(e) => setValue(s.id, e.currentTarget.valueAsNumber)}
                   ondblclick={() => setValue(s.id, 100)}
                   disabled={!!busy || fatal}
-                /><output>{value}%</output>
+                /><output>{reading(s.id)}</output>
               </label>
             {/if}
           </div>
-          <Segmented
-            items={clip ? tabs.filter((t) => t.id !== "border") : tabs}
-            value={tool}
-            label="Adjust"
-            onselect={(id) => {
-              tool = id;
-              tap();
-            }}
-          />
+          <div class="tabs">
+            <Segmented
+              items={clip ? tabs.filter((t) => t.id !== "border") : tabs}
+              value={tool}
+              label="Adjust"
+              onselect={(id) => {
+                tool = id;
+                tap();
+              }}
+            />
+          </div>
         </div>
       </div>
       <div class="tools">
         <button
-          class="gray roll"
-          onclick={roll}
+          class="gray roll mob"
+          onclick={loadRoll}
           disabled={!!busy || fatal}
-          aria-keyshortcuts="Space"
+        >
+          New Roll
+        </button>
+        <button
+          class="gray alike mob"
+          onclick={moreLikeThis}
+          disabled={!!busy || fatal || current === undefined}
+          aria-label="More like this"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="8" y="8" width="12" height="12" rx="2.5" />
             <path
-              d="M3 7h3.5c2 0 3.2 1 4.2 2.6l2.6 4.8c1 1.6 2.2 2.6 4.2 2.6H21M3 17h3.5c1.3 0 2.3-.4 3-1.2M14.5 8.2c.8-.8 1.7-1.2 3-1.2H21M18 4l3 3-3 3M18 14l3 3-3 3"
+              d="M16 5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16M14 11.5v5M11.5 14h5"
             />
-          </svg>Next
+          </svg>
         </button>
         <button
           class="gray compare"
