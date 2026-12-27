@@ -1,10 +1,14 @@
 # Infinite Film
 
-The site opens on a scrolling landing page at `/`: a filmed video hero, a before/after that develops as you scroll, one real photo per film family, a grain close-up, filmed videos, the crop formats and a closing call to action. Start filming, or dropping or pasting a file anywhere, opens the editor at `/app`. The editor code loads only then (and is prefetched after a few seconds). The landing media lives in `public/showcase/`. Every "after" image and video was developed by this app. The originals are from Unsplash and Pexels, used under their free licences.
+The site opens on a landing page at `/`: one photo split between the original and three film looks, a grain close-up with a video that plays on request, the borders, and what happens to your files. The build renders it into `index.html` (`prerender.ts`), so it reads without scripts. The three looks were developed by this app from their seeds (1168, 1770, 3695). The originals are from Unsplash and Pexels, used under their free licences.
+
+Open editor goes to `/app`, which has its own page (`app.html`) and starts empty, ready for a photo or a video. `/app?sample=<seed>` opens the sample photo in that look. Dropping or pasting a file anywhere works too.
+
+The looks need WebGL 2. The editor tries a worker first, then the page itself. Without WebGL 2 it says so and offers another try, another file or the way back. The renderer reports why something failed (`decode`, `render`), and the editor turns that into words and the next step.
 
 In the editor, the photo works like a card. Swipe left (or up) for the next film, right to like it (it is kept on screen and added to Saved), and down to go back. Buttons and the ← → keys do the same. Double-tap, pinch, double-click or the 100% button opens a full-resolution view rendered exactly like Save. Drag to look around, and double-tap, Fit or Esc to return. Looks never change on their own.
 
-On tablets and desktops (760 px and wider) every control sits in a panel beside the photo, with New film, Before, the heart and Save always visible. Phones keep the controls under the photo, within thumb reach. Tap the print, swipe left or press → for a new film. Swipe right, press ← or ⌘/Ctrl+Z, or choose Previous look to go back. Hold Before to see the original. The chips above the toolbar switch the slider between Strength, Grain and Damage (dust, scratches, leaks and burns, 0–200%). Double-click a slider to reset it. Format crops to 4:5 or 1:1 for feeds, 9:16 for Stories or 2.39:1 Cinema. S saves, L saves the look.
+On tablets and desktops (760 px and wider) every control sits in a panel beside the photo, with New film, Before, the heart and Save always visible. Phones keep the controls under the photo, within thumb reach. Tap the print, swipe left or press → for a new film. Swipe right, press ← or ⌘/Ctrl+Z, or choose Previous look to go back. Hold Before to see the original. Film, Adjust and Border group the controls. On an iPad held upright the panel folds away. Double-click a slider to reset it. Format crops to 4:5 or 1:1 for feeds, 9:16 for Stories or 2.39:1 Cinema. S saves, L saves the look.
 
 On phones, Save and Export open the share sheet. Exports keep the original file name, and JPEG exports keep the camera's EXIF data (orientation reset, thumbnail removed).
 
