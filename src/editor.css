@@ -11,7 +11,9 @@
   --gray: rgb(120 120 128 / 0.16);
   --gray2: rgb(120 120 128 / 0.12);
   --thumb: #fff;
-  --blue: #007aff;
+  --accent: #985800;
+  --fill: #f5b55f;
+  --on-fill: #20170d;
   --green: #34c759;
   --red: #ff3b30;
   --pink: #ff2d55;
@@ -27,7 +29,8 @@
     --gray: rgb(120 120 128 / 0.32);
     --gray2: rgb(120 120 128 / 0.24);
     --thumb: #636366;
-    --blue: #0a84ff;
+    --accent: #f5bb69;
+    --fill: #f5b55f;
     --green: #30d158;
     --red: #ff453a;
     --pink: #ff375f;
@@ -107,13 +110,13 @@ html:has(.editor) body {
   white-space: nowrap;
 }
 .editor .filled {
-  background: var(--blue);
-  color: #fff;
+  background: var(--fill);
+  color: var(--on-fill);
   font-weight: 600;
 }
 .editor .tinted {
-  background: color-mix(in srgb, var(--blue) 15%, transparent);
-  color: var(--blue);
+  background: color-mix(in srgb, var(--fill) 26%, transparent);
+  color: var(--accent);
   font-weight: 600;
 }
 .editor .gray {
@@ -123,7 +126,7 @@ html:has(.editor) body {
 .editor .plain {
   min-width: 44px;
   min-height: 44px;
-  color: var(--blue);
+  color: var(--accent);
 }
 .strong {
   font-weight: 600;
@@ -174,6 +177,7 @@ html:has(.editor) body {
   display: flex;
 }
 .bar-button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -181,7 +185,7 @@ html:has(.editor) body {
   min-width: 44px;
   min-height: 44px;
   padding: 0 8px;
-  color: var(--blue);
+  color: var(--accent);
   font-size: 17px;
 }
 .bar-button.round {
@@ -202,16 +206,40 @@ html:has(.editor) body {
   flex-direction: column;
 }
 .hero {
-  padding: 24px 20px 0;
+  margin: auto;
+  padding: 24px 20px;
+  max-width: 460px;
   text-align: center;
 }
 .hero h2 {
-  margin-bottom: 16px;
-  font-size: 28px;
+  font-size: clamp(28px, 4vw, 34px);
   font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.editor .hero p {
+  margin: 12px 0 28px;
+  color: var(--label2);
+  text-wrap: balance;
+}
+.hero .plain {
+  display: inline-grid;
+  place-items: center;
+  margin-top: 12px;
+  padding: 0 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+/* The canvas stays mounted while there is no picture, out of the way. */
+.stage.empty {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
 }
 .start {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
 }
@@ -258,7 +286,7 @@ html:has(.editor) body {
   position: fixed;
   inset: 10px;
   z-index: 20;
-  border: 3px solid var(--blue);
+  border: 3px solid var(--accent);
   border-radius: 20px;
   pointer-events: none;
 }
@@ -310,7 +338,7 @@ html:has(.editor) body {
   min-height: 44px;
   padding: 0 18px;
   border-radius: 22px;
-  color: var(--blue);
+  color: var(--accent);
   font-weight: 600;
 }
 .zoom-label {
@@ -368,8 +396,8 @@ html:has(.editor) body {
   padding: 8px 16px;
 }
 .start button {
-  flex: 1;
-  padding: 0 8px;
+  flex: 1 1 180px;
+  min-height: 50px;
 }
 .about h2 {
   font-size: 22px;
@@ -403,8 +431,33 @@ html:has(.editor) body {
 }
 .control {
   display: grid;
-  align-items: center;
-  min-height: 72px;
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.dials {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.dials button {
+  display: grid;
+  gap: 1px;
+  justify-items: center;
+  align-content: center;
+  min-height: 52px;
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--label2);
+}
+.editor .dials output {
+  font-size: 16px;
+  text-align: center;
+  color: inherit;
+}
+.dials button[aria-checked="true"] {
+  color: var(--accent);
+  font-weight: 600;
 }
 .card {
   padding: 0 16px;
@@ -444,7 +497,7 @@ html:has(.editor) body {
   background: linear-gradient(
     90deg,
     rgb(120 120 128 / 0.24) var(--a),
-    var(--blue) var(--a) var(--b),
+    var(--accent) var(--a) var(--b),
     rgb(120 120 128 / 0.24) var(--b)
   );
 }
@@ -458,7 +511,7 @@ html:has(.editor) body {
     0 4px 10px rgb(0 0 0 / 0.16);
 }
 .editor input[type="range"]::-moz-range-progress {
-  background: var(--blue);
+  background: var(--accent);
 }
 .editor input[type="range"]::-moz-range-thumb {
   width: 28px;
@@ -562,7 +615,7 @@ html:has(.editor) body {
   inset: 0;
   border-radius: 8px;
   box-shadow:
-    inset 0 0 0 3px var(--blue),
+    inset 0 0 0 3px var(--accent),
     inset 0 0 0 4.5px #fff;
 }
 .print svg {
@@ -601,9 +654,9 @@ html:has(.editor) body {
   white-space: nowrap;
 }
 .film-choices button[aria-checked="true"] {
-  color: var(--blue);
+  color: var(--accent);
   font-weight: 600;
-  box-shadow: inset 0 0 0 2px var(--blue);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .film-choices button:active:not(:disabled) {
   transform: scale(0.97);
@@ -670,9 +723,9 @@ html:has(.editor) body {
   border-radius: 3px;
 }
 .shape-choices button[aria-checked="true"] {
-  color: var(--blue);
+  color: var(--accent);
   font-weight: 600;
-  box-shadow: inset 0 0 0 2px var(--blue);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .hint {
   padding: 0 16px;
@@ -683,11 +736,16 @@ html:has(.editor) body {
 .editor .bar-button.open-cta {
   padding: 0 14px;
   border-radius: 999px;
-  background: var(--blue);
-  color: #fff;
+  background: var(--fill);
+  color: var(--on-fill);
   font-size: 15px;
   font-weight: 600;
-  min-height: 34px;
+  min-height: 36px;
+}
+.editor .bar-button.open-cta::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 .editor .bar-button.open-cta .icon {
   width: 18px;
@@ -710,6 +768,9 @@ html:has(.editor) body {
 .save {
   flex: 1;
 }
+.editor .fold {
+  display: none;
+}
 .editor .compare.holding {
   background: var(--label);
   color: var(--bg);
@@ -723,15 +784,60 @@ html:has(.editor) body {
   animation: pop 360ms ease-out;
 }
 
-/* Phones: a stack within thumb reach under the photo. */
+/* Phones: the photo gets the height it needs, the controls the rest. */
 @media (max-width: 559px) {
-  .editor {
-    grid-template-rows: auto minmax(0, 1fr) auto;
+  .editor:has(.panel) {
+    display: flex;
+    flex-direction: column;
   }
-  .about {
-    text-align: center;
+  .editor:has(.panel) .studio {
+    /* The photo fills 93% of the width and 91% of the height of its stage. */
+    flex: 0 1 calc(100vw * 1.022 * var(--tall));
   }
-  /* The sheet becomes a strip under the thumb. */
+  .panel {
+    flex: 1 0 auto;
+  }
+  .content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 2px 16px 0;
+  }
+  .about > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
+  }
+  .about h2 {
+    font-size: 17px;
+  }
+  .kind {
+    color: var(--label2);
+  }
+  .about .text,
+  .about .facts {
+    display: none;
+  }
+  .editor .mob:not(button) {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .control {
+    flex: 1 1 104px;
+    margin: 0 -16px;
+    padding: 0 16px;
+    container-type: size;
+    scrollbar-width: none;
+  }
+  .control .group h3 {
+    padding-left: 0;
+  }
+  /* One row of prints under the thumb; more rows where the photo leaves room. */
   .sheet-strip {
     grid: auto / auto-flow 84px;
     margin: 0 -16px;
@@ -740,26 +846,27 @@ html:has(.editor) body {
     overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
-  .tabs {
-    margin: 0 -16px;
-    padding: 0 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
+  .control > .card {
+    display: none;
   }
-  .tabs .segmented {
-    width: calc(var(--n) * 74px);
+  /* Room for every slider at once: no need to pick one first. */
+  @container (min-height: 240px) {
+    .control > .card {
+      display: block;
+    }
+    .control > :is(.dials, .inline) {
+      display: none;
+    }
   }
-  .mob {
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr);
+  @container (min-height: 190px) {
+    .sheet-strip {
+      grid: auto / repeat(auto-fill, minmax(96px, 1fr));
+      margin: 0;
+      padding: 0 0 8px;
+      overflow: visible;
+    }
   }
   .trailing .label {
-    display: none;
-  }
-  .about .facts {
-    display: none;
-  }
-  .loaded .about .text {
     display: none;
   }
 }
@@ -862,6 +969,28 @@ html:has(.editor) body {
   }
   .toast {
     left: 50%;
+  }
+}
+@media (min-width: 560px) and (orientation: portrait) {
+  .editor .fold {
+    display: inline-flex;
+  }
+  .tools {
+    grid-template-columns: 50px auto 50px minmax(0, 1fr);
+  }
+  /* Folded: the photo takes the screen, the name and Save stay at hand. */
+  .panel.folded {
+    grid-template: auto / minmax(0, 1fr) minmax(0, 1.2fr);
+    align-items: center;
+  }
+  .folded .desk,
+  .folded .text,
+  .folded .facts {
+    display: none;
+  }
+  .folded .tools {
+    grid-area: 1 / 2;
+    padding: 0;
   }
 }
 /* Phones on their side: little height, so only the essentials. */
@@ -1012,7 +1141,7 @@ dialog.crop-editor {
   background: var(--gray);
 }
 .use .icon {
-  color: var(--blue);
+  color: var(--accent);
 }
 .names {
   display: grid;
@@ -1101,7 +1230,7 @@ dialog.crop-editor {
 
 /* Crop: always dark, like Photos. It opens outside .editor. */
 dialog.crop-editor {
-  --blue: #0a84ff;
+  --accent: #f5bb69;
   width: min(94vw, 760px);
   max-width: none;
   border-radius: 16px;
@@ -1120,7 +1249,7 @@ dialog.crop-editor {
 .crop-editor .plain {
   min-width: 44px;
   min-height: 44px;
-  color: var(--blue);
+  color: var(--accent);
 }
 .crop-editor footer {
   display: grid;

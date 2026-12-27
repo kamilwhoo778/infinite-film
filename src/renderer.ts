@@ -17,6 +17,11 @@ import { vertex, surface } from "./shaders";
 import { cropRect } from "./crop";
 import { readExif, withExif } from "./exif";
 
+/** Why something failed, so the editor can say what to do about it. */
+export type Reason = "decode" | "size" | "render";
+const because = (reason: Reason, cause?: unknown) =>
+  Object.assign(Error(reason, { cause }), { reason });
+
 export function createRenderer(
   post: (data: unknown, options?: StructuredSerializeOptions) => void,
 ) {
@@ -418,6 +423,8 @@ void main(){
   }
 
   const receive = async ({ data: d }: MessageEvent) => {
+    // Without a context there is nothing to draw on. The editor already knows.
+    if (!renderer && d.type !== "init") return;
     try {
       switch (d.type) {
         case "init": {
@@ -428,7 +435,7 @@ void main(){
             preserveDrawingBuffer: typeof document !== "undefined",
           });
           if (!context) {
-            post({ type: "fatal" });
+            post({ type: "fatal", unsupported: true });
             return;
           }
           renderer = new WebGLRenderer({
@@ -495,7 +502,9 @@ void main(){
             const file: File | undefined = d.file;
             const image: ImageBitmap = d.bitmap
               ? d.bitmap
-              : await decodePhoto(file!);
+              : await decodePhoto(file!).catch((e) => {
+                  throw because("decode", e);
+                });
             if (disposed) {
               image.close();
               return;
@@ -505,15 +514,23 @@ void main(){
               data = readExif(
                 await file.arrayBuffer().catch(() => new ArrayBuffer(0)),
               );
-            master?.close();
+            const before = { master, point, exif, isVideo };
             master = image;
             point = { x: 0.5, y: 0.5 };
             exif = data;
             isVideo = !!d.bitmap;
-            await develop_(
-              typeof d.seed === "number" ? d.seed : undefined,
-              true,
-            );
+            try {
+              await develop_(
+                typeof d.seed === "number" ? d.seed : undefined,
+                true,
+              );
+            } catch (e) {
+              // The picture that was open stays open.
+              image.close();
+              ({ master, point, exif, isVideo } = before);
+              throw because("render", e);
+            }
+            before.master?.close();
           } finally {
             locked = false;
             request();
@@ -658,7 +675,12 @@ void main(){
           await save();
       }
     } catch (e) {
-      post({ type: "error", action: d.type, reason: String(e) });
+      post({
+        type: "error",
+        action: d.type,
+        reason: (e as { reason?: Reason }).reason ?? "render",
+        detail: String(e),
+      });
     }
   };
 

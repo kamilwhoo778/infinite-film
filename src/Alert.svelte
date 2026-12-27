@@ -3,12 +3,13 @@
   let {
     title,
     message,
-    action = "OK",
+    actions,
     onclose,
   }: {
     title: string;
     message: string;
-    action?: string;
+    /** The first one is the suggestion. Each closes the alert before it runs. */
+    actions: { label: string; run?: () => void }[];
     onclose: () => void;
   } = $props();
   let dialog: HTMLDialogElement;
@@ -33,5 +34,17 @@
 >
   <h2 id="alert-title">{title}</h2>
   <p id="alert-text">{message}</p>
-  <button class="filled" onclick={onclose}>{action}</button>
+  <div class="stack">
+    {#each actions as { label, run }, i (label)}
+      <button
+        class={i ? "tinted" : "filled"}
+        onclick={() => {
+          onclose();
+          run?.();
+        }}
+      >
+        {label}
+      </button>
+    {/each}
+  </div>
 </dialog>

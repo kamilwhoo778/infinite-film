@@ -59,9 +59,9 @@ const I: readonly [Vec3, Vec3, Vec3] = [
 export const families: readonly Stock[] = [
   {
     name: "Aster",
-    kind: "Portrait colour",
+    kind: "Portrait color",
     inspired: "Kodak Portra 400",
-    text: "Soft, forgiving colour negative. Warm skin, creamy highlights and gentle, olive greens.",
+    text: "Soft, forgiving color negative. Warm skin, creamy highlights and gentle, olive greens.",
     isos: [160, 400, 800],
     exposure: 0.3,
     mix: [
@@ -89,9 +89,9 @@ export const families: readonly Stock[] = [
   },
   {
     name: "Ruby",
-    kind: "Vivid colour",
+    kind: "Vivid color",
     inspired: "Kodak Ektar 100",
-    text: "The finest-grain colour negative. Punchy reds, deep blues and clean whites.",
+    text: "The finest-grain color negative. Punchy reds, deep blues and clean whites.",
     isos: [100],
     exposure: 0,
     mix: [
@@ -118,9 +118,9 @@ export const families: readonly Stock[] = [
   },
   {
     name: "Amber",
-    kind: "Warm everyday colour",
+    kind: "Warm everyday color",
     inspired: "Kodak Gold 200",
-    text: "Summer-holiday colour. Golden light, warm shadows and yellow-green leaves.",
+    text: "Summer-holiday color. Golden light, warm shadows and yellow-green leaves.",
     isos: [200, 400],
     exposure: 0.2,
     mix: [
@@ -147,7 +147,7 @@ export const families: readonly Stock[] = [
   },
   {
     name: "Mint",
-    kind: "Pastel colour",
+    kind: "Pastel color",
     inspired: "Fujifilm Pro 400H",
     text: "Airy and cool. Mint greens, cyan shadows and soft, pastel skin.",
     isos: [400],
@@ -177,9 +177,9 @@ export const families: readonly Stock[] = [
   },
   {
     name: "Verde",
-    kind: "Everyday colour",
+    kind: "Everyday color",
     inspired: "Fujifilm Superia 400",
-    text: "Crisp consumer colour. Rich greens, cool shadows and a touch of magenta.",
+    text: "Crisp consumer color. Rich greens, cool shadows and a touch of magenta.",
     isos: [200, 400, 800],
     exposure: 0.05,
     mix: [
@@ -297,7 +297,7 @@ export const families: readonly Stock[] = [
     name: "Prism",
     kind: "Vivid slide",
     inspired: "Fujifilm Velvia 50",
-    text: "Landscape slide film. Electric blues and greens, inky shadows and maximum colour.",
+    text: "Landscape slide film. Electric blues and greens, inky shadows and maximum color.",
     isos: [50],
     exposure: -0.1,
     mix: [
@@ -465,7 +465,7 @@ export const families: readonly Stock[] = [
     name: "Attic",
     kind: "Expired film",
     inspired: "Kodak Gold, 20 years expired",
-    text: "Found in a drawer. Fogged shadows, magenta drift and colours that shifted with time.",
+    text: "Found in a drawer. Fogged shadows, magenta drift and colors that shifted with time.",
     isos: [100, 200],
     exposure: 0.25,
     mix: [
@@ -551,7 +551,7 @@ export const families: readonly Stock[] = [
   },
   {
     name: "Violet",
-    kind: "Colour-shift film",
+    kind: "Color-shift film",
     inspired: "LomoChrome Purple",
     text: "Leaves turn violet, skies turn teal and skin stays almost right.",
     isos: [400],
@@ -614,7 +614,7 @@ export const families: readonly Stock[] = [
     name: "Delta",
     kind: "Dye transfer print",
     inspired: "1970s dye transfer prints",
-    text: "Ordinary things in colours thick as paint. Dense reds, clean whites and hardly any grain.",
+    text: "Ordinary things in colors thick as paint. Dense reds, clean whites and hardly any grain.",
     isos: [100],
     exposure: 0.12,
     mix: [
@@ -643,7 +643,7 @@ export const families: readonly Stock[] = [
     name: "Siesta",
     kind: "Slide in hard sun",
     inspired: "Slide film exposed for the highlights",
-    text: "Tropical noon. Colour burns in the light and everything else falls into black.",
+    text: "Tropical noon. Color burns in the light and everything else falls into black.",
     isos: [64],
     exposure: -0.75,
     mix: [
@@ -674,7 +674,7 @@ export const families: readonly Stock[] = [
     name: "Taxi",
     kind: "Out-of-date slide",
     inspired: "1950s slide film past its date",
-    text: "A rainy window in the fifties. Muted, painterly colour with one red that will not fade.",
+    text: "A rainy window in the fifties. Muted, painterly color with one red that will not fade.",
     isos: [25],
     exposure: -0.1,
     mix: [
@@ -732,7 +732,7 @@ export const families: readonly Stock[] = [
     name: "Feather",
     kind: "Overexposed 6\u00d76",
     inspired: "Colour negative, two stops over",
-    text: "Everyday things flooded with light. Pale blue air, soft edges and colour like breath.",
+    text: "Everyday things flooded with light. Pale blue air, soft edges and color like breath.",
     isos: [160],
     exposure: 0.85,
     mix: [

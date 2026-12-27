@@ -30,23 +30,30 @@
   import Saved from "./Saved.svelte";
   import { isSaved, toggle } from "./favorites.svelte";
   import type { Favorite } from "./favorites";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import type { Reason } from "./renderer";
   import { fly, fade } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
-  let canvas: HTMLCanvasElement, picker: HTMLInputElement;
+  let canvas = $state.raw<HTMLCanvasElement>()!,
+    picker: HTMLInputElement;
   let worker: Worker | Bridge | undefined;
   let stock = $state(""),
     amount = $state(100),
     frameEnabled = $state(false),
     busy = $state(""),
-    problem = $state<{ title: string; message: string }>(),
+    problem = $state<{
+      title: string;
+      message: string;
+      actions: { label: string; run?: () => void }[];
+    }>(),
     dragging = $state(false),
-    fatal = $state(false),
+    /** Set when there are no graphics to draw with, and why. */
+    fatal = $state<"" | "unsupported" | "stopped">(""),
     current = $state<number>();
   let { initial, onhome }: { initial?: File; onhome?: () => void } = $props();
   /** A file waiting for the worker: the one picked on the landing page, if any. */
   // svelte-ignore state_referenced_locally
-  let pending: File | undefined = initial;
+  let pending = $state.raw<File | undefined>(initial);
   let about = $state<{
     kind: string;
     inspired: string;
@@ -78,9 +85,11 @@
   let clipFile: File | undefined;
   let cancelExport: (() => void) | undefined;
   /** Which adjustment the toolbar slider controls. */
-  let tool = $state<Tool>("film");
-  /** What the inspector shows beside the photo. */
-  let pane = $state<"film" | "adjust" | "frame">("film");
+  let tool = $state<Slider["id"]>("strength");
+  /** What the controls show. */
+  let pane = $state<"film" | "adjust" | "border">("film");
+  /** iPad held upright: the controls folded away under the photo. */
+  let folded = $state(false);
   let grain = $state(100),
     damage = $state(100),
     exposure = $state(100),
@@ -97,7 +106,7 @@
     undoing = false;
   let canUndo = $state(false);
   /** A saved look waiting for the next photo. */
-  let queued: Favorite | undefined;
+  let queued: Pick<Favorite, "seed"> | undefined;
   const hearted = $derived(isSaved(current));
   const sliders = [
     { id: "strength", label: "Strength", max: 100 },
@@ -107,11 +116,9 @@
     { id: "damage", label: "Damage", max: 200 },
   ] as const;
   type Slider = (typeof sliders)[number];
-  type Tool = "film" | "format" | "border" | Slider["id"];
-  const tabs = [
+  const panes = [
     { id: "film", label: "Film" },
-    ...sliders,
-    { id: "format", label: "Format" },
+    { id: "adjust", label: "Adjust" },
     { id: "border", label: "Border" },
   ] as const;
   const valueOf = (id: Slider["id"]) =>
@@ -154,7 +161,7 @@
   function loadRoll() {
     if (busy || fatal) return;
     if (!stock) {
-      picker.click();
+      browse();
       return;
     }
     const seeds = newRoll();
@@ -173,10 +180,22 @@
     else if (i >= 0) pick(roll[i]);
     else undo();
   }
+  function leave(e: MouseEvent) {
+    if (!onhome) return;
+    e.preventDefault();
+    onhome();
+  }
   let sample = $state(false),
     loadingSample = false;
+  /** The look the visitor was comparing on the landing page, if any. */
+  const asked = new URLSearchParams(location.search).get("sample");
   async function trySample() {
     if (busy || fatal) return;
+    if (Number(asked)) {
+      // The same picture as on the landing page, so without a border too.
+      queued = { seed: Number(asked) };
+      send("frame", { enabled: false });
+    }
     busy = "Loading…";
     try {
       const response = await fetch("/sample.webp");
@@ -188,7 +207,18 @@
       load(photo, true);
     } catch {
       busy = "";
+      queued = undefined;
+      problem = {
+        title: "The sample didn’t load",
+        message: "Check your connection, or open a photo of your own.",
+        actions: [{ label: "Choose Photo", run: browse }, { label: "Cancel" }],
+      };
     }
+  }
+  /** Opens the file picker for a photo or a video. */
+  function browse() {
+    picker.accept = "image/*,video/*,.heic,.heif";
+    picker.click();
   }
   let negative = $state.raw<{
     width: number;
@@ -198,12 +228,20 @@
   const borders = [
     { id: "clean", label: "None" },
     { id: "35mm", label: "35 mm" },
-    { id: "120", label: "120 film" },
+    { id: "120", label: "120" },
     { id: "instant", label: "Instant" },
   ] as const;
   const borderId = $derived(
     frameEnabled && negative ? negative.frame : "clean",
   );
+  /** Height of the sheet for each unit of width, so a phone gives it no more. */
+  const tall = $derived.by(() => {
+    if (!negative) return 1;
+    const { width, height, frame } = negative;
+    return (
+      1 / paper(width, height, frame, frameEnabled ? 1 : 0).aspect
+    ).toFixed(4);
+  });
   let frameWidth = $state(0),
     frameHeight = $state(0);
   let area: HTMLDivElement;
@@ -274,13 +312,223 @@
     frameWidth = Math.min(w, Math.max(48, size.width * 1.05));
     frameHeight = Math.min(h, Math.max(48, size.height * 1.05));
   }
-  function fail() {
-    fatal = true;
+  function fail(kind: "unsupported" | "stopped" = "stopped") {
+    fatal = kind;
     busy = "";
+    problem = undefined;
+    // The film looks are drawn on the GPU. Without it, show no stale picture.
+    pending ??= photoFile ?? clipFile;
+    stopVideo();
+    worker?.terminate();
+    worker = undefined;
+    stock = "";
+  }
+  /** A canvas belongs to one context for life, so a new start needs a new one. */
+  let canvasKey = $state(0),
+    closed = false;
+  async function restart(file?: File, onPage = false) {
+    if (file) pending = file;
+    worker?.terminate();
+    worker = undefined;
+    fatal = "";
+    busy = "";
+    canvasKey++;
+    await tick();
+    await boot(onPage);
+  }
+  const failureText = (e: Reason, w = 0, h = 0) =>
+    e === "size"
+      ? `${w ? `${w} × ${h} px is` : "It is"} more than this device can hold in memory. Choose a smaller one.`
+      : "The file may be damaged, too large for this device or in a format the browser can’t read. JPEG, HEIC, PNG and WebP work best.";
+  /** A photo that has a size but can't be unpacked is too large; one without is broken. */
+  async function explain(file: File) {
+    const image = new Image(),
+      url = URL.createObjectURL(file);
+    const [w, h] = await new Promise<[number, number]>((done) => {
+      image.onload = () => done([image.naturalWidth, image.naturalHeight]);
+      image.onerror = () => done([0, 0]);
+      image.src = url;
+    });
+    URL.revokeObjectURL(url);
+    const large = w * h > 50e6 || Math.max(w, h) > 16384;
     problem = {
-      title: "Graphics Stopped",
-      message: "Close other tabs that use a lot of graphics, then reload.",
+      title: large ? "This photo is too large" : "Couldn’t open this photo",
+      message: failureText(large ? "size" : "decode", w, h),
+      actions: [{ label: "Choose Another", run: browse }, { label: "Cancel" }],
     };
+  }
+  /** Turns a failed request to the renderer into words and a way out. */
+  function report(action: string, reason: Reason) {
+    const file = opening_;
+    if (action === "load" && loadingSample)
+      problem = {
+        title: "The sample couldn’t be drawn",
+        message: "Your own photos and videos may still open.",
+        actions: [{ label: "Choose Photo", run: browse }, { label: "Cancel" }],
+      };
+    else if (action === "load" && reason === "decode" && file) explain(file);
+    else if (action === "load")
+      problem = {
+        title: "Couldn’t draw this photo",
+        message:
+          "The file opened, but the graphics stopped before the film look was ready.",
+        actions: [
+          { label: "Try Again", run: () => restart(file) },
+          { label: "Choose Another", run: browse },
+        ],
+      };
+    else if (action === "save")
+      problem = {
+        title: "Couldn’t save the photo",
+        message:
+          "There wasn’t enough memory for the full size. Close other tabs and try again, or crop the photo first.",
+        actions: [{ label: "OK" }],
+      };
+    else if (action === "format")
+      problem = {
+        title: "Couldn’t crop the photo",
+        message: "The previous crop is still here. Try the shape again.",
+        actions: [{ label: "OK" }],
+      };
+    // Sliders, resizing and the like repeat on their own; no dialog for those.
+    else console.warn("Renderer:", action, reason);
+  }
+  let tried = false;
+  /** Starts the renderer: in a worker where that works, on the page otherwise. */
+  async function boot(onPage = false) {
+    if (closed) return;
+    try {
+      let target: HTMLCanvasElement | OffscreenCanvas = canvas;
+      if (
+        !onPage &&
+        !apple &&
+        typeof Worker !== "undefined" &&
+        typeof OffscreenCanvas !== "undefined" &&
+        canvas.transferControlToOffscreen
+      ) {
+        try {
+          const test = new OffscreenCanvas(1, 1).getContext("webgl2");
+          if (test) {
+            test.getExtension("WEBGL_lose_context")?.loseContext();
+            worker = new Worker(new URL("./photo.worker.ts", import.meta.url), {
+              type: "module",
+            });
+            target = canvas.transferControlToOffscreen();
+          }
+        } catch {
+          worker?.terminate();
+          worker = undefined;
+        }
+      }
+      if (!worker) {
+        const { localRenderer } = await import("./local");
+        if (closed) return;
+        worker = localRenderer();
+      }
+      const engine = worker,
+        threaded = engine instanceof Worker;
+      // Some browsers have graphics on the page but not in a worker.
+      const giveUp = (kind: "unsupported" | "stopped") =>
+        threaded && !drawn ? restart(opening_, true) : fail(kind);
+      let drawn = false;
+      engine.onerror = () => giveUp("stopped");
+      engine.onmessage = ({ data: d }) => {
+        if (worker !== engine) return;
+        if (d.type === "fatal") {
+          giveUp(d.unsupported ? "unsupported" : "stopped");
+          return;
+        }
+        if (d.type === "slow") {
+          slowGPU = true;
+          resize();
+          return;
+        }
+        if (d.type === "restored") {
+          // The GPU came back after a loss; stay light on this device.
+          try {
+            localStorage.setItem(SLOW_KEY, "1");
+          } catch {
+            /* private mode */
+          }
+          busy = "";
+          printSheet();
+          return;
+        }
+        if (["ready", "download", "error"].includes(d.type)) busy = "";
+        if (d.type === "frameDone") {
+          live?.done();
+          return;
+        }
+        if (d.type === "zoomed") {
+          if (!d.failed) showZoom(d);
+          return;
+        }
+        if (d.type === "print") {
+          if (d.id === sheetId) prints.set(d.seed, d.image);
+          return;
+        }
+        if (d.type === "exported") {
+          const job = waiting.get(d.id);
+          waiting.delete(d.id);
+          if (d.failed) job?.reject(Error("Frame failed"));
+          else job?.resolve(d.image);
+          return;
+        }
+        if (d.type === "ready") {
+          drawn = true;
+          if (d.first) {
+            opening_ = queued = undefined;
+            sourceName = openingName;
+          }
+          if (d.first) {
+            sample = loadingSample;
+            if (clip && !live) live = stream(clip);
+          }
+          if (d.first) past = [];
+          else if (!undoing && current !== undefined && current !== d.seed)
+            past = [...past.slice(-49), current];
+          undoing = false;
+          canUndo = past.length > 0;
+          stock = d.name;
+          about = d.about;
+          code = d.code;
+          current = d.seed;
+          negative = d;
+          // A saved look or a step back may not be on this sheet.
+          const missing = !roll.includes(d.seed);
+          if (missing) roll = [d.seed, ...roll.slice(0, -1)];
+          const size = d.width + "x" + d.height;
+          if (d.first || missing || size !== printed) printSheet();
+          printed = size;
+          frameEnabled = d.frameEnabled;
+          resize();
+          if (zoom) requestZoom();
+        }
+        if (d.type === "error" && d.action === "init") {
+          giveUp("unsupported");
+          return;
+        }
+        if (d.type === "error") report(d.action, d.reason);
+        if (d.type === "download") deliver(d.blob, d.filename);
+      };
+      worker.postMessage(
+        { type: "init", canvas: target },
+        target === canvas ? [] : [target],
+      );
+      resize();
+      if (pending) {
+        const file = pending;
+        pending = undefined;
+        busy = "";
+        load(file, loadingSample);
+      } else if (asked !== null && !tried) {
+        tried = true;
+        trySample();
+      }
+    } catch (e) {
+      console.warn("Renderer didn’t start.", e);
+      fail("unsupported");
+    }
   }
   onMount(() => {
     const observer = new ResizeObserver(resize);
@@ -299,145 +547,15 @@
         power();
       })
       .catch(() => {});
-    let disposed = false;
     const start = requestAnimationFrame(() =>
-      requestAnimationFrame(async () => {
-        if (disposed) return;
-        try {
-          let target: HTMLCanvasElement | OffscreenCanvas = canvas;
-          if (
-            !apple &&
-            typeof Worker !== "undefined" &&
-            typeof OffscreenCanvas !== "undefined" &&
-            canvas.transferControlToOffscreen
-          ) {
-            try {
-              const test = new OffscreenCanvas(1, 1).getContext("webgl2");
-              if (test) {
-                test.getExtension("WEBGL_lose_context")?.loseContext();
-                worker = new Worker(
-                  new URL("./photo.worker.ts", import.meta.url),
-                  { type: "module" },
-                );
-                target = canvas.transferControlToOffscreen();
-              }
-            } catch {
-              worker?.terminate();
-              worker = undefined;
-            }
-          }
-          if (!worker) {
-            const { localRenderer } = await import("./local");
-            if (disposed) return;
-            worker = localRenderer();
-          }
-          worker.onerror = fail;
-          worker.onmessage = ({ data: d }) => {
-            if (d.type === "fatal") {
-              fail();
-              return;
-            }
-            if (d.type === "slow") {
-              slowGPU = true;
-              resize();
-              return;
-            }
-            if (d.type === "restored") {
-              // The GPU came back after a loss; stay light on this device.
-              try {
-                localStorage.setItem(SLOW_KEY, "1");
-              } catch {
-                /* private mode */
-              }
-              busy = "";
-              printSheet();
-              return;
-            }
-            if (["ready", "download", "error"].includes(d.type)) busy = "";
-            if (d.type === "frameDone") {
-              live?.done();
-              return;
-            }
-            if (d.type === "zoomed") {
-              if (!d.failed) showZoom(d);
-              return;
-            }
-            if (d.type === "print") {
-              if (d.id === sheetId) prints.set(d.seed, d.image);
-              return;
-            }
-            if (d.type === "exported") {
-              const job = waiting.get(d.id);
-              waiting.delete(d.id);
-              if (d.failed) job?.reject(Error("Frame failed"));
-              else job?.resolve(d.image);
-              return;
-            }
-            if (d.type === "ready") {
-              if (d.first) {
-                sample = loadingSample;
-                if (clip && !live) live = stream(clip);
-              }
-              if (d.first) past = [];
-              else if (!undoing && current !== undefined && current !== d.seed)
-                past = [...past.slice(-49), current];
-              undoing = false;
-              canUndo = past.length > 0;
-              stock = d.name;
-              about = d.about;
-              code = d.code;
-              current = d.seed;
-              negative = d;
-              // A saved look or a step back may not be on this sheet.
-              const missing = !roll.includes(d.seed);
-              if (missing) roll = [d.seed, ...roll.slice(0, -1)];
-              const size = d.width + "x" + d.height;
-              if (d.first || missing || size !== printed) printSheet();
-              printed = size;
-              frameEnabled = d.frameEnabled;
-              resize();
-              if (zoom) requestZoom();
-            }
-            if (d.type === "error" && d.action === "init") {
-              fail();
-              return;
-            }
-            if (d.type === "error")
-              problem =
-                d.action === "load"
-                  ? {
-                      title: "Couldn’t Open Photo",
-                      message: "Try a JPEG, HEIC, PNG or WebP photo.",
-                    }
-                  : {
-                      title: "Couldn’t Finish",
-                      message: "This photo is too large. Try a smaller one.",
-                    };
-            if (d.type === "download") deliver(d.blob, d.filename);
-          };
-          worker.postMessage(
-            { type: "init", canvas: target },
-            target === canvas ? [] : [target],
-          );
-          resize();
-          observer.observe(area);
-          if (pending) {
-            const file = pending;
-            pending = undefined;
-            busy = "";
-            load(file, loadingSample);
-          } else trySample();
-        } catch {
-          fail();
-        }
-      }),
+      requestAnimationFrame(() => boot().then(() => observer.observe(area))),
     );
     sweep();
     window.addEventListener("deviceorientation", orient);
     motion.addEventListener("change", resize);
     lowPower.addEventListener("change", resize);
     return () => {
-      disposed = true;
+      closed = true;
       cancelAnimationFrame(start);
       observer.disconnect();
       cancelExport?.();
@@ -451,7 +569,8 @@
     };
   });
   /** The user's file name without extension, kept on exports. */
-  let sourceName = "";
+  let sourceName = "",
+    openingName = "";
   /** iPads report a mouse when a trackpad is attached, so ask Safari too. */
   const touchDevice =
     (apple && navigator.maxTouchPoints > 1) ||
@@ -493,9 +612,9 @@
     notify("Saved to Downloads");
   }
   function load(file?: File, demo = false) {
-    if (!file || busy || fatal || document.querySelector("dialog[open]"))
-      return;
-    sourceName = demo
+    if (!file || busy || document.querySelector("dialog[open]")) return;
+    if (!demo && location.search) history.replaceState({}, "", "/app");
+    openingName = demo
       ? ""
       : file.name
           .replace(/\.[^.]+$/, "")
@@ -503,12 +622,22 @@
           .slice(0, 60);
     if (file.type === "image/svg+xml") {
       problem = {
-        title: "Couldn’t Open Photo",
-        message: "Try a JPEG, HEIC, PNG or WebP photo.",
+        title: "SVG drawings don’t work here",
+        message: "Film looks need a photo: JPEG, HEIC, PNG or WebP.",
+        actions: [
+          { label: "Choose Another", run: browse },
+          { label: "Cancel" },
+        ],
       };
       return;
     }
     loadingSample = demo;
+    // Choosing a file is also how you try again after the graphics stopped.
+    if (fatal) {
+      restart(file);
+      return;
+    }
+    opening_ = file;
     busy = "Loading…";
     if (!worker) {
       pending = file;
@@ -520,10 +649,12 @@
     }
     stopVideo();
     photoFile = file;
+    clipFile = undefined;
     point = center();
     send("load", { file, seed: opening() });
-    queued = undefined;
   }
+  /** The file being opened, until it is on screen. */
+  let opening_: File | undefined;
   /** A new picture gets a new roll; its first frame is what you see first. */
   function opening() {
     roll = newRoll();
@@ -543,7 +674,6 @@
       photoFile = undefined;
       point = center();
       stopVideo();
-      if (tool === "border") tool = "film";
       clip = video;
       clipFile = file;
       // Film borders are for prints; videos keep their own edges.
@@ -552,12 +682,16 @@
       worker?.postMessage({ type: "load", bitmap: first, seed: opening() }, [
         first,
       ]);
-      queued = undefined;
     } catch {
       busy = "";
       problem = {
-        title: "Couldn’t Open Video",
-        message: "Try an MP4, MOV or WebM video.",
+        title: "Couldn’t open this video",
+        message:
+          "This browser can’t play the file. MP4, MOV and WebM work best.",
+        actions: [
+          { label: "Choose Another", run: browse },
+          { label: "Cancel" },
+        ],
       };
     }
   }
@@ -645,10 +779,11 @@
       if (!cancelled) {
         console.warn("Export failed.", e);
         problem = {
-          title: "Export Stopped",
+          title: "Export stopped",
           message: left
             ? "Exporting stops when you leave the page. Keep it open and try again."
             : "This video couldn’t be exported. Try a shorter clip.",
+          actions: [{ label: "OK" }],
         };
       }
     } finally {
@@ -951,7 +1086,7 @@
     }
     // No photo yet: apply the look to the next one the user picks.
     queued = favorite;
-    if (!busy) picker.click();
+    if (!busy) browse();
   }
   function heart() {
     if (current === undefined || !stock) return;
@@ -1057,7 +1192,7 @@
     {prints}
     {current}
     saved={isSaved}
-    disabled={!!busy || fatal}
+    disabled={!!busy || !!fatal}
     onpick={pick}
   />
 {/snippet}
@@ -1065,14 +1200,14 @@
   <div class="rolls">
     <button
       class="tinted"
-      disabled={!!busy || fatal || current === undefined}
+      disabled={!!busy || !!fatal || current === undefined}
       onclick={moreLikeThis}
     >
       More Like This
     </button>
     <button
       class="tinted"
-      disabled={!!busy || fatal}
+      disabled={!!busy || !!fatal}
       onclick={loadRoll}
       aria-keyshortcuts="R"
     >
@@ -1097,7 +1232,7 @@
           {value}
           style={track(s)}
           aria-valuetext={reading(id)}
-          disabled={!!busy || fatal}
+          disabled={!!busy || !!fatal}
           oninput={(e) => setValue(id, e.currentTarget.valueAsNumber)}
           ondblclick={() => setValue(id, 100)}
         />
@@ -1106,6 +1241,12 @@
   </section>
 {/snippet}
 {#snippet framing()}
+  {#if !clip}
+    <section class="group">
+      <h3>Border</h3>
+      {@render borderChoices()}
+    </section>
+  {/if}
   <section class="group">
     <h3>Shape</h3>
     <div class="shape-choices" role="radiogroup" aria-label="Shape">
@@ -1116,7 +1257,7 @@
           type="button"
           role="radio"
           aria-checked={f.id === format}
-          disabled={!!busy || fatal}
+          disabled={!!busy || !!fatal}
           onclick={() => setFormat(f.id)}
         >
           <i
@@ -1129,12 +1270,7 @@
       {/each}
     </div>
   </section>
-  {#if !clip}
-    <section class="group">
-      <h3>Border</h3>
-      {@render borderChoices()}
-    </section>
-  {:else}
+  {#if clip}
     <p class="hint">Borders are for photos. Videos keep their own edges.</p>
   {/if}
 {/snippet}
@@ -1153,7 +1289,7 @@
         type="button"
         role="radio"
         aria-checked={border.id === borderId}
-        disabled={!!busy || fatal || !negative}
+        disabled={!!busy || !!fatal || !negative}
         onclick={() => chooseFrame(border.id)}
       >
         <span
@@ -1205,6 +1341,7 @@
   class:loaded={!!stock && !sample}
   class:dragging
   class:exporting={progress !== undefined}
+  style:--tall={tall}
 >
   <input
     type="file"
@@ -1222,10 +1359,9 @@
         <button
           class="bar-button"
           class:open-cta={sample}
-          disabled={fatal || !!busy}
+          disabled={!!fatal || !!busy}
           onclick={() => {
-            picker.accept = "image/*,video/*,.heic,.heif";
-            picker.click();
+            browse();
           }}
           aria-label={sample
             ? "Choose your own photo or video"
@@ -1244,7 +1380,7 @@
       {#if canUndo}
         <button
           class="bar-button round"
-          disabled={!!busy || fatal}
+          disabled={!!busy || !!fatal}
           onclick={undo}
           aria-label="Previous look"
           title="Previous look"
@@ -1256,15 +1392,7 @@
       {/if}
     </div>
     <h1 class="brand">
-      <a
-        href="/"
-        class="home"
-        onclick={(e) => {
-          if (!onhome) return;
-          e.preventDefault();
-          onhome();
-        }}
-      >
+      <a href="/" class="home" onclick={leave}>
         <svg aria-hidden="true" width="30" height="19" viewBox="0 0 42 26">
           <path
             d="M21 13C-3 -21 -3 47 21 13S45 47 21 13"
@@ -1278,54 +1406,75 @@
     <Saved {current} onuse={use} />
   </header>
   <div class="studio">
-    {#if !stock}
+    {#if fatal}
+      <section class="hero" aria-labelledby="intro-title" role="alert">
+        <h2 id="intro-title">
+          {fatal === "unsupported"
+            ? "This browser can’t draw film looks"
+            : "The graphics stopped"}
+        </h2>
+        <p>
+          {fatal === "unsupported"
+            ? "They need WebGL 2. Turn on graphics acceleration in the browser settings, or open this page in another browser."
+            : "The device ran out of graphics memory. Close other tabs that use a lot of it, then try again."}
+        </p>
+        <div class="start">
+          <button class="filled" onclick={() => restart()}>
+            {pending ? "Try Again With This File" : "Try Again"}
+          </button>
+          <button class="tinted" onclick={browse}>Choose Another File</button>
+        </div>
+        <a class="plain" href="/" onclick={leave}>Back to Start</a>
+      </section>
+    {:else if !stock}
       <section class="hero" aria-labelledby="intro-title">
-        <h2 id="intro-title">A new film, every tap</h2>
+        <h2 id="intro-title">Open a photo or a video</h2>
+        <p>It’s developed right here on your device. Nothing is uploaded.</p>
         <div class="start">
           <button
             class="filled"
             onclick={() => choose("photo")}
-            disabled={fatal || !!busy}
+            disabled={!!busy}
           >
             {dragging ? "Drop Here" : "Choose Photo"}
           </button>
           <button
             class="tinted"
             onclick={() => choose("video")}
-            disabled={fatal || !!busy}
+            disabled={!!busy}
           >
             Choose Video
           </button>
         </div>
+        <button class="plain" onclick={trySample} disabled={!!busy}>
+          Try a Sample
+        </button>
       </section>
     {/if}
-    <div class="stage" bind:this={area}>
-      <canvas
-        bind:this={canvas}
-        aria-hidden="true"
-        style={cardStyle}
-        class:dragging-card={drag !== undefined}
-      ></canvas>
-      <button
-        class="target"
-        aria-label={stock
-          ? "Photo. Swipe left for the next film, right for the one before. Double-tap to zoom."
-          : "Choose a photo"}
-        disabled={fatal || !!busy}
-        style:width={stock ? frameWidth + "px" : "100%"}
-        style:height={stock ? frameHeight + "px" : "100%"}
-        onclick={() => {
-          if (!stock) picker.click();
-        }}
-        ondblclick={(e) => {
-          if (stock) zoomAt(e.clientX, e.clientY);
-        }}
-        onpointerdown={cardDown}
-        onpointermove={cardMove}
-        onpointerup={cardUp}
-        onpointercancel={cardCancel}
-        onpointerleave={() => send("tilt", { x: 0, y: 0 })}
-      ></button>
+    <div class="stage" class:empty={!stock} bind:this={area}>
+      {#key canvasKey}
+        <canvas
+          bind:this={canvas}
+          aria-hidden="true"
+          style={cardStyle}
+          class:dragging-card={drag !== undefined}
+        ></canvas>
+      {/key}
+      {#if stock}
+        <button
+          class="target"
+          aria-label="Photo. Swipe left for the next film, right for the one before. Double-tap to zoom."
+          disabled={!!fatal || !!busy}
+          style:width="{frameWidth}px"
+          style:height="{frameHeight}px"
+          ondblclick={(e) => zoomAt(e.clientX, e.clientY)}
+          onpointerdown={cardDown}
+          onpointermove={cardMove}
+          onpointerup={cardUp}
+          onpointercancel={cardCancel}
+          onpointerleave={() => send("tilt", { x: 0, y: 0 })}
+        ></button>
+      {/if}
       {#if stock && !clip && !zoom}
         <button
           class="zoom-btn"
@@ -1371,17 +1520,18 @@
     </div>
   </div>
   {#if stock}
-    <aside class="panel" in:fade={{ duration: ms(300) }}>
+    <aside
+      class="panel"
+      class:folded
+      aria-label="Controls"
+      in:fade={{ duration: ms(300) }}
+    >
       <div class="content">
         <div class="desk">
           <Segmented
-            items={[
-              { id: "film", label: "Films" },
-              { id: "adjust", label: "Adjust" },
-              { id: "frame", label: "Frame" },
-            ]}
+            items={panes}
             value={pane}
-            label="Inspector"
+            label="Controls"
             onselect={(id) => (pane = id)}
           />
           {#if pane === "film"}
@@ -1408,22 +1558,37 @@
           </section>
         {/if}
         <div class="mob">
+          <Segmented
+            items={panes}
+            value={pane}
+            label="Controls"
+            onselect={(id) => {
+              pane = id;
+              tap();
+            }}
+          />
           <div class="control">
-            {#if tool === "film"}
+            {#if pane === "film"}
               {@render sheet()}
-            {:else if tool === "format"}
-              <Segmented
-                items={formats}
-                value={format}
-                label="Format"
-                disabled={!!busy || fatal}
-                onselect={setFormat}
-              />
-            {:else if tool === "border" && !clip}
-              {@render borderChoices()}
-            {:else}
+            {:else if pane === "adjust"}
               {@const s = sliders.find((s) => s.id === tool) ?? sliders[0]}
               {@const value = valueOf(s.id)}
+              <div class="dials" role="radiogroup" aria-label="Adjustment">
+                {#each sliders as { id, label } (id)}
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={id === tool}
+                    onclick={() => {
+                      tool = id;
+                      tap();
+                    }}
+                  >
+                    <output>{reading(id)}</output>{label}
+                  </button>
+                {/each}
+              </div>
+              {@render adjustments()}
               <label class="slider inline">
                 <input
                   type="range"
@@ -1436,36 +1601,38 @@
                   aria-valuetext={reading(s.id)}
                   oninput={(e) => setValue(s.id, e.currentTarget.valueAsNumber)}
                   ondblclick={() => setValue(s.id, 100)}
-                  disabled={!!busy || fatal}
-                /><output>{reading(s.id)}</output>
+                  disabled={!!busy || !!fatal}
+                />
               </label>
+            {:else}
+              {@render framing()}
             {/if}
-          </div>
-          <div class="tabs">
-            <Segmented
-              items={clip ? tabs.filter((t) => t.id !== "border") : tabs}
-              value={tool}
-              label="Adjust"
-              onselect={(id) => {
-                tool = id;
-                tap();
-              }}
-            />
           </div>
         </div>
       </div>
       <div class="tools">
         <button
+          class="gray fold"
+          aria-expanded={!folded}
+          aria-label={folded ? "Show controls" : "Hide controls"}
+          title={folded ? "Show controls" : "Hide controls"}
+          onclick={() => (folded = !folded)}
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d={folded ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
+          </svg>
+        </button>
+        <button
           class="gray roll mob"
           onclick={loadRoll}
-          disabled={!!busy || fatal}
+          disabled={!!busy || !!fatal}
         >
           New Roll
         </button>
         <button
           class="gray alike mob"
           onclick={moreLikeThis}
-          disabled={!!busy || fatal || current === undefined}
+          disabled={!!busy || !!fatal || current === undefined}
           aria-label="More like this"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -1480,7 +1647,7 @@
           class:holding={comparing}
           aria-label="Hold to see the original"
           title="Hold to see the original"
-          disabled={!!busy || fatal}
+          disabled={!!busy || !!fatal}
           onpointerdown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             compare(true);
@@ -1511,7 +1678,7 @@
           aria-label={hearted ? "Remove from saved looks" : "Save this look"}
           title={hearted ? "Remove from saved looks" : "Save this look"}
           aria-keyshortcuts="L"
-          disabled={!!busy || fatal || current === undefined}
+          disabled={!!busy || !!fatal || current === undefined}
           onclick={heart}
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -1522,7 +1689,7 @@
         </button>
         <button
           class="filled save"
-          disabled={!!busy || fatal || (!!clip && !recordable && !encodable)}
+          disabled={!!busy || !!fatal || (!!clip && !recordable && !encodable)}
           onclick={save}
           aria-keyshortcuts="S"
         >
@@ -1539,11 +1706,8 @@
     <Alert
       title={problem.title}
       message={problem.message}
-      action={fatal ? "Reload" : "OK"}
-      onclose={() => {
-        problem = undefined;
-        if (fatal) location.reload();
-      }}
+      actions={problem.actions}
+      onclose={() => (problem = undefined)}
     />
   {/if}
   {#if progress !== undefined || ready}

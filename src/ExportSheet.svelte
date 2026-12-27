@@ -121,7 +121,7 @@
         cy="30"
         r={R}
         fill="none"
-        stroke="var(--blue)"
+        stroke="var(--accent)"
         stroke-width="5"
         stroke-linecap="round"
         stroke-dasharray={C}
