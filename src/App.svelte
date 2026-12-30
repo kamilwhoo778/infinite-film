@@ -27,6 +27,7 @@
     unload,
   } from "./video";
   import { aspectOf, formats, type Format } from "./crop";
+  import { baseName, videoName, withSource } from "./names";
   import Saved from "./Saved.svelte";
   import { isSaved, toggle } from "./favorites.svelte";
   import type { Favorite } from "./favorites";
@@ -586,7 +587,7 @@
    * longer than that, asks for one first.
    */
   async function deliver(blob: Blob, name: string) {
-    const filename = sourceName ? sourceName + "_" + name : name;
+    const filename = withSource(sourceName, name);
     const file = new File([blob], filename, { type: blob.type });
     if (touchDevice && clip) ready = file;
     else await hand(file);
@@ -614,12 +615,7 @@
   function load(file?: File, demo = false) {
     if (!file || busy || document.querySelector("dialog[open]")) return;
     if (!demo && location.search) history.replaceState({}, "", "/app");
-    openingName = demo
-      ? ""
-      : file.name
-          .replace(/\.[^.]+$/, "")
-          .replace(/[^\p{L}\p{N}_-]+/gu, "-")
-          .slice(0, 60);
+    openingName = demo ? "" : baseName(file.name);
     if (file.type === "image/svg+xml") {
       problem = {
         title: "SVG drawings don’t work here",
@@ -767,14 +763,7 @@
         );
       }
       if (result && !cancelled)
-        await deliver(
-          result.blob,
-          stock.toLowerCase().replace(/\s+/g, "-") +
-            "_" +
-            code +
-            "." +
-            result.extension,
-        );
+        await deliver(result.blob, videoName(stock, code, result.extension));
     } catch (e) {
       if (!cancelled) {
         console.warn("Export failed.", e);
