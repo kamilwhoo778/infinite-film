@@ -65,6 +65,31 @@ describe("favorites", () => {
     expect(merge(many, [])).toHaveLength(LIMIT);
   });
 
+  it("keeps every setting through storage", () => {
+    const full: Favorite = {
+      seed: 1168,
+      name: "Amber 400",
+      opacity: 80,
+      frame: true,
+      border: "35mm",
+      grain: 150,
+      damage: 0,
+      exposure: 125,
+      warmth: 60,
+      format: "4:5",
+      created: "2026-12-30T12:00:00.000Z",
+    };
+    const stored = JSON.parse(JSON.stringify([full]));
+    expect(clean(stored)).toEqual([full]);
+    for (const format of ["original", "4:5", "1:1", "9:16", "cinema"])
+      expect(clean([{ ...full, format }])[0].format).toBe(format);
+    expect(clean([{ ...full, format: "2:1", border: "polaroid" }])[0]).toEqual({
+      ...full,
+      format: undefined,
+      border: undefined,
+    });
+  });
+
   it("replays the same recipe from a saved seed", () => {
     const seed = 0xdeadbeef;
     expect(develop(seed)).toEqual(develop(seed));

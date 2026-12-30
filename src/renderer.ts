@@ -16,6 +16,7 @@ import { describe, develop, type Look } from "./engine";
 import { vertex, surface } from "./shaders";
 import { cropRect } from "./crop";
 import { readExif, withExif } from "./exif";
+import { photoName } from "./names";
 
 /** Why something failed, so the editor can say what to do about it. */
 export type Reason = "decode" | "size" | "render";
@@ -361,8 +362,7 @@ void main(){
     motion = "save";
     start = performance.now();
     request();
-    const filename =
-      look.name.toLowerCase() + "-" + look.iso + "_" + look.code + ".jpg";
+    const filename = photoName(look);
     try {
       let blob = await film.save(renderer, amount, flat ? 1024 : 1536);
       if (exif)
