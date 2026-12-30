@@ -112,13 +112,10 @@
   let nav = $state(false);
   let page: HTMLDivElement;
   /*
-   * One swipe, wheel flick or key press moves exactly one screen, like the
-   * product pages on apple.com. The page follows the finger and then settles
-   * on the next or previous section. A section taller than the screen (a phone
-   * on its side) is paged through first. Sideways swipes stay native, so the
-   * carousels and the before/after slider work as before.
+   * The page scrolls normally (inertial on trackpads and phones) with gentle
+   * proximity snapping in CSS (owner decision D1). Arrow keys, Page Up/Down
+   * and Space still move one section at a time.
    */
-  let moving = 0;
   function stops() {
     return [
       ...page.querySelectorAll<HTMLElement>(
@@ -131,7 +128,6 @@
   }
   function settle(top: number) {
     top = Math.max(0, Math.min(page.scrollHeight - page.clientHeight, top));
-    moving = performance.now() + (reduced ? 150 : 900);
     page.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
   }
   /** Where one step up or down from `y` lands. */
@@ -149,61 +145,6 @@
     return Math.max(prev.top, prev.bottom - vh);
   }
   const go = (dir: 1 | -1) => settle(step(dir));
-  function wheel(e: WheelEvent) {
-    if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-    e.preventDefault();
-    // Trackpads keep sending momentum after a flick; that is still one page.
-    if (moving > performance.now()) {
-      moving = Math.max(moving, performance.now() + 250);
-      return;
-    }
-    if (Math.abs(e.deltaY) >= 4) go(e.deltaY > 0 ? 1 : -1);
-  }
-  let finger:
-    | { x: number; y: number; t: number; from: number; axis?: "x" | "y" }
-    | undefined;
-  function touchstart(e: TouchEvent) {
-    if (e.touches.length !== 1) {
-      finger = undefined;
-      return;
-    }
-    const t = e.touches[0];
-    // Grabbing the page mid-glide continues from the screen it was heading to.
-    const all = stops(),
-      y = page.scrollTop;
-    const from = all.reduce(
-      (best, s) => (Math.abs(s.top - y) < Math.abs(best - y) ? s.top : best),
-      0,
-    );
-    finger = {
-      x: t.clientX,
-      y: t.clientY,
-      t: performance.now(),
-      from: moving > performance.now() ? from : y,
-    };
-  }
-  function touchmove(e: TouchEvent) {
-    if (!finger || e.touches.length !== 1) return;
-    const t = e.touches[0],
-      dx = t.clientX - finger.x,
-      dy = t.clientY - finger.y;
-    if (!finger.axis && Math.abs(dx) + Math.abs(dy) > 6)
-      finger.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
-    if (finger.axis !== "y") return;
-    e.preventDefault();
-    moving = 0;
-    page.scrollTo({ top: finger.from - dy, behavior: "instant" });
-  }
-  function touchend(e: TouchEvent) {
-    const f = finger;
-    finger = undefined;
-    if (!f || f.axis !== "y") return;
-    const dy = e.changedTouches[0].clientY - f.y,
-      speed = Math.abs(dy) / Math.max(1, performance.now() - f.t);
-    const far = Math.abs(dy) > page.clientHeight * 0.15,
-      flick = speed > 0.3 && Math.abs(dy) > 16;
-    settle(far || flick ? step(dy < 0 ? 1 : -1, f.from) : f.from);
-  }
   function keys(e: KeyboardEvent) {
     const el = e.target as HTMLElement;
     if (el.closest("input, button, a")) return;
@@ -220,42 +161,19 @@
     e.preventDefault();
     go(dir);
   }
-  /** After a rotation, sit squarely on the section that was showing. */
-  function realign() {
-    const y = page.scrollTop;
-    const near = stops().reduce(
-      (best, s) => (Math.abs(s.top - y) < Math.abs(best - y) ? s.top : best),
-      0,
-    );
-    page.scrollTo({ top: near, behavior: "instant" });
-  }
   onMount(() => {
     const top = () => (nav = page.scrollTop > 40);
     top();
-    const opts = { passive: false } as const;
     page.addEventListener("scroll", top, { passive: true });
-    page.addEventListener("wheel", wheel, opts);
-    page.addEventListener("touchstart", touchstart, { passive: true });
-    page.addEventListener("touchmove", touchmove, opts);
-    page.addEventListener("touchend", touchend);
-    page.addEventListener("touchcancel", touchend);
     addEventListener("keydown", keys);
-    addEventListener("orientationchange", realign);
     return () => {
       page.removeEventListener("scroll", top);
-      page.removeEventListener("wheel", wheel);
-      page.removeEventListener("touchstart", touchstart);
-      page.removeEventListener("touchmove", touchmove);
-      page.removeEventListener("touchend", touchend);
-      page.removeEventListener("touchcancel", touchend);
       removeEventListener("keydown", keys);
-      removeEventListener("orientationchange", realign);
     };
   });
 </script>
 
 <svelte:window
-  onresize={realign}
   onpaste={(e) => {
     const f = e.clipboardData?.files[0];
     if (f) onstart(f);
@@ -297,7 +215,7 @@
       onstart();
     }}
   >
-    Open editor
+    Open Editor
   </a>
 {/snippet}
 
@@ -338,7 +256,7 @@
             onsample(look.seed);
           }}
         >
-          Try a sample
+          Try a Sample
         </a>
       </div>
     </div>
@@ -420,20 +338,6 @@
               {l.label}
             </button>
           {/each}
-        </div>
-        <div class="lp-switch" role="group" aria-label="Show">
-          <button aria-pressed={split < 1} onclick={() => animateSplit(0)}>
-            Original
-          </button>
-          <button
-            aria-pressed={split >= 1 && split <= 99}
-            onclick={() => animateSplit(50)}
-          >
-            Split
-          </button>
-          <button aria-pressed={split > 99} onclick={() => animateSplit(100)}>
-            Film
-          </button>
         </div>
       </div>
     </div>
@@ -537,7 +441,7 @@
       <div class="lp-ctas">
         {@render openEditor("")}
         <button class="lp-text-link" onclick={() => picker.click()}>
-          Choose a photo or video
+          Choose a Photo or Video
         </button>
       </div>
     </div>
@@ -562,15 +466,22 @@
     background: var(--bg);
     color: var(--fg);
     /*
-     * The page scrolls inside this box, one full screen at a time, like a
-     * product page on apple.com. The document itself stays still, so Safari's
-     * toolbar does not resize the screens halfway through a swipe.
+     * The page scrolls inside this box with normal inertial scrolling. Gentle
+     * proximity snapping settles near a section start without taking over the
+     * gesture (owner decision D1). The document itself stays still, so Safari's
+     * toolbar does not resize the screens halfway through a scroll.
      */
     position: fixed;
     inset: 0;
     overflow-x: clip;
     overflow-y: auto;
     overscroll-behavior: none;
+    scroll-snap-type: y proximity;
+  }
+  .landing > :global(header),
+  .landing > :global(section),
+  .landing > :global(footer) {
+    scroll-snap-align: start;
   }
   .landing.dragging::after {
     content: "Drop to open";
@@ -667,11 +578,15 @@
     white-space: nowrap;
     transition:
       background-color 200ms,
-      transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform 150ms ease-out;
   }
-  .lp-pill:hover {
-    background: #ffc77c;
+  /* Hover tint only where hover exists; touch screens get the press cue. */
+  @media (hover: hover) {
+    .lp-pill:hover {
+      background: #ffc77c;
+    }
   }
+  /* Press: confirms the tap landed. 150 ms, no overshoot. */
   .lp-pill:active {
     transform: scale(0.96);
   }
@@ -907,25 +822,6 @@
   .lp-looks button[aria-checked="true"]::after {
     transform: none;
   }
-  .lp-switch {
-    display: flex;
-    border-radius: 999px;
-    background: rgb(246 240 231 / 0.1);
-  }
-  .lp-switch button {
-    min-height: 44px;
-    padding: 0 16px;
-    border: 4px solid transparent;
-    border-radius: 999px;
-    background-clip: padding-box;
-    color: var(--dim);
-    font-size: 15px;
-    font-weight: 600;
-  }
-  .lp-switch button[aria-pressed="true"] {
-    background-color: var(--fg);
-    color: #20170d;
-  }
 
   /* Grain: the close-up fills its half of the screen. */
   .lp-grain {
@@ -1064,10 +960,25 @@
   .lp-prints,
   .lp-final > div {
     opacity: 0;
-    transition: opacity 700ms ease-out;
+    transform: translateY(8px);
+    transition:
+      opacity 250ms ease-out,
+      transform 250ms ease-out;
   }
+  /* Reveal: content arrives as it scrolls in, fast enough to read at once. */
   .landing :global(.lp-in) {
     opacity: 1;
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lp-side,
+    .lp-prints,
+    .lp-final > div {
+      transform: none;
+    }
+    .lp-pill:active {
+      transform: none;
+    }
   }
 
   /* Phones and iPads held upright: words, button, picture. */
@@ -1106,12 +1017,6 @@
     .lp-looks {
       flex: 1 1 auto;
       justify-content: space-between;
-    }
-    .lp-switch {
-      flex: 1 1 auto;
-    }
-    .lp-switch button {
-      flex: 1;
     }
     .lp-grain {
       grid-template-columns: minmax(0, 1fr);
@@ -1188,12 +1093,8 @@
     .lp-looks {
       gap: 12px;
     }
-    .lp-looks button,
-    .lp-switch button {
+    .lp-looks button {
       font-size: 13px;
-    }
-    .lp-switch button {
-      padding: 0 4px;
     }
     .lp-grain .lp-side {
       padding: 56px var(--edge) 20px;
