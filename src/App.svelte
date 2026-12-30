@@ -1324,6 +1324,7 @@
 />
 <main
   class="editor"
+  class:touch={touchDevice}
   class:loaded={!!stock && !sample}
   class:dragging
   class:exporting={progress !== undefined}
