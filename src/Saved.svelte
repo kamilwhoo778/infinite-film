@@ -20,6 +20,19 @@
     ]
       .filter(Boolean)
       .join(" · ");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  /**
+   * The count settles from 0.9 to full size in 200 ms so a hearted look is
+   * seen landing here. Reduced motion: the number just changes.
+   */
+  // Svelte passes the element; the scale needs none of it.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  function settle(_node: Element) {
+    return {
+      duration: motion.matches ? 0 : 200,
+      css: (t: number) => `transform: scale(${0.9 + 0.1 * t})`,
+    };
+  }
 </script>
 
 {#if saved.list.length}
@@ -39,6 +52,9 @@
       />
     </svg>
     <span class="label">Saved</span>
+    {#key saved.list.length}
+      <span class="count" in:settle>{saved.list.length}</span>
+    {/key}
   </button>
   <dialog
     class="sheet"
@@ -112,3 +128,11 @@
     </div>
   </dialog>
 {/if}
+
+<style>
+  .count {
+    display: inline-block;
+    min-width: 1ch;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
