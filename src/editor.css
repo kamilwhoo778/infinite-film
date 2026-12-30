@@ -167,6 +167,28 @@ html:has(.editor) body {
   font-size: 17px;
   font-weight: 600;
 }
+/* Title = the look's name, subtitle = its kind. Long names end in an ellipsis. */
+.bar h1.brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.bar .title {
+  display: grid;
+  min-width: 0;
+  line-height: 1.15;
+}
+.bar .title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar .title small {
+  color: var(--label2);
+  font-size: 12px;
+  font-weight: 400;
+}
 .home {
   display: flex;
   align-items: center;

@@ -1381,7 +1381,13 @@
       {/if}
     </div>
     <h1 class="brand">
-      <a href="/" class="home" onclick={leave}>
+      <a
+        href="/"
+        class="home"
+        onclick={leave}
+        aria-label={stock ? "Infinite Film home" : undefined}
+        title={stock ? "Infinite Film home" : undefined}
+      >
         <svg aria-hidden="true" width="30" height="19" viewBox="0 0 42 26">
           <path
             d="M21 13C-3 -21 -3 47 21 13S45 47 21 13"
@@ -1389,8 +1395,14 @@
             stroke="currentColor"
             stroke-width="4.3"
           />
-        </svg>Infinite Film
+        </svg>{#if !stock}Infinite Film{/if}
       </a>
+      <!-- Toolbar title: the look on screen, as a Mac window title names its document. -->
+      {#if stock}
+        <span class="title">
+          <span>{stock}</span>{#if about}<small>{about.kind}</small>{/if}
+        </span>
+      {/if}
     </h1>
     <Saved {current} onuse={use} />
   </header>
