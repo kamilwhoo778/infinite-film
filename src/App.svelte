@@ -30,6 +30,7 @@
   import { rubberBand, swipeStep } from "./swipe";
   import { baseName, videoName, withSource } from "./names";
   import { endsBefore, keyAction } from "./keys";
+  import { parseLook } from "./look";
   import Saved from "./Saved.svelte";
   import { isSaved, toggle } from "./favorites.svelte";
   import type { Favorite } from "./favorites";
@@ -108,8 +109,10 @@
   let past: number[] = [],
     undoing = false;
   let canUndo = $state(false);
-  /** A saved look waiting for the next photo. */
-  let queued: Pick<Favorite, "seed"> | undefined;
+  /** A saved look waiting for the next photo. `/app?look=<code>` starts with one. */
+  const shared = parseLook(new URLSearchParams(location.search).get("look"));
+  let queued: Pick<Favorite, "seed"> | undefined =
+    shared === undefined ? undefined : { seed: shared };
   const hearted = $derived(isSaved(current));
   const sliders = [
     { id: "strength", label: "Strength", max: 100 },
