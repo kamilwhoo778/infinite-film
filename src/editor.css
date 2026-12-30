@@ -1369,55 +1369,56 @@ dialog.crop-editor {
  * or a touch laptop keeps touch sizes. Body 13 px, secondary 11 px, a 48 px
  * toolbar with 28 px controls, small sliders. Save stays the only filled button.
  */
+/* Mac-like density: fine pointer with hover, but not an iPad with a trackpad (.touch, set from App's touchDevice check). */
 @media (min-width: 1024px) and (pointer: fine) and (hover: hover) {
-  .editor {
+  .editor:not(.touch) {
     font-size: 13px;
   }
-  .editor :is(.filled, .tinted, .gray, .plain, .bar-button),
-  .editor :is(.row, .slider.inline, .text, .hud, .toast, .alert p, .export p),
-  .editor .rolls button,
-  .editor .start button {
+  .editor:not(.touch) :is(.filled, .tinted, .gray, .plain, .bar-button),
+  .editor:not(.touch) :is(.row, .slider.inline, .text, .hud, .toast, .alert p, .export p),
+  .editor:not(.touch) .rolls button,
+  .editor:not(.touch) .start button {
     font-size: 13px;
   }
-  .editor :is(.kind, .facts, .shot, .hint, .group h3, .names small, .footnote),
-  .editor :is(.zoom-label, .film-choices button, .shape-choices button),
-  .editor .dials button {
+  .editor:not(.touch) :is(.kind, .facts, .shot, .hint, .group h3, .names small, .footnote),
+  .editor:not(.touch) :is(.zoom-label, .film-choices button, .shape-choices button),
+  .editor:not(.touch) .dials button {
     font-size: 11px;
   }
-  .editor :is(.about h2, .sheet h2, .alert h2, .export h2, .bar h1) {
+  .editor:not(.touch) :is(.about h2, .sheet h2, .alert h2, .export h2, .bar h1) {
     font-size: 13px;
     font-weight: 600;
   }
 
   /* Toolbar */
-  .editor .bar {
+  .editor:not(.touch) .bar {
     height: calc(48px + env(safe-area-inset-top));
     padding-inline: 10px;
   }
-  .editor .bar .home {
+  .editor:not(.touch) .bar .home {
     min-height: 28px;
   }
-  .editor .bar-button,
-  .editor .bar-button.round {
+  .editor:not(.touch) .bar-button,
+  .editor:not(.touch) .bar-button.round {
     min-width: 28px;
     min-height: 28px;
     padding: 0 6px;
     border-radius: 6px;
   }
-  .editor .bar-button.round {
+  .editor:not(.touch) .bar-button.round {
     width: 28px;
     padding: 0;
   }
-  .editor .bar .icon {
+  .editor:not(.touch) .bar .icon {
     width: 18px;
     height: 18px;
   }
   /* Hover: a quiet 6 px background, the macOS toolbar cue; no motion. */
-  .editor .bar-button:hover:not(:disabled) {
+  .editor:not(.touch) .bar-button:hover:not(:disabled) {
     background: var(--gray2);
   }
   /* Open is a bordered button here; Save is the one filled button. */
-  .editor .bar-button.open-cta {
+  .editor:not(.touch) .bar-button.open-cta {
     min-height: 28px;
     padding: 0 12px;
     border-radius: 999px;
@@ -1427,19 +1428,19 @@ dialog.crop-editor {
     font-size: 13px;
     font-weight: 500;
   }
-  .editor .bar-button.open-cta::after {
+  .editor:not(.touch) .bar-button.open-cta::after {
     inset: 0;
   }
-  .editor .bar-button.open-cta:hover:not(:disabled) {
+  .editor:not(.touch) .bar-button.open-cta:hover:not(:disabled) {
     background: var(--gray2);
   }
-  .editor .bar-button.open-cta .icon {
+  .editor:not(.touch) .bar-button.open-cta .icon {
     width: 16px;
     height: 16px;
   }
 
   /* Push buttons: More Like This / New Roll as regular macOS bordered buttons. */
-  .editor .rolls button {
+  .editor:not(.touch) .rolls button {
     min-height: 28px;
     padding: 0 10px;
     background: var(--surface);
@@ -1449,61 +1450,61 @@ dialog.crop-editor {
     color: var(--label);
     font-weight: 500;
   }
-  .editor :is(.rolls button, .tools .gray:not(.holding)):hover:not(:disabled) {
+  .editor:not(.touch) :is(.rolls button, .tools .gray:not(.holding)):hover:not(:disabled) {
     background: var(--gray);
   }
-  .editor .tools {
+  .editor:not(.touch) .tools {
     grid-template-columns: auto 32px minmax(0, 1fr);
     padding: 10px 16px 14px;
   }
-  .editor .tools .gray,
-  .editor .tools .save {
+  .editor:not(.touch) .tools .gray,
+  .editor:not(.touch) .tools .save {
     min-width: 28px;
     min-height: 28px;
     padding: 0 12px;
   }
-  .editor .tools .like {
+  .editor:not(.touch) .tools .like {
     padding: 0;
   }
-  .editor .tools .icon {
+  .editor:not(.touch) .tools .icon {
     width: 16px;
     height: 16px;
   }
 
   /* Segmented: macOS size; a pointer needs no larger hit area. */
-  .editor .segmented button {
+  .editor:not(.touch) .segmented button {
     height: 24px;
   }
-  .editor .segmented button::after {
+  .editor:not(.touch) .segmented button::after {
     inset: 0;
   }
 
   /* Sliders: 4 px track, 16 px knob, tabular value on the right. */
-  .editor input[type="range"] {
+  .editor:not(.touch) input[type="range"] {
     height: 24px;
   }
-  .editor input[type="range"]::-webkit-slider-runnable-track {
+  .editor:not(.touch) input[type="range"]::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 2px;
   }
-  .editor input[type="range"]::-webkit-slider-thumb {
+  .editor:not(.touch) input[type="range"]::-webkit-slider-thumb {
     width: 16px;
     height: 16px;
     margin-top: -6px;
   }
-  .editor input[type="range"]::-moz-range-thumb {
+  .editor:not(.touch) input[type="range"]::-moz-range-thumb {
     width: 16px;
     height: 16px;
   }
-  .editor .slider.inline output {
+  .editor:not(.touch) .slider.inline output {
     min-width: 32px;
   }
 
   /* Panels and sheets: macOS 26 radii. */
-  .editor :is(.card, .list) {
+  .editor:not(.touch) :is(.card, .list) {
     border-radius: 12px;
   }
-  .editor :is(.sheet, .alert) {
+  .editor:not(.touch) :is(.sheet, .alert) {
     border-radius: 14px;
   }
 }
