@@ -22,6 +22,34 @@
       .join(" · ");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   /**
+   * Swipe a row left to show Delete, as in iOS lists. Touch only: a mouse
+   * and the keyboard use Edit. The row follows the finger, then settles open
+   * (past 40 px) or closed.
+   */
+  let swiped = $state<number>(),
+    from = $state<{ x: number; y: number; seed: number }>(),
+    shift = $state(0);
+  function rowDown(e: PointerEvent, seed: number) {
+    if (editing || e.pointerType === "mouse") return;
+    from = { x: e.clientX, y: e.clientY, seed };
+  }
+  function rowMove(e: PointerEvent) {
+    if (!from) return;
+    const dx = e.clientX - from.x;
+    if (Math.abs(e.clientY - from.y) > Math.abs(dx)) return;
+    const base = swiped === from.seed ? -80 : 0;
+    shift = Math.max(-96, Math.min(0, base + dx));
+  }
+  function rowUp(e: PointerEvent) {
+    if (!from) return;
+    const dx = e.clientX - from.x,
+      seed = from.seed;
+    from = undefined;
+    if (Math.abs(dx) < 8) return;
+    swiped = shift < -40 ? seed : undefined;
+    shift = 0;
+  }
+  /**
    * The count settles from 0.9 to full size in 200 ms so a hearted look is
    * seen landing here. Reduced motion: the number just changes.
    */
@@ -42,6 +70,7 @@
     aria-label="Saved looks, {saved.list.length}"
     onclick={() => {
       editing = false;
+      swiped = undefined;
       dialog.showModal();
     }}
   >
@@ -80,7 +109,27 @@
       </header>
       <ul class="list">
         {#each saved.list as favorite (favorite.seed)}
-          <li>
+          <li
+            class="row-swipe"
+            onpointerdown={(e) => rowDown(e, favorite.seed)}
+            onpointermove={rowMove}
+            onpointerup={rowUp}
+            onpointercancel={() => {
+              from = undefined;
+              shift = 0;
+            }}
+          >
+            {#if swiped === favorite.seed || (from?.seed === favorite.seed && shift < 0)}
+              <button
+                class="swipe-delete"
+                onclick={() => {
+                  swiped = undefined;
+                  toggle(favorite);
+                }}
+              >
+                Delete
+              </button>
+            {/if}
             {#if editing}
               <button
                 class="remove"
@@ -105,9 +154,18 @@
             {/if}
             <button
               class="use"
+              class:dragging={from?.seed === favorite.seed}
+              style:transform={from?.seed === favorite.seed && shift
+                ? `translateX(${shift}px)`
+                : swiped === favorite.seed
+                  ? "translateX(-80px)"
+                  : undefined}
               disabled={editing}
               aria-current={favorite.seed === current}
-              onclick={() => use(favorite)}
+              onclick={() => {
+                if (swiped !== undefined) swiped = undefined;
+                else use(favorite);
+              }}
             >
               <span class="names">
                 <span>{favorite.name}</span>
@@ -130,6 +188,35 @@
 {/if}
 
 <style>
+  .row-swipe {
+    position: relative;
+    overflow: hidden;
+    touch-action: pan-y;
+  }
+  .row-swipe .use {
+    position: relative;
+    z-index: 1;
+    background: var(--surface);
+    /* Settle open or closed after the finger lifts: shows the row's state. */
+    transition: transform 200ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .row-swipe .use.dragging {
+    transition: none;
+  }
+  .swipe-delete {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 80px;
+    background: var(--red);
+    color: #fff;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .row-swipe .use {
+      transition: none;
+    }
+  }
   .count {
     display: inline-block;
     min-width: 1ch;
