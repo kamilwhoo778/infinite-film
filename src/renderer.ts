@@ -122,10 +122,6 @@ void main(){
     lostTimer: ReturnType<typeof setTimeout> | undefined;
   let motion = "idle",
     start = 0,
-    tx = 0,
-    ty = 0,
-    rx = 0,
-    ry = 0,
     amount = 1,
     opacity = 1,
     last = 0;
@@ -254,9 +250,6 @@ void main(){
       rolling = motion === "advance",
       saving = motion === "save";
     const lift = saving ? Math.sin(Math.PI * t) ** 2 : 0;
-    const ease = 1 - Math.exp(-dt / 52);
-    rx += (tx - rx) * ease;
-    ry += (ty - ry) * ease;
     opacity += (amount - opacity) * (1 - Math.exp(-dt / 35));
     if (Math.abs(amount - opacity) < 0.001) opacity = amount;
     const sway = still ? 0 : Math.sin(time * 0.43);
@@ -279,13 +272,9 @@ void main(){
       const speed = rolling ? Math.sin(u * Math.PI) : 0;
       const unfold = still || !loading ? 1 : 0.45 + 0.55 * u;
       strip.scale.set(w * unfold, h * unfold, 1);
-      strip.rotation.set(
-        still ? 0 : -ry * 0.069,
-        still ? 0 : rx * 0.069,
-        still ? 0 : lift * 0.025,
-      );
+      strip.rotation.set(0, 0, still ? 0 : lift * 0.025);
       strip.position.set(0, still ? 0 : lift * 0.13, still ? 0 : lift * 0.67);
-      // Check the projected corners at the current tilt and print lift.
+      // Check the projected corners at the current print lift.
       // The camera is centred on the Z axis. Fit before perspective division.
       strip.updateMatrix();
       const m = strip.matrix.elements;
@@ -336,8 +325,8 @@ void main(){
           strip: still
             ? 0
             : Math.max(speed, loading ? 1 - smooth((u - 0.35) / 0.65) : 0),
-          shine: still ? 0 : 0.015 + Math.abs(rx) * 0.04,
-          drift: 0.79 + rx * 0.77 + ry * 0.25 + 0.28 * Math.sin(time * 0.21),
+          shine: still ? 0 : 0.015,
+          drift: 0.79 + 0.28 * Math.sin(time * 0.21),
           flash:
             still || !fresh || saving || motion === "idle"
               ? 0
@@ -470,13 +459,6 @@ void main(){
           paused = !d.value;
           arm();
           request();
-          break;
-        case "tilt":
-          if (!flat) {
-            tx = d.x;
-            ty = d.y;
-            request();
-          }
           break;
         case "frame":
           framePreference = Boolean(d.enabled);
