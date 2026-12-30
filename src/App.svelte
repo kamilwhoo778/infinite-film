@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cropEditor, cropStart, type CropPoint } from "./controls";
+  import { center, cropEditor, cropStart, type CropPoint } from "./controls";
   import "./editor.css";
   import Alert from "./Alert.svelte";
   import ContactSheet from "./ContactSheet.svelte";

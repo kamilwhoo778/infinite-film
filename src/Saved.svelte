@@ -25,7 +25,9 @@
    * The count settles from 0.9 to full size in 200 ms so a hearted look is
    * seen landing here. Reduced motion: the number just changes.
    */
-  function settle() {
+  // Svelte passes the element; the scale needs none of it.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  function settle(_node: Element) {
     return {
       duration: motion.matches ? 0 : 200,
       css: (t: number) => `transform: scale(${0.9 + 0.1 * t})`,
