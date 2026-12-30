@@ -28,6 +28,7 @@
   } from "./video";
   import { aspectOf, formats, type Format } from "./crop";
   import { baseName, videoName, withSource } from "./names";
+  import { endsBefore, keyAction } from "./keys";
   import Saved from "./Saved.svelte";
   import { isSaved, toggle } from "./favorites.svelte";
   import type { Favorite } from "./favorites";
@@ -552,7 +553,6 @@
       requestAnimationFrame(() => boot().then(() => observer.observe(area))),
     );
     sweep();
-    window.addEventListener("deviceorientation", orient);
     motion.addEventListener("change", resize);
     lowPower.addEventListener("change", resize);
     return () => {
@@ -562,7 +562,6 @@
       cancelExport?.();
       worker?.terminate();
       stopVideo();
-      window.removeEventListener("deviceorientation", orient);
       motion.removeEventListener("change", resize);
       lowPower.removeEventListener("change", resize);
       battery?.removeEventListener("levelchange", power);
@@ -897,7 +896,6 @@
     start_ = { x: e.clientX, y: e.clientY, id: e.pointerId };
   }
   function cardMove(e: PointerEvent) {
-    tilt(e);
     if (pointers.has(e.pointerId))
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2 && pinchFrom) {
@@ -1111,67 +1109,38 @@
     busy = "Saving…";
     send("save");
   }
+  /** The modifier shown in shortcut hints: ⌘ on Apple devices, Ctrl elsewhere. */
+  const mod = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl+";
   function keyboard(e: KeyboardEvent) {
     if (document.querySelector("dialog[open]")) return;
-    if (
-      stock &&
-      e.key.toLowerCase() === "z" &&
-      (e.metaKey || e.ctrlKey) &&
-      !e.shiftKey
-    ) {
-      e.preventDefault();
-      undo();
-      return;
-    }
-    if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
-    if (e.target instanceof HTMLInputElement) return;
-    if (e.key === "Escape" && zoom) {
-      closeZoom();
-      return;
-    }
-    if (stock && e.key === "ArrowRight") {
-      e.preventDefault();
-      step(1);
-    }
-    if (stock && e.key === "ArrowLeft") {
-      e.preventDefault();
-      step(-1);
-    }
-    if (e.key.toLowerCase() === "r" && stock) {
-      e.preventDefault();
-      loadRoll();
-    }
-    if (e.key.toLowerCase() === "s" && stock) {
-      e.preventDefault();
-      save();
-    }
-    if (e.key.toLowerCase() === "l" && stock) {
-      e.preventDefault();
-      heart();
-    }
-    if (
-      (e.key === " " || e.key === "Enter") &&
-      !(e.target instanceof HTMLButtonElement)
-    ) {
-      e.preventDefault();
-      step(1);
-    }
-  }
-  let neutral: number | undefined;
-  function orient(e: DeviceOrientationEvent) {
-    if (flat || !stock || e.gamma === null || e.beta === null) return;
-    neutral ??= e.beta;
-    const axis = (v: number) => Math.max(-1, Math.min(1, v / 30));
-    send("tilt", { x: axis(e.gamma), y: axis(e.beta - neutral) });
-  }
-  function tilt(e: PointerEvent) {
-    if (!stock || flat || e.pointerType !== "mouse") return;
-    const r = area.getBoundingClientRect();
-    const axis = (a: number) => Math.max(-1, Math.min(1, a));
-    send("tilt", {
-      x: axis(((e.clientX - r.left - r.width / 2) * 2) / frameWidth),
-      y: axis(((e.clientY - r.top - r.height / 2) * 2) / frameHeight),
+    const action = keyAction(e, {
+      ready: !!stock,
+      zoomed: !!zoom,
+      focus:
+        e.target instanceof HTMLInputElement
+          ? "input"
+          : e.target instanceof HTMLButtonElement
+            ? "button"
+            : "other",
     });
+    if (!action) return;
+    e.preventDefault();
+    if (action === "open") {
+      if (!busy && !fatal) browse();
+    } else if (action === "previousLook") undo();
+    else if (action === "next") step(1);
+    else if (action === "previous") step(-1);
+    else if (action === "newRoll") loadRoll();
+    else if (action === "save") save();
+    else if (action === "heart") heart();
+    else if (action === "before") {
+      if (!busy && !fatal) compare(true);
+    } else if (action === "zoom") zoomCentre();
+    else if (action === "fit") closeZoom();
+  }
+  /** Releasing B, or leaving the window while holding it, ends Before. */
+  function keyRelease(e: KeyboardEvent) {
+    if (comparing && endsBefore(e)) compare(false);
   }
 </script>
 
@@ -1302,6 +1271,8 @@
 
 <svelte:window
   onkeydown={keyboard}
+  onkeyup={keyRelease}
+  onblur={() => comparing && compare(false)}
   onpaste={(e) => load(e.clipboardData?.files[0])}
   ondragover={(e) => {
     e.preventDefault();
@@ -1355,6 +1326,8 @@
           aria-label={sample
             ? "Choose your own photo or video"
             : "Open another photo or video"}
+          title="Open a photo or video ({mod}O)"
+          aria-keyshortcuts="Meta+O Control+O"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="3.5" y="5" width="17" height="14" rx="3" />
@@ -1371,8 +1344,9 @@
           class="bar-button round"
           disabled={!!busy || !!fatal}
           onclick={undo}
-          aria-label="Previous look"
-          title="Previous look"
+          aria-label="Previous Look"
+          title="Previous Look ({mod}Z)"
+          aria-keyshortcuts="Meta+Z Control+Z"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8.5 13.5 4 9l4.5-4.5M4 9h10.5a5.5 5.5 0 0 1 0 11H9" />
@@ -1461,7 +1435,6 @@
           onpointermove={cardMove}
           onpointerup={cardUp}
           onpointercancel={cardCancel}
-          onpointerleave={() => send("tilt", { x: 0, y: 0 })}
         ></button>
       {/if}
       {#if stock && !clip && !zoom}
@@ -1471,7 +1444,8 @@
           style:--fh="{frameHeight}px"
           onclick={zoomCentre}
           aria-label="Zoom to 100%"
-          title="Zoom to 100% (double-tap the photo)"
+          title="Zoom to 100% (Z, or double-tap the photo)"
+          aria-keyshortcuts="Z"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5" />
@@ -1635,7 +1609,8 @@
           class="gray compare"
           class:holding={comparing}
           aria-label="Hold to see the original"
-          title="Hold to see the original"
+          title="Hold to see the original (or hold B)"
+          aria-keyshortcuts="B"
           disabled={!!busy || !!fatal}
           onpointerdown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -1680,7 +1655,7 @@
           class="filled save"
           disabled={!!busy || !!fatal || (!!clip && !recordable && !encodable)}
           onclick={save}
-          aria-keyshortcuts="S"
+          aria-keyshortcuts="S Meta+S Control+S"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path

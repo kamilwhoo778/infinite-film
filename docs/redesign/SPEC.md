@@ -11,17 +11,17 @@ Screenshots: `docs/redesign/shots/` on the owner's machine (19 MB, not committed
 ## How the skills were used
 
 - `web-animation-design`: every animation was classified (enter/exit, on-screen move, hover, constant), checked for frequency, and kept under 300 ms unless it is a rare moment. Opacity fades are kept under reduced motion; only movement is removed.
-- `bencium-innovative-ux-designer`: the owner chose the system (Apple macOS and iOS conventions), so its A–J concept rounds were skipped, as its own rules allow. Its fixed boundaries apply: accessibility and recoverability first, and no visual direction is locked without the owner. That is why the landing scroll and the light-mode landing are listed as owner decisions, not built.
+- `bencium-innovative-ux-designer`: the owner chose the system (Apple macOS and iOS conventions), so its A–J concept rounds were skipped, as its own rules allow. Its fixed boundaries apply: accessibility and recoverability first, and no visual direction is locked without the owner. That is why the landing scroll, the light-mode landing and the OS version were left to the owner; the owner decided them as D1–D3 on 2026-12-30.
 
-## Owner decisions needed before the landing step
+## Owner decisions (decided 2026-12-30)
 
-| # | Decision | Why it is the owner's | Recommendation |
-|---|---|---|---|
-| D1 | Keep or drop one-swipe-one-screen landing paging | The owner asked for it in PR #17 and #18 | Drop it. Mac trackpads and iPhones expect normal inertial scroll; apple.com product pages scroll normally. Use `scroll-snap-type: y proximity` on the landing's scroll element instead. |
-| D2 | Light landing in light mode, or keep the warm dark landing always | It changes the brand's look | Keep the landing dark always. Make the editor's dark mode match it, so the switch from landing to editor is smooth in dark mode. |
-| D3 | Target look: iOS 26 / macOS 26 (Liquid Glass) or the older flat bars | It changes radii, bars and materials | iOS 26 / macOS 26 structure (grouped toolbar capsules, floating bars, larger radii), with blur used only on bars. |
+| # | Question | Decided |
+|---|---|---|
+| D1 | Keep or drop one-swipe-one-screen landing paging | **Dropped.** Normal inertial scroll on the landing, no one-swipe paging. `scroll-snap-type: y proximity` on the landing's scroll element is fine. |
+| D2 | Light landing in light mode, or keep the warm dark landing always | **Dark always.** The landing stays dark in light and dark mode. |
+| D3 | Target look: iOS 26 / macOS 26 (Liquid Glass) or the older flat bars | **iOS 26 / macOS 26 structure**: grouped toolbar capsules, floating bars, larger radii. Blur only on bars. |
 
-Until D1–D3 are answered, the build plan does the editor first and leaves the landing alone.
+The build order stays: the editor first, the landing last (PR 8), now with D1–D3 settled.
 
 ---
 
@@ -144,9 +144,9 @@ Today's two-column layout with touch sizes; Saved opens as a popover-style sheet
 - **Sizes**: every target ≥ 44×44 pt; segmented 32 pt; slider thumb 28 pt; grabber 36×5 pt; nav bar 44 pt. Type: title 17 semibold, body 17, subhead 15, footnote 13, caption 12. Root 17 px inside `.editor` on phones.
 - **Safe areas**: nav bar pads top, toolbar pads bottom.
 
-### 2.4 Landing (after D1–D3)
+### 2.4 Landing (D1–D3 decided)
 
-- If D1 = drop: delete the wheel/touch paging; put `scroll-snap-type: y proximity` on the `.landing` scroll element and `scroll-snap-align: start` on each `header`, `section` and `footer`. Keyboard Page Down keeps `go()`.
+- D1 (decided, dropped): delete the wheel/touch paging; put `scroll-snap-type: y proximity` on the `.landing` scroll element and `scroll-snap-align: start` on each `header`, `section` and `footer`. Keyboard Page Down keeps `go()`.
 - One look picker: the shared `Segmented` component. Remove the Original/Split/Film switch; the range input and the drag handle cover it. No double-click cycle (it has no signifier and double-tap is page zoom on iOS).
 - Reveals 250 ms; button press without overshoot; title-case labels ("Open Editor", "Try a Sample").
 
@@ -249,7 +249,7 @@ Reduced motion today: `style.css` removes all transitions, `editor.css` removes 
 | 27 | Landing underline | select | Selection | scaleX 260 ms | none | R with `Segmented` |
 | 28 | Landing sections | into view | Reveal | 700 ms | visible | C: 250 ms, 8 px rise |
 | 29 | Landing split | Original/Split/Film | Moves divider | 700 ms | jump | R with the switch |
-| 30 | Landing paging | wheel/swipe | One screen per gesture | ~900 ms | 150 ms | D1 |
+| 30 | Landing paging | wheel/swipe | One screen per gesture | ~900 ms | 150 ms | R (D1) |
 | 31 | Tilt (3 paths) | mouse, orientation, leave | none | — | — | R |
 
 ### Proposed
@@ -290,14 +290,14 @@ One topic per pull request, as in #15–#19. Each one passes `npm test`, `npm ru
 
 | PR | Topic | Files | Tests |
 |---|---|---|---|
-| 1 | **Safety net for export and replay** (this PR). Export file names move into `src/names.ts` (no behaviour change). New tests pin the seed recipe, the landing's three seeds, file names, EXIF and saved-look storage. Commits this spec and the review. | `src/names.ts`, `src/App.svelte`, `src/renderer.ts`, `src/names.test.ts`, `src/replay.test.ts`, `src/__snapshots__/replay.test.ts.snap`, `src/exif.test.ts`, `src/favorites.test.ts`, `docs/redesign/*` | new unit tests; build |
-| 2 | **Dead work and keyboard**. Remove the three tilt paths and the `deviceorientation` listener, and the renderer's `tilt` case. Keys: B hold = Before, Z = 100 %, 0 = fit, ⌘O, ⌘S; "Previous Look" labels. Fix README swipe and key text. | `src/App.svelte`, `src/renderer.ts`, `README.md` | extract `keyAction(event)` into `src/keys.ts` + `src/keys.test.ts` (no ⌘1/⌘0/⌘+ taken, Space = next, ignored in inputs) |
+| 1 | **Safety net for export and replay** (#20). Export file names move into `src/names.ts` (no behaviour change). New tests pin the seed recipe, the landing's three seeds, file names, EXIF and saved-look storage. Commits this spec and the review. | `src/names.ts`, `src/App.svelte`, `src/renderer.ts`, `src/names.test.ts`, `src/replay.test.ts`, `src/__snapshots__/replay.test.ts.snap`, `src/exif.test.ts`, `src/favorites.test.ts`, `docs/redesign/*` | new unit tests; build |
+| 2 | **Dead work and keyboard** (this PR). Remove the three tilt paths and the `deviceorientation` listener, and the renderer's `tilt` case. Keys: B hold = Before, Z = 100 %, 0 = fit, ⌘O, ⌘S; "Previous Look" labels. Fix README swipe and key text. | `src/App.svelte`, `src/renderer.ts`, `README.md` | extract `keyAction(event)` into `src/keys.ts` + `src/keys.test.ts` (no ⌘1/⌘0/⌘+ taken, Space = next, ignored in inputs) |
 | 3 | **Swipe feel**. `src/swipe.ts` decides commit/cancel from distance, direction and speed; snapshot slide-off (P1). | `src/swipe.ts`, `src/swipe.test.ts`, `src/App.svelte`, `src/editor.css` | `swipe.test.ts`; manual touch check |
 | 4 | **Shape without the modal**. Tapping a shape applies `center()`; "Position Crop…" opens `cropEditor`. | `src/App.svelte`, `src/controls.ts`, `src/crop.ts` | test that the immediate crop uses `center()`, the same start as the crop editor, so "4:5" equals "open crop, press Done" |
 | 5 | **Tokens and screenshot script**. Platform tokens scoped to `.editor`; the layout condition in 2.0; iOS sizes (segmented 32, thumb 28, grabber 36×5, nav 44). Move the screenshot script into `scripts/shoot.mjs` (`playwright-core` dev dependency, uses the installed Chrome) with a 44 pt target check on phone. | `src/style.css`, `src/editor.css`, `scripts/shoot.mjs`, `package.json` | build; screenshots light and dark; prerendered landing unchanged |
 | 6 | **Mac-like shell**. Toolbar, optional sidebar with the Saved list (`Saved.svelte` split into a list and a sheet wrapper), Reset in Adjust, 28 px push buttons, Saved count cue (P5). The sidebar is not a `<dialog>`, so keys keep working there by design. | `src/App.svelte`, `src/Saved.svelte`, new `src/SavedList.svelte`, `src/Sidebar.svelte`, `src/editor.css` | build; 1440 screenshots; keyboard walk-through; check one worker resize per sidebar toggle |
 | 7 | **Phone shell**. Nav bar (Previous Look or `…` menu, Saved heart with count, Open), four-control toolbar, Edit sheet with detents and the one-slider chooser, swipe-to-delete Saved sheet with lazy capped thumbnails, phone duplicates removed, heart toast removed. The Edit and Saved sheets stay `<dialog>` elements so the `dialog[open]` guards in `keyboard()` and `load()` keep working. | `src/App.svelte`, new `src/EditSheet.svelte`, `src/Saved.svelte`, `src/ContactSheet.svelte`, `src/editor.css` | build; 390 screenshots; real iPhone Safari (not installed) check of the bottom bars |
-| 8 | **Landing**, only after D1–D3. Scroll, shared `Segmented`, switch removed, 250 ms reveals, labels. Also `/app?look=<code>` with a parser test (rejects anything but 1–7 base-36 characters). | `src/Landing.svelte`, `src/App.svelte`, new `src/look.ts` + `src/look.test.ts` | build; prerender check; Mac trackpad scroll check |
+| 8 | **Landing** (D1–D3 decided: inertial scroll with proximity snap, dark always, iOS 26 / macOS 26 structure). Scroll, shared `Segmented`, switch removed, 250 ms reveals, labels. Also `/app?look=<code>` with a parser test (rejects anything but 1–7 base-36 characters). | `src/Landing.svelte`, `src/App.svelte`, new `src/look.ts` + `src/look.test.ts` | build; prerender check; Mac trackpad scroll check |
 
 Optional, not planned: Android share target (needs `injectManifest` and a custom service worker).
 
@@ -309,7 +309,7 @@ Optional, not planned: Android share target (needs `injectManifest` and a custom
 
 | # | Review point | Answer |
 |---|---|---|
-| M1 | Owner decides landing paging and light-mode landing | **Changed.** Added "Owner decisions needed" (D1, D2). The landing is the last PR and waits for them. |
+| M1 | Owner decides landing paging and light-mode landing | **Changed.** Added the owner decisions (D1, D2). The owner decided them on 2026-12-30; the landing is still the last PR. |
 | M2 | Drop the iOS tab bar | **Changed.** No tab bar (2.3). Develop is the only screen; Saved is a sheet from the nav bar; Rolls dropped. |
 | M3 | Gate Mac density on pointer, scope tokens to `.editor` | **Changed.** Layout table in 2.0 uses `(pointer: fine) and (hover: hover)` plus `touchDevice`; tokens are scoped to `.editor` (PR 5). |
 | M4 | Fix the keyboard map | **Changed.** Full map in 2.1, including R, Space and Enter. ⌘1–⌘9, ⌘0, ⌘+ are not taken. Space stays "next"; Before is B held. ⌘Z stays "Previous Look" and is labelled so; it does not claim to undo sliders. |
@@ -323,7 +323,7 @@ Optional, not planned: Android share target (needs `injectManifest` and a custom
 
 | # | Review point | Answer |
 |---|---|---|
-| S1 | Name the target OS version | **Changed.** D3 asks the owner; recommendation is iOS 26 / macOS 26 structure with blur only on bars. |
+| S1 | Name the target OS version | **Changed.** The owner decided D3: iOS 26 / macOS 26 structure with blur only on bars. |
 | S2 | One adjustment at a time on phone | **Changed.** Kept the chooser plus one slider in the Edit sheet. |
 | S3 | Open in the trailing nav slot as an icon | **Changed.** 2.3. The leading slot is Previous Look or the `…` menu. |
 | S4 | Keep the crossfade under reduced motion | **Changed.** #5 and P1. |

@@ -6,9 +6,26 @@ Open editor goes to `/app`, which has its own page (`app.html`) and starts empty
 
 The looks need WebGL 2. The editor tries a worker first, then the page itself. Without WebGL 2 it says so and offers another try, another file or the way back. The renderer reports why something failed (`decode`, `render`), and the editor turns that into words and the next step.
 
-In the editor, the photo works like a card. Swipe left (or up) for the next film, right to like it (it is kept on screen and added to Saved), and down to go back. Buttons and the ← → keys do the same. Double-tap, pinch, double-click or the 100% button opens a full-resolution view rendered exactly like Save. Drag to look around, and double-tap, Fit or Esc to return. Looks never change on their own.
+In the editor, the photo works like a card. Swipe left for the next film and right for the one before. Double-tap, pinch, double-click or the 100% button opens a full-resolution view rendered exactly like Save. Drag to look around, and double-tap, Fit or Esc to return. Looks never change on their own.
 
-On tablets and desktops (760 px and wider) every control sits in a panel beside the photo, with New film, Before, the heart and Save always visible. Phones keep the controls under the photo, within thumb reach. Tap the print, swipe left or press → for a new film. Swipe right, press ← or ⌘/Ctrl+Z, or choose Previous look to go back. Hold Before to see the original. Film, Adjust and Border group the controls. On an iPad held upright the panel folds away. Double-click a slider to reset it. Format crops to 4:5 or 1:1 for feeds, 9:16 for Stories or 2.39:1 Cinema. S saves, L saves the look.
+On tablets and desktops (760 px and wider) every control sits in a panel beside the photo, with New film, Before, the heart and Save always visible. Phones keep the controls under the photo, within thumb reach. Hold Before to see the original. Film, Adjust and Border group the controls. On an iPad held upright the panel folds away. Double-click a slider to reset it. Format crops to 4:5 or 1:1 for feeds, 9:16 for Stories or 2.39:1 Cinema.
+
+Keys (⌘ on a Mac, Ctrl elsewhere; ignored while a dialog is open or a slider has focus):
+
+| Key | Action |
+|---|---|
+| → , Space, Enter | Next look (Space and Enter not on a focused button) |
+| ← | Look before |
+| ⌘Z | Previous Look (it does not undo slider moves) |
+| R | New roll |
+| L | Heart: save or remove the look |
+| S, ⌘S | Save the photo |
+| ⌘O | Open a photo or video |
+| B (hold) | Before: show the original |
+| Z | 100% at the centre |
+| Esc, 0 | Back to fit |
+
+Browser keys stay free: ⌘1–⌘9, ⌘0, ⌘+ and ⌘− are not taken.
 
 On phones, Save and Export open the share sheet. Exports keep the original file name, and JPEG exports keep the camera's EXIF data (orientation reset, thumbnail removed).
 
