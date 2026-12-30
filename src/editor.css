@@ -19,22 +19,23 @@
   --pink: #ff2d55;
   --material: rgb(249 249 251 / 0.78);
 }
+/* Dark: the landing page's warm darkroom palette, not a neutral black. */
 @media (prefers-color-scheme: dark) {
   .editor {
-    --bg: #000;
-    --surface: #1c1c1e;
-    --label: #fff;
-    --label2: rgb(235 235 245 / 0.62);
-    --sep: rgb(84 84 88 / 0.6);
-    --gray: rgb(120 120 128 / 0.32);
-    --gray2: rgb(120 120 128 / 0.24);
-    --thumb: #636366;
+    --bg: #171412;
+    --surface: #221d19;
+    --label: #f6f0e7;
+    --label2: rgb(246 240 231 / 0.64);
+    --sep: rgb(246 240 231 / 0.14);
+    --gray: rgb(246 240 231 / 0.14);
+    --gray2: rgb(246 240 231 / 0.09);
+    --thumb: #4a423b;
     --accent: #f5bb69;
     --fill: #f5b55f;
     --green: #30d158;
     --red: #ff453a;
     --pink: #ff375f;
-    --material: rgb(30 30 32 / 0.78);
+    --material: rgb(23 20 18 / 0.72);
   }
 }
 /* It is an app screen, not a document: no page bounce, selection or callouts. */
@@ -48,7 +49,7 @@ html:has(.editor) body {
 @media (prefers-color-scheme: dark) {
   html:has(.editor),
   html:has(.editor) body {
-    background: #000;
+    background: #171412;
   }
 }
 .editor {
@@ -105,7 +106,8 @@ html:has(.editor) body {
   min-width: 44px;
   min-height: 44px;
   padding: 0 16px;
-  border-radius: 12px;
+  /* iOS 26 / macOS 26: push buttons are capsules. */
+  border-radius: 999px;
   font-size: 17px;
   white-space: nowrap;
 }
@@ -548,7 +550,8 @@ html:has(.editor) body {
     0 3px 8px rgb(0 0 0 / 0.12),
     0 3px 1px rgb(0 0 0 / 0.04);
   transform: translateX(calc(100% * var(--i)));
-  transition: transform 260ms cubic-bezier(0.3, 0.8, 0.3, 1);
+  /* Thumb slides to the chosen pane; reduced motion: it jumps (style.css drops transitions). */
+  transition: transform 250ms cubic-bezier(0.3, 0.8, 0.3, 1);
 }
 .segmented button {
   position: relative;
@@ -596,10 +599,11 @@ html:has(.editor) body {
   object-fit: cover;
   opacity: 0;
 }
-/* Each frame comes up from its orange negative, one after the other. */
+/* Each frame comes up from its orange negative, one after the other (500 ms,
+   30 ms stagger). Reduced motion: frames appear at once. */
 .print.developed canvas {
   opacity: 1;
-  animation: develop 900ms calc(var(--n) * 45ms) cubic-bezier(0.4, 0, 0.2, 1)
+  animation: develop 500ms calc(var(--n) * 30ms) cubic-bezier(0.4, 0, 0.2, 1)
     backwards;
 }
 .shot:active .print {
@@ -781,7 +785,8 @@ html:has(.editor) body {
 }
 .like[aria-pressed="true"] .icon {
   fill: currentColor;
-  animation: pop 360ms ease-out;
+  /* Heart pops once to confirm the like; reduced motion: it only fills. */
+  animation: pop 300ms ease-out;
 }
 
 /* Phones: the photo gets the height it needs, the controls the rest. */
@@ -1063,13 +1068,13 @@ dialog.crop-editor {
   height: min(620px, calc(100dvh - 48px));
   max-width: none;
   max-height: none;
-  border-radius: 16px;
+  border-radius: 26px;
   overflow: hidden;
 }
 @media (prefers-color-scheme: dark) {
   .editor .sheet {
-    --surface: #2c2c2e;
-    background: #1c1c1e;
+    --surface: #2c2621;
+    background: #1f1a17;
   }
 }
 .sheet-body {
@@ -1159,7 +1164,7 @@ dialog.crop-editor {
     margin: auto 0 0;
     width: 100%;
     height: min(76dvh, 620px);
-    border-radius: 16px 16px 0 0;
+    border-radius: 30px 30px 0 0;
   }
   .editor .sheet[open] {
     animation: slide 380ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
@@ -1290,6 +1295,197 @@ dialog.crop-editor {
   border-inline: 0.5px solid rgb(255 255 255 / 0.6);
 }
 
+.editor output {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Phones: iOS 26 chrome. The bars float as capsules inset from the edges and
+ * are the only translucent, blurred material; every target stays 44 pt.
+ */
+@media (max-width: 559px) {
+  .editor .bar {
+    height: 50px;
+    margin: calc(6px + env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right)) 6px
+      max(8px, env(safe-area-inset-left));
+    padding: 0 3px;
+    border: 0.5px solid var(--sep);
+    border-radius: 25px;
+    background: var(--material);
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+  }
+  .editor .tools {
+    margin: 6px max(8px, env(safe-area-inset-right))
+      calc(8px + env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+    padding: 6px;
+    border: 0.5px solid var(--sep);
+    border-radius: 28px;
+    background: var(--material);
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+  }
+  .editor .tools > button {
+    min-height: 44px;
+  }
+  .editor .toast {
+    top: calc(66px + env(safe-area-inset-top));
+  }
+  .editor .card,
+  .editor .list {
+    border-radius: 16px;
+  }
+  .editor .alert {
+    border-radius: 28px;
+  }
+}
+
+/*
+ * Mac-like density: only with a mouse or trackpad on a wide window, so an iPad
+ * or a touch laptop keeps touch sizes. Body 13 px, secondary 11 px, a 48 px
+ * toolbar with 28 px controls, small sliders. Save stays the only filled button.
+ */
+@media (min-width: 1024px) and (pointer: fine) and (hover: hover) {
+  .editor {
+    font-size: 13px;
+  }
+  .editor :is(.filled, .tinted, .gray, .plain, .bar-button),
+  .editor :is(.row, .slider.inline, .text, .hud, .toast, .alert p, .export p),
+  .editor .rolls button,
+  .editor .start button {
+    font-size: 13px;
+  }
+  .editor :is(.kind, .facts, .shot, .hint, .group h3, .names small, .footnote),
+  .editor :is(.zoom-label, .film-choices button, .shape-choices button),
+  .editor .dials button {
+    font-size: 11px;
+  }
+  .editor :is(.about h2, .sheet h2, .alert h2, .export h2, .bar h1) {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  /* Toolbar */
+  .editor .bar {
+    height: calc(48px + env(safe-area-inset-top));
+    padding-inline: 10px;
+  }
+  .editor .bar .home {
+    min-height: 28px;
+  }
+  .editor .bar-button,
+  .editor .bar-button.round {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0 6px;
+    border-radius: 6px;
+  }
+  .editor .bar-button.round {
+    width: 28px;
+    padding: 0;
+  }
+  .editor .bar .icon {
+    width: 18px;
+    height: 18px;
+  }
+  /* Hover: a quiet 6 px background, the macOS toolbar cue; no motion. */
+  .editor .bar-button:hover:not(:disabled) {
+    background: var(--gray2);
+  }
+  /* Open is a bordered button here; Save is the one filled button. */
+  .editor .bar-button.open-cta {
+    min-height: 28px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: inset 0 0 0 0.5px var(--sep);
+    color: var(--label);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .editor .bar-button.open-cta::after {
+    inset: 0;
+  }
+  .editor .bar-button.open-cta:hover:not(:disabled) {
+    background: var(--gray2);
+  }
+  .editor .bar-button.open-cta .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Push buttons: More Like This / New Roll as regular macOS bordered buttons. */
+  .editor .rolls button {
+    min-height: 28px;
+    padding: 0 10px;
+    background: var(--surface);
+    box-shadow:
+      inset 0 0 0 0.5px var(--sep),
+      0 0.5px 1px rgb(0 0 0 / 0.08);
+    color: var(--label);
+    font-weight: 500;
+  }
+  .editor :is(.rolls button, .tools .gray:not(.holding)):hover:not(:disabled) {
+    background: var(--gray);
+  }
+  .editor .tools {
+    grid-template-columns: auto 32px minmax(0, 1fr);
+    padding: 10px 16px 14px;
+  }
+  .editor .tools .gray,
+  .editor .tools .save {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0 12px;
+  }
+  .editor .tools .like {
+    padding: 0;
+  }
+  .editor .tools .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Segmented: macOS size; a pointer needs no larger hit area. */
+  .editor .segmented button {
+    height: 24px;
+  }
+  .editor .segmented button::after {
+    inset: 0;
+  }
+
+  /* Sliders: 4 px track, 16 px knob, tabular value on the right. */
+  .editor input[type="range"] {
+    height: 24px;
+  }
+  .editor input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+  }
+  .editor input[type="range"]::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+  }
+  .editor input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+  }
+  .editor .slider.inline output {
+    min-width: 32px;
+  }
+
+  /* Panels and sheets: macOS 26 radii. */
+  .editor :is(.card, .list) {
+    border-radius: 12px;
+  }
+  .editor :is(.sheet, .alert) {
+    border-radius: 14px;
+  }
+}
+
 @keyframes develop {
   0% {
     opacity: 0;
@@ -1334,7 +1530,7 @@ dialog.crop-editor {
 }
 @keyframes pop {
   50% {
-    transform: scale(1.25);
+    transform: scale(1.15);
   }
 }
 @media (prefers-reduced-motion: reduce) {
