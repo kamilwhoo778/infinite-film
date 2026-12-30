@@ -1,6 +1,13 @@
 export type CropPoint = { x: number; y: number };
 export const center = (): CropPoint => ({ x: 0.5, y: 0.5 });
 
+/**
+ * Where the crop editor starts: the current position when the shape is already
+ * chosen, otherwise the centre. Tapping a new shape applies this start at once.
+ */
+export const cropStart = (current: string, id: string, point: CropPoint) =>
+  current === id ? point : center();
+
 // Fractions of the available travel keep the crop independent of screen size.
 export function cropEditor(
   file: File,

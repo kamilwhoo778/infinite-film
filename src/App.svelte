@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { center, cropEditor } from "./controls";
+  import { cropEditor, cropStart, type CropPoint } from "./controls";
   import "./editor.css";
   import Alert from "./Alert.svelte";
   import ContactSheet from "./ContactSheet.svelte";
@@ -27,6 +27,7 @@
     unload,
   } from "./video";
   import { aspectOf, formats, type Format } from "./crop";
+  import { rubberBand, swipeStep } from "./swipe";
   import { baseName, videoName, withSource } from "./names";
   import { endsBefore, keyAction } from "./keys";
   import Saved from "./Saved.svelte";
@@ -789,23 +790,24 @@
       }
     }
   }
+  function applyFormat(id: Format, position: CropPoint) {
+    point = position;
+    format = id;
+    tap();
+    busy = "Cropping…";
+    send("format", { aspect: aspectOf(id), point });
+  }
+  /** A shape tap crops at once from the same start the crop editor uses. */
   function setFormat(id: Format) {
-    if (busy || fatal) return;
-    const apply = (position: ReturnType<typeof center>) => {
-      point = position;
-      format = id;
-      tap();
-      busy = "Cropping…";
-      send("format", { aspect: aspectOf(id), point });
-    };
-    if (!clip && photoFile && aspectOf(id)) {
-      cropEditor(
-        photoFile,
-        aspectOf(id),
-        format === id ? point : center(),
-        apply,
-      );
-    } else if (format !== id) apply(center());
+    if (busy || fatal || format === id) return;
+    applyFormat(id, cropStart(format, id, point));
+  }
+  function positionCrop() {
+    if (busy || fatal || clip || !photoFile || !aspectOf(format)) return;
+    const id = format;
+    cropEditor(photoFile, aspectOf(id), cropStart(format, id, point), (p) =>
+      applyFormat(id, p),
+    );
   }
   let zoomTimer: ReturnType<typeof setTimeout> | undefined;
   /** Re-renders the 100% view shortly after a slider settles. */
@@ -876,7 +878,7 @@
    * for the one before. Double-tap or pinch to zoom to 100%.
    */
   let drag = $state<number>(),
-    start_: { x: number; y: number; id: number } | undefined,
+    start_: { x: number; y: number; id: number; t: number } | undefined,
     lastTap = 0;
   // Plain map on purpose: nothing renders from it.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -893,7 +895,7 @@
       drag = undefined;
       return;
     }
-    start_ = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    start_ = { x: e.clientX, y: e.clientY, id: e.pointerId, t: e.timeStamp };
   }
   function cardMove(e: PointerEvent) {
     if (pointers.has(e.pointerId))
@@ -930,15 +932,26 @@
       return;
     }
     drag = undefined;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+    // Past 60 px or a flick commits; anything else springs back.
+    const direction = swipeStep(dx, dy, e.timeStamp - s0.t);
+    if (direction) step(direction);
   }
   function cardCancel(e: PointerEvent) {
     pointers.delete(e.pointerId);
     start_ = undefined;
     drag = undefined;
   }
+  /**
+   * The photo follows the finger 1:1 (rubber band past 120 px) so the swipe
+   * feels attached; on release it springs back in 250 ms. Reduced motion: no
+   * movement at all, the renderer's crossfade still says the look changed.
+   */
   const cardStyle = $derived(
-    drag === undefined ? "" : `transform: translateX(${drag * 0.4}px)`,
+    motion.matches
+      ? ""
+      : drag === undefined
+        ? "transition: transform 250ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 200ms"
+        : `transform: translateX(${rubberBand(drag)}px); transition: opacity 200ms`,
   );
 
   /** 100% zoom: a full-resolution crop rendered exactly like Save. */
@@ -1078,7 +1091,6 @@
   function heart() {
     if (current === undefined || !stock) return;
     tap();
-    notify(hearted ? "Removed from Saved" : "Look saved");
     toggle({
       seed: current,
       name: stock,
@@ -1227,6 +1239,17 @@
         </button>
       {/each}
     </div>
+    {#if !clip && aspectOf(format)}
+      <button
+        type="button"
+        class="plain"
+        style:margin-top="8px"
+        disabled={!!busy || !!fatal}
+        onclick={positionCrop}
+      >
+        Position Crop…
+      </button>
+    {/if}
   </section>
   {#if clip}
     <p class="hint">Borders are for photos. Videos keep their own edges.</p>
