@@ -1900,6 +1900,24 @@
   .lp-final .lp-ctas {
     margin-top: clamp(32px, 7vh, 72px);
   }
+  /* Short desktop windows: the last section must fit one screen so its heading is never under the nav. */
+  @media (min-width: 861px) and (max-height: 899px) {
+    .lp-final {
+      padding-top: 72px;
+    }
+    .lp-final dl {
+      margin-top: 12px;
+    }
+    .lp-final .lp-viz {
+      margin-bottom: 10px;
+    }
+    .lp-final .lp-ctas {
+      margin-top: 16px;
+    }
+    footer {
+      padding-top: 12px;
+    }
+  }
   footer {
     padding: 24px 0 max(24px, env(safe-area-inset-bottom));
   }
