@@ -14,7 +14,7 @@ import bpy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FPS, FRAMES = 24, 120  # 5 s; frame 121 equals frame 1, so the clip loops without a jump.
-W, H = 960, 800  # 6:5, the shape of the prints area on the landing.
+W, H = 720, 600  # 6:5, the shape of the prints area on the landing.
 
 scene = bpy.context.scene
 for ob in list(bpy.data.objects):
@@ -22,9 +22,10 @@ for ob in list(bpy.data.objects):
 
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
-scene.cycles.samples = 32
+scene.cycles.samples = 16
 scene.cycles.use_denoising = True
 scene.cycles.max_bounces = 4
+scene.render.use_persistent_data = True  # Load the scene once for all frames.
 scene.render.resolution_x, scene.render.resolution_y = W, H
 scene.render.resolution_percentage = 100
 scene.render.fps = FPS
