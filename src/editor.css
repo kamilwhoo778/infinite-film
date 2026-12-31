@@ -609,7 +609,8 @@ html:has(.editor) body {
 .sheet-strip {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: 10px 8px;
+  /* 10 px: an 8 px gap rounds to 7.9 between fractional columns. */
+  gap: 10px;
 }
 .shot {
   min-width: 0;
@@ -668,7 +669,7 @@ html:has(.editor) body {
 .rolls {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 10px;
 }
 .editor .rolls button {
   padding: 0 8px;

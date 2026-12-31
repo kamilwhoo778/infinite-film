@@ -1,9 +1,8 @@
 <script lang="ts">
   /** The keyboard shortcuts in one place, opened with "?" (Lightroom: Ctrl+/). */
-  let {
-    dialog = $bindable(),
-    mod,
-  }: { dialog?: HTMLDialogElement; mod: string } = $props();
+  let { mod, onclose }: { mod: string; onclose: () => void } = $props();
+  let dialog = $state<HTMLDialogElement>();
+  const open = (node: HTMLDialogElement) => node.showModal();
   const apple = $derived(mod === "⌘");
   const keys = $derived([
     ["Next look", "→ or Space"],
@@ -24,6 +23,8 @@
 <dialog
   class="sheet shortcuts"
   bind:this={dialog}
+  use:open
+  {onclose}
   aria-labelledby="shortcuts-title"
   onclick={(e) => {
     if (e.target === dialog) dialog?.close();

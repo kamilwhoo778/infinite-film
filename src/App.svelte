@@ -190,7 +190,8 @@
     if (missing.length)
       send("sheet", { id: ++sheetId, seeds: missing, edge: 200 });
   }
-  let shortcuts = $state<HTMLDialogElement>();
+  /** The shortcut list is only in the page while it is open. */
+  let keysOpen = $state(false);
   function fill(seeds: number[]) {
     roll = seeds;
     printSheet();
@@ -1313,7 +1314,7 @@
       if (!busy && !fatal) browse();
     } else if (action === "undo") undo();
     else if (action === "redo") redo();
-    else if (action === "help") shortcuts?.showModal();
+    else if (action === "help") keysOpen = true;
     else if (action === "next") step(1);
     else if (action === "previous") step(-1);
     else if (action === "newRoll") loadRoll();
@@ -1762,7 +1763,7 @@
           <button
             type="button"
             class="plain shortcuts-link"
-            onclick={() => shortcuts?.showModal()}
+            onclick={() => (keysOpen = true)}
             aria-keyshortcuts="?"
           >
             Keyboard Shortcuts
@@ -1946,5 +1947,7 @@
     </div>
   {/if}
   <p class="sr-only" aria-live="polite">{savedNote}</p>
-  <Shortcuts bind:dialog={shortcuts} {mod} />
+  {#if keysOpen}
+    <Shortcuts {mod} onclose={() => (keysOpen = false)} />
+  {/if}
 </main>
