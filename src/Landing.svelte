@@ -69,20 +69,18 @@
   /** The other looks load when someone is about to compare, not before. */
   let warmed = $state(false);
 
-  /** Adds `in` once the element scrolls into view. */
+  /**
+   * Adds `in` as the element scrolls into view and drops it once it is fully
+   * out, so it plays again in either direction.
+   */
   function reveal(node: HTMLElement) {
     if (reduced || !("IntersectionObserver" in window)) {
       node.classList.add("lp-in");
       return;
     }
     const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting) {
-          node.classList.add("lp-in");
-          io.disconnect();
-        }
-      },
-      { threshold: 0.18, rootMargin: "0px 0px -6% 0px" },
+      ([e]) => node.classList.toggle("lp-in", e.intersectionRatio >= 0.1),
+      { threshold: [0, 0.18], rootMargin: "0px 0px -6% 0px" },
     );
     io.observe(node);
     return { destroy: () => io.disconnect() };
@@ -170,6 +168,8 @@
   }
 
   let nav = $state(false);
+  /** The section under the middle of the screen, for the dot rail. */
+  let here = $state(0);
   let page: HTMLDivElement;
   /*
    * The page scrolls normally (inertial on trackpads and phones) with gentle
@@ -229,7 +229,25 @@
     page.addEventListener("scroll", schedule, { passive: true });
     addEventListener("resize", schedule);
     addEventListener("keydown", keys);
+    const parts = [
+      ...page.querySelectorAll<HTMLElement>(
+        ":scope > header, :scope > section",
+      ),
+    ];
+    const mid =
+      "IntersectionObserver" in window
+        ? new IntersectionObserver(
+            (all) => {
+              for (const e of all)
+                if (e.isIntersecting)
+                  here = parts.indexOf(e.target as HTMLElement);
+            },
+            { root: page, rootMargin: "-50% 0px -50% 0px" },
+          )
+        : null;
+    for (const n of parts) mid?.observe(n);
     return () => {
+      mid?.disconnect();
       cancelAnimationFrame(frame);
       page.removeEventListener("scroll", top);
       page.removeEventListener("scroll", schedule);
@@ -282,6 +300,7 @@
     }}
   >
     Open Editor
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" /></svg>
   </a>
 {/snippet}
 
@@ -305,9 +324,20 @@
     {@render openEditor("lp-small")}
   </nav>
 
-  <header class="lp-hero">
+  <nav class="lp-rail" aria-label="Sections">
+    {#each [["top", "Infinite Film"], ["looks", "Looks"], ["grain", "Grain and video"], ["borders", "Borders"], ["export", "Export"]] as [id, name], i (id)}
+      <a href="#{id}" class:lp-on={here === i} aria-current={here === i ? "true" : undefined}>
+        <span>{name}</span><i aria-hidden="true"></i>
+      </a>
+    {/each}
+  </nav>
+
+  <header id="top" class="lp-hero lp-scrub" use:scrub>
     <div class="lp-hero-copy">
-      <h1>Give your photos a film look.</h1>
+      <p class="lp-eye"><b>01</b><i aria-hidden="true"></i>Infinite Film</p>
+      <h1>
+        <span class="lp-mask"><span>Give your photos a film look.</span></span>
+      </h1>
       <p class="lp-lede">
         Film grain, warm highlights and light leaks for photos and videos.
         Developed on your device, never uploaded.
@@ -420,7 +450,10 @@
   <section id="looks" class="lp-sheet lp-scrub" use:scrub>
     <div class="lp-pin">
       <div class="lp-side" use:reveal>
-        <h2>One photo. Every film.</h2>
+        <p class="lp-eye"><b>02</b><i aria-hidden="true"></i>Looks</p>
+        <h2>
+          <span class="lp-mask"><span>One photo. Every film.</span></span>
+        </h2>
         <p>
           Each look is its own film, with its own color, grain and light. Save
           the one you like and it comes back exactly the same.
@@ -482,7 +515,10 @@
       />
     </figure>
     <div class="lp-side" use:reveal>
-      <h2>Grain you can zoom into.</h2>
+      <p class="lp-eye"><b>03</b><i aria-hidden="true"></i>Grain and video</p>
+      <h2>
+        <span class="lp-mask"><span>Grain you can zoom into.</span></span>
+      </h2>
       <p>
         It’s drawn at the full size of your photo, sized like the film it comes
         from, and it moves in every frame of a video.
@@ -522,7 +558,10 @@
 
   <section id="borders" class="lp-borders lp-scrub" use:scrub>
     <div class="lp-side" use:reveal>
-      <h2>Print it with its border.</h2>
+      <p class="lp-eye"><b>04</b><i aria-hidden="true"></i>Borders</p>
+      <h2>
+        <span class="lp-mask"><span>Print it with its border.</span></span>
+      </h2>
       <p>
         35 mm with the sprocket holes, 120 with a thin black edge, or an instant
         print. The name of the film is on the edge, like on a real negative.
@@ -546,7 +585,10 @@
 
   <section id="export" class="lp-final">
     <div use:reveal>
-      <h2>Your photo stays yours.</h2>
+      <p class="lp-eye"><b>05</b><i aria-hidden="true"></i>Export</p>
+      <h2>
+        <span class="lp-mask"><span>Your photo stays yours.</span></span>
+      </h2>
       <!-- Each fact plays once as a short scene when the tiles come into view. -->
       <dl>
         <div class="lp-tile">
@@ -640,15 +682,24 @@
 
 <style>
   .landing {
-    --bg: #171412;
+    /* Warm paper ground, near-black ink, one amber accent (calm catalogue style). */
+    --bg: #f4ede3;
     --film: #050403;
-    --fg: #f6f0e7;
-    --dim: #b8aea1;
-    --line: rgb(246 240 231 / 0.14);
-    --amber: #f5b55f;
-    --edge: clamp(20px, 4vw, 64px);
+    --fg: #15120f;
+    --dim: #5b534b;
+    --line: rgb(21 18 15 / 0.12);
+    --amber: #a4500c;
+    /* On film and photos: the old light text and the bright amber. */
+    --on: #f6f0e7;
+    --on-dim: #b8aea1;
+    --glow: #f5b55f;
+    --ink: #17150f;
+    --out: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --edge: clamp(20px, 5.6vw, 94px);
     background: var(--bg);
     color: var(--fg);
+    font-family: "Inter Tight", "Inter", system-ui, sans-serif;
+    letter-spacing: 0;
     /*
      * The page scrolls inside this box with normal inertial scrolling. Gentle
      * proximity snapping settles near a section start without taking over the
@@ -677,6 +728,7 @@
     border: 2px solid var(--amber);
     border-radius: 24px;
     background: rgb(23 20 18 / 0.82);
+    color: var(--on);
     font-size: 22px;
     font-weight: 600;
   }
@@ -684,21 +736,158 @@
   :global(html:has(.landing) body) {
     overflow: hidden;
     overscroll-behavior: none;
-    background: #171412;
+    background: #f4ede3;
   }
+  /* Display type: heavy, upper case, set tight, with air between the words. */
   h1,
   h2 {
     margin: 0;
-    font-weight: 700;
-    letter-spacing: -0.038em;
-    line-height: 1.02;
+    font-weight: 900;
+    letter-spacing: -0.045em;
+    word-spacing: 0.12em;
+    line-height: 0.92;
+    text-transform: uppercase;
     text-wrap: balance;
   }
   h2 {
-    font-size: clamp(33px, 5vw, 60px);
+    font-size: clamp(34px, 4.4vw, 76px);
+  }
+  /* Section number, a short rule, then the section's name. */
+  .lp-eye {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: clamp(14px, 2.4vh, 24px);
+    font-size: clamp(12px, 0.86vw, 14px);
+    font-weight: 600;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .lp-eye b {
+    color: var(--amber);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+  .lp-eye i {
+    width: 34px;
+    height: 1.5px;
+    background: currentColor;
+    opacity: 0.4;
+  }
+  /* Headings rise out of their own line as they arrive. */
+  .lp-mask {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.06em;
+  }
+  .lp-mask > span {
+    display: block;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-mask > span {
+      translate: 0 110%;
+      transition: translate 650ms cubic-bezier(0.22, 0.61, 0.36, 1) 80ms;
+    }
+    .landing :global(.lp-in) .lp-mask > span,
+    .lp-hero .lp-mask > span {
+      translate: none;
+    }
+    .lp-hero .lp-mask > span {
+      animation: lp-rise 650ms cubic-bezier(0.22, 0.61, 0.36, 1) 120ms both;
+    }
+  }
+  @keyframes lp-rise {
+    from {
+      translate: 0 110%;
+    }
   }
   p {
     margin: 0;
+  }
+
+  /* Film-black scenes keep light words, like the dark pages of a catalogue. */
+  .lp-grain,
+  .lp-tile {
+    --fg: var(--on);
+    --dim: var(--on-dim);
+    --amber: var(--glow);
+    color: var(--fg);
+  }
+
+  /* Dot rail: where you are, and a way to jump. Names show on hover. */
+  .lp-rail {
+    position: fixed;
+    top: 50%;
+    right: max(clamp(14px, 1.6vw, 28px), env(safe-area-inset-right));
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    translate: 0 -50%;
+    /* Dark on the paper, light over the film-black scenes. */
+    color: #fff;
+    mix-blend-mode: difference;
+  }
+  .lp-rail a {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    min-height: 28px;
+    color: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-decoration: none;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .lp-rail span {
+    opacity: 0;
+    translate: 6px 0;
+    transition:
+      opacity 400ms var(--out),
+      translate 400ms var(--out);
+  }
+  .lp-rail a:hover span,
+  .lp-rail a:focus-visible span {
+    opacity: 1;
+    translate: none;
+  }
+  .lp-rail i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.3;
+    transition:
+      opacity 400ms,
+      scale 400ms var(--out);
+  }
+  .lp-rail a.lp-on i {
+    opacity: 1;
+    scale: 1.5;
+  }
+  @media (max-width: 860px) {
+    .lp-rail {
+      display: none;
+    }
+  }
+
+  /*
+   * Hero exit, tied to scroll both ways: the words drift up and fade while
+   * the frame sinks a little slower, a gentle depth with transform only.
+   */
+  .lp-live .lp-hero-copy {
+    --x: clamp(0, calc((var(--p) - 0.5) * 2.4), 1);
+    transform: translate3d(0, calc(var(--x) * -14vh), 0);
+    opacity: calc(1 - var(--x) * 1.1);
+  }
+  .lp-live .lp-compare {
+    --x: clamp(0, calc((var(--p) - 0.5) * 2.4), 1);
+    transform: translate3d(0, calc(var(--x) * -5vh), 0)
+      scale(calc(1 - var(--x) * 0.04));
   }
 
   /* Navigation */
@@ -709,14 +898,14 @@
     display: flex;
     align-items: center;
     gap: clamp(8px, 2vw, 20px);
-    height: calc(56px + env(safe-area-inset-top));
+    height: calc(64px + env(safe-area-inset-top));
     padding: env(safe-area-inset-top)
       max(var(--edge), env(safe-area-inset-right)) 0
       max(var(--edge), env(safe-area-inset-left));
     transition: background-color 300ms;
   }
   nav.lp-solid {
-    background: rgb(23 20 18 / 0.78);
+    background: rgb(244 237 227 / 0.8);
     backdrop-filter: saturate(160%) blur(20px);
     -webkit-backdrop-filter: saturate(160%) blur(20px);
   }
@@ -725,8 +914,9 @@
     align-items: center;
     gap: 8px;
     margin-right: auto;
-    font-weight: 600;
-    font-size: 16px;
+    font-weight: 900;
+    font-size: 19px;
+    letter-spacing: -0.04em;
   }
   .lp-link {
     display: grid;
@@ -735,8 +925,9 @@
     padding: 0 8px;
     color: var(--dim);
     font-size: 15px;
+    font-weight: 500;
     text-decoration: none;
-    transition: color 200ms;
+    transition: color 300ms;
   }
   .lp-link:hover {
     color: var(--fg);
@@ -748,68 +939,98 @@
   }
 
   /* Buttons */
+  /* Black pill with an arrow: lifts a little on hover, the arrow leans on. */
   .lp-pill {
-    display: inline-grid;
-    place-items: center;
-    min-height: 50px;
-    padding: 0 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    min-height: clamp(54px, 7vh, 64px);
+    padding: 0 clamp(24px, 2.2vw, 36px);
     border-radius: 999px;
-    background: var(--amber);
-    color: #20170d;
-    font-size: 17px;
+    background: var(--ink);
+    color: #fff;
+    font-size: clamp(17px, 1.3vw, 20px);
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
     transition:
-      background-color 200ms,
-      transform 150ms ease-out;
+      background-color 300ms,
+      transform 400ms var(--out);
   }
-  /* Hover tint only where hover exists; touch screens get the press cue. */
+  .lp-pill svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    transition: transform 400ms var(--out);
+  }
+  /* Hover lift only where hover exists; touch screens get the press cue. */
   @media (hover: hover) {
     .lp-pill:hover {
-      background: #ffc77c;
+      background: #000;
+      transform: translateY(-2px);
+    }
+    .lp-pill:hover svg {
+      transform: translateX(4px);
     }
   }
-  /* Press: confirms the tap landed. 150 ms, no overshoot. */
+  /* Press: confirms the tap landed. */
   .lp-pill:active {
-    transform: scale(0.96);
+    transform: scale(0.97);
+    transition-duration: 150ms;
   }
   /* Slim to look at, 44 px to touch. */
   .lp-pill.lp-small {
     position: relative;
-    min-height: 36px;
+    gap: 10px;
+    min-height: 38px;
     padding: 0 16px;
     font-size: 15px;
+  }
+  .lp-pill.lp-small svg {
+    width: 16px;
+    height: 16px;
   }
   .lp-pill.lp-small::after {
     content: "";
     position: absolute;
     inset: -4px 0;
   }
+  /* The second way in: the same pill, drawn as a line. */
   .lp-text-link {
     display: inline-grid;
     place-items: center;
-    min-height: 44px;
-    padding: 0 4px;
-    color: var(--amber);
-    font-size: 17px;
+    min-height: clamp(54px, 7vh, 64px);
+    padding: 0 clamp(22px, 2vw, 32px);
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.5);
+    color: var(--fg);
+    font-size: clamp(17px, 1.3vw, 20px);
     font-weight: 600;
     text-decoration: none;
+    transition:
+      background-color 300ms,
+      border-color 300ms;
   }
-  .lp-text-link:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
+  @media (hover: hover) {
+    .lp-text-link:hover {
+      border-color: var(--fg);
+      background: #fff;
+    }
   }
   .landing :focus-visible {
-    outline: 3px solid var(--amber);
+    outline: 2px solid var(--fg);
     outline-offset: 3px;
   }
   .lp-ctas {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 24px;
-    margin-top: 32px;
+    gap: 12px;
+    margin-top: clamp(28px, 4vh, 44px);
   }
 
   /* The first screen: one frame of film beside the words. */
@@ -829,15 +1050,17 @@
       max(var(--edge), env(safe-area-inset-left));
   }
   h1 {
-    font-size: clamp(38px, 5.4vw, 88px);
+    font-size: clamp(44px, 5.6vw, 100px);
+    line-height: 0.88;
   }
   .lp-lede,
   .lp-side p {
     margin-top: 20px;
     max-width: 38ch;
     color: var(--dim);
-    font-size: clamp(17px, 1.4vw, 20px);
-    line-height: 1.45;
+    font-size: clamp(17px, 1.4vw, 23px);
+    font-weight: 500;
+    line-height: 1.38;
     text-wrap: pretty;
   }
   .lp-compare {
@@ -854,7 +1077,7 @@
     display: flex;
     justify-content: space-between;
     padding: 0 5%;
-    color: var(--amber);
+    color: var(--glow);
     font-size: 12px;
     font-weight: 600;
     line-height: 26px;
@@ -940,7 +1163,7 @@
     left: var(--split);
     width: 2px;
     margin-left: -1px;
-    background: var(--fg);
+    background: var(--on);
     pointer-events: none;
   }
   .lp-knob {
@@ -951,7 +1174,7 @@
     height: 44px;
     margin: -22px 0 0 -22px;
     border-radius: 50%;
-    background: var(--fg);
+    background: var(--on);
     box-shadow: 0 2px 14px rgb(0 0 0 / 0.35);
   }
   .lp-knob::before,
@@ -989,6 +1212,7 @@
     padding: 5px 11px;
     border-radius: 999px;
     background: rgb(5 4 3 / 0.68);
+    color: var(--on);
     font-size: 14px;
     font-weight: 600;
     pointer-events: none;
@@ -1011,38 +1235,37 @@
     gap: 4px 16px;
     padding: 12px max(var(--edge), env(safe-area-inset-right)) 0 0;
   }
+  /* Look chips: line-bordered pills; the chosen one is filled and ringed. */
   .lp-looks {
     display: flex;
-    gap: clamp(16px, 2vw, 28px);
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .lp-looks button {
-    position: relative;
     min-height: 44px;
-    color: var(--dim);
-    font-size: 16px;
+    padding: 0 18px;
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.5);
+    color: var(--fg);
+    font-size: 15px;
     font-weight: 600;
     white-space: nowrap;
+    transition:
+      background-color 300ms,
+      border-color 300ms,
+      box-shadow 300ms;
   }
-  .lp-looks button:hover {
-    color: var(--fg);
+  @media (hover: hover) {
+    .lp-looks button:hover {
+      background: #fff;
+    }
   }
   .lp-looks button[aria-checked="true"] {
-    color: var(--amber);
+    border-color: var(--fg);
+    background: #fff;
+    box-shadow: inset 0 0 0 1px var(--fg);
   }
-  .lp-looks button::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 6px;
-    height: 2px;
-    border-radius: 1px;
-    background: var(--amber);
-    transform: scaleX(0);
-    transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
-  }
-  .lp-looks button[aria-checked="true"]::after {
-    transform: none;
-  }
-
   /*
    * Scroll-linked scenes. `--p` runs 0 -> 1 while a section crosses the screen:
    * a CSS view timeline drives it where browsers have one, the script elsewhere.
@@ -1207,7 +1430,7 @@
     position: absolute;
     inset: 0 auto 0 -1px;
     width: 2px;
-    background: var(--fg);
+    background: var(--on);
     transform: translate3d(calc(var(--d) * 100cqw), 0, 0);
     opacity: clamp(0, calc(min(var(--d), calc(1 - var(--d))) * 14), 1);
   }
@@ -1272,12 +1495,12 @@
     width: 56px;
     height: 56px;
     border-radius: 50%;
-    background: var(--amber);
+    background: var(--glow);
     color: #20170d;
   }
   .lp-play.lp-playing {
     background: rgb(5 4 3 / 0.6);
-    color: var(--fg);
+    color: var(--on);
   }
 
   /* Borders: three prints on one table. */
@@ -1341,7 +1564,7 @@
     flex-direction: column;
     padding: 88px max(var(--edge), env(safe-area-inset-right)) 0
       max(var(--edge), env(safe-area-inset-left));
-    background: var(--film);
+    background: var(--bg);
   }
   .lp-final > div {
     margin: auto 0;
@@ -1412,7 +1635,7 @@
     padding: 6px 12px;
     border-radius: 999px;
     background: rgb(5 4 3 / 0.74);
-    color: var(--fg);
+    color: var(--on);
     font-size: 13px;
     font-weight: 600;
     white-space: nowrap;
@@ -1422,7 +1645,7 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--amber);
+    background: var(--glow);
   }
   /* Still version: each scene's last frame. */
   .lp-scan,
@@ -1432,13 +1655,13 @@
   .lp-scan {
     position: absolute;
     inset: 0;
-    border-top: 2px solid var(--fg);
+    border-top: 2px solid var(--on);
   }
   .lp-crop {
     position: absolute;
     inset: 0;
     margin: auto;
-    border: 2px solid var(--fg);
+    border: 2px solid var(--on);
     border-radius: 3px;
     box-shadow: 0 0 0 100vmax rgb(5 4 3 / 0.62);
     opacity: 0;
@@ -1449,7 +1672,7 @@
     left: 8px;
     padding: 3px 8px;
     border-radius: 999px;
-    background: var(--fg);
+    background: var(--on);
     color: #20170d;
     font-size: 12px;
     font-weight: 700;
@@ -1500,7 +1723,7 @@
   .lp-chip-saved {
     left: 26%;
     bottom: 16%;
-    background: var(--fg);
+    background: var(--on);
     color: #20170d;
     transform: translate3d(calc(-50% + 48cqw), 0, 0);
   }
@@ -1657,7 +1880,7 @@
   }
   footer p {
     max-width: 78ch;
-    color: #9a9083;
+    color: var(--dim);
     font-size: 13px;
     line-height: 1.5;
   }
@@ -1666,10 +1889,10 @@
   .lp-prints,
   .lp-final > div {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(22px);
     transition:
-      opacity 300ms cubic-bezier(0.2, 0, 0, 1),
-      transform 500ms cubic-bezier(0.05, 0.7, 0.1, 1);
+      opacity 800ms ease,
+      transform 900ms var(--out);
   }
   /* Reveal: content arrives as it scrolls in, fast enough to read at once. */
   .landing :global(.lp-in) {

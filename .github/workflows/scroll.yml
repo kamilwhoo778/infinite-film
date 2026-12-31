@@ -1,0 +1,42 @@
+name: Scroll check
+# Builds the site, then scrolls the landing down and back up at 1440x900 in headless Chromium,
+# with motion on and with reduced motion. Fails on any console error, page error or failed request.
+on:
+  workflow_dispatch:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scroll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PLAYWRIGHT_VERSION: 1.66.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save "playwright@${PLAYWRIGHT_VERSION}"
+          npx playwright install --with-deps chromium
+      - name: Scroll down and up
+        run: |
+          SITE_ROOT=dist SERVE_ONLY=true PORT=4173 node .github/scripts/shots.mjs &
+          for i in $(seq 30); do curl -fs http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          ORIGIN=http://127.0.0.1:4173 OUT_DIR=scroll MOTION=no-preference node .github/scripts/scroll.mjs
+          ORIGIN=http://127.0.0.1:4173 OUT_DIR=scroll MOTION=reduce node .github/scripts/scroll.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: scroll
+          path: scroll/
+          retention-days: 14
+          if-no-files-found: warn
