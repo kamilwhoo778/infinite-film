@@ -172,9 +172,9 @@
   let here = $state(0);
   let page: HTMLDivElement;
   /*
-   * The page scrolls normally (inertial on trackpads and phones) with gentle
-   * proximity snapping in CSS (owner decision D1). Arrow keys, Page Up/Down
-   * and Space still move one section at a time.
+   * Mandatory CSS snapping moves the page one section per wheel notch or
+   * swipe. Arrow keys, Page Up/Down and Space move one section at a time here.
+   * With reduced motion the wheel does the same, but jumps without the glide.
    */
   function stops() {
     return [
@@ -205,6 +205,22 @@
     return Math.max(prev.top, prev.bottom - vh);
   }
   const go = (dir: 1 | -1) => settle(step(dir));
+  /*
+   * Reduced motion only: native snapping glides, so the wheel jumps instead.
+   * One gesture (a notch, or a whole trackpad swipe with its momentum) moves
+   * one step; the next step waits until the wheel has been quiet for 180 ms.
+   */
+  let wheelQuiet = 0;
+  let wheelBusy = false;
+  function wheel(e: WheelEvent) {
+    if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    clearTimeout(wheelQuiet);
+    wheelQuiet = window.setTimeout(() => (wheelBusy = false), 180);
+    if (wheelBusy) return;
+    wheelBusy = true;
+    go(e.deltaY > 0 ? 1 : -1);
+  }
   function keys(e: KeyboardEvent) {
     const el = e.target as HTMLElement;
     if (el.closest("input, button, a")) return;
@@ -229,6 +245,7 @@
     page.addEventListener("scroll", schedule, { passive: true });
     addEventListener("resize", schedule);
     addEventListener("keydown", keys);
+    if (reduced) page.addEventListener("wheel", wheel, { passive: false });
     const parts = [
       ...page.querySelectorAll<HTMLElement>(
         ":scope > header, :scope > section",
@@ -253,6 +270,8 @@
       page.removeEventListener("scroll", schedule);
       removeEventListener("resize", schedule);
       removeEventListener("keydown", keys);
+      page.removeEventListener("wheel", wheel);
+      clearTimeout(wheelQuiet);
     };
   });
 </script>
@@ -701,29 +720,28 @@
     font-family: "Inter Tight", "Inter", system-ui, sans-serif;
     letter-spacing: 0;
     /*
-     * The page scrolls inside this box with normal inertial scrolling. Gentle
-     * proximity snapping settles near a section start without taking over the
-     * gesture (owner decision D1). The document itself stays still, so Safari's
-     * toolbar does not resize the screens halfway through a scroll.
+     * The page scrolls inside this box. Mandatory snapping with
+     * scroll-snap-stop: always makes one wheel notch, swipe or key press land
+     * on the next section's top (owner, 2026-12-31). The document itself stays
+     * still, so Safari's toolbar does not resize the screens halfway through.
      */
     position: fixed;
     inset: 0;
     overflow-x: clip;
     overflow-y: auto;
     overscroll-behavior: none;
-    scroll-snap-type: y proximity;
+    scroll-snap-type: y mandatory;
   }
   /*
-   * Snap only to sections that are one screen tall, so a rest point never cuts
-   * a heading or a label. The pinned Looks roll is taller than the window and
-   * scrolls freely; a section whose content outgrows a short window scrolls
-   * freely inside itself (a snap area taller than the window allows any stop).
+   * Every section snaps at its top and cannot be skipped. A section taller
+   * than the window (the pinned Looks roll, or any section on a short window)
+   * is a snap area larger than the screen, so the browser lets it scroll and
+   * scrub freely inside, then hands on to the next section's top.
    */
   .landing > :global(header),
-  .landing > :global(.lp-grain),
-  .landing > :global(.lp-borders),
-  .landing > :global(.lp-final) {
+  .landing > :global(section) {
     scroll-snap-align: start;
+    scroll-snap-stop: always;
   }
   .landing.dragging::after {
     content: "Drop to open";
@@ -895,7 +913,7 @@
     scale: 1.5;
   }
   @media (max-width: 860px) {
-    .lp-rail {
+    nav.lp-rail {
       display: none;
     }
   }
@@ -1013,6 +1031,11 @@
     min-height: 38px;
     padding: 0 16px;
     font-size: 15px;
+  }
+  @media (pointer: coarse) {
+    .lp-pill.lp-small {
+      min-height: 44px;
+    }
   }
   .lp-pill.lp-small svg {
     width: 16px;

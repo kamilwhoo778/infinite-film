@@ -12,7 +12,7 @@ concurrency:
 jobs:
   scroll:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       PLAYWRIGHT_VERSION: 1.66.1
     steps:
@@ -47,6 +47,18 @@ jobs:
             done
           done
           exit $fail
+      # One wheel notch, swipe or key press moves exactly one section, both ways.
+      - name: One gesture, one section
+        run: |
+          SITE_ROOT=dist SERVE_ONLY=true PORT=4175 node .github/scripts/shots.mjs &
+          for i in $(seq 30); do curl -fs http://127.0.0.1:4175/ >/dev/null && break; sleep 1; done
+          fail=0
+          for h in 900 768 1080; do
+            for m in no-preference reduce; do
+              ORIGIN=http://127.0.0.1:4175 MOTION=$m WIDTH=1440 HEIGHT=$h node .github/scripts/step.mjs || fail=1
+            done
+          done
+          exit $fail
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -54,3 +66,4 @@ jobs:
           path: sections/
           retention-days: 14
           if-no-files-found: warn
+
