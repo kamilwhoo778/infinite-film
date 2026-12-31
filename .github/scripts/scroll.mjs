@@ -32,6 +32,7 @@ const take = async (dir) => {
   await tab.waitForTimeout(450);
   await tab.screenshot({ path: path.join(out, `${motion}-${String(shot++).padStart(2, "0")}-${dir}.png`) });
 };
+let deepest = 0;
 // Wheel steps, like a person scrolling, so scroll-linked scenes run as they would.
 await tab.mouse.move(720, 450);
 for (let i = 1; i <= stops; i++) {
@@ -41,6 +42,7 @@ for (let i = 1; i <= stops; i++) {
     await tab.mouse.wheel(0, 120);
     await tab.waitForTimeout(16);
   }
+  deepest = Math.max(deepest, await tab.$eval(box, (el) => el.scrollTop));
   await take("down");
 }
 for (let i = stops - 1; i >= 0; i--) {
@@ -54,6 +56,7 @@ for (let i = stops - 1; i >= 0; i--) {
 const top = await tab.$eval(box, (el) => el.scrollTop);
 await browser.close();
 
-console.log(`scrolled ${height}px down and back to ${top}px, ${shot} shots, ${errors.length} errors`);
+console.log(`reached ${deepest} of ${height}px, back to ${top}px, ${shot} shots, ${errors.length} errors`);
+if (deepest < height - 8) errors.push(`wheel scrolling stopped at ${deepest}px of ${height}px`);
 for (const e of errors) console.log(`::error::${e}`);
 if (errors.length || top > 4) process.exit(1);

@@ -816,24 +816,33 @@
   }
 
   /* Dot rail: where you are, and a way to jump. Names show on hover. */
-  .lp-rail {
+  /* Undoes the top bar's nav rules: only the dots take the pointer. */
+  nav.lp-rail {
     position: fixed;
-    top: 50%;
-    right: max(clamp(14px, 1.6vw, 28px), env(safe-area-inset-right));
+    inset: 50% max(clamp(14px, 1.6vw, 28px), env(safe-area-inset-right)) auto
+      auto;
     z-index: 15;
     display: flex;
     flex-direction: column;
+    align-items: flex-end;
     gap: 2px;
+    height: auto;
+    padding: 0;
+    background: none;
+    pointer-events: none;
     translate: 0 -50%;
     /* Dark on the paper, light over the film-black scenes. */
     color: #fff;
     mix-blend-mode: difference;
   }
   .lp-rail a {
+    position: relative;
+    pointer-events: auto;
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: 10px;
+    min-width: 24px;
     min-height: 28px;
     color: inherit;
     font-size: 12px;
@@ -844,6 +853,9 @@
     white-space: nowrap;
   }
   .lp-rail span {
+    position: absolute;
+    right: 22px;
+    pointer-events: none;
     opacity: 0;
     translate: 6px 0;
     transition:
