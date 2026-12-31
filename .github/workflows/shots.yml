@@ -1,0 +1,54 @@
+name: Screenshots
+# Builds the site, serves dist/ and takes 1440x900 screenshots in light and dark.
+# Run by hand (Actions > Screenshots > Run workflow, or `gh workflow run shots.yml`)
+# or by adding the `shots` label to a pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: Comma-separated paths to capture
+        default: /,/app
+      full_page:
+        description: Capture the full page height, not just the first screen
+        type: boolean
+        default: false
+  pull_request:
+    types: [labeled, synchronize]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shots:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'shots')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PLAYWRIGHT_VERSION: 1.66.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save "playwright@${PLAYWRIGHT_VERSION}"
+          npx playwright install --with-deps chromium
+      - name: Take screenshots
+        env:
+          SITE_ROOT: dist
+          PAGES: ${{ inputs.pages || '/,/app' }}
+          FULL_PAGE: ${{ inputs.full_page && 'true' || 'false' }}
+          OUT_DIR: shots
+        run: node .github/scripts/shots.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shots
+          path: shots/
+          retention-days: 14
+          if-no-files-found: error
