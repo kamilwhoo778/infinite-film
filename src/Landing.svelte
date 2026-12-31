@@ -789,7 +789,7 @@
       translate: 0 110%;
       transition: translate 650ms cubic-bezier(0.22, 0.61, 0.36, 1) 80ms;
     }
-    .landing :global(.lp-in) .lp-mask > span,
+    :global(.lp-in) .lp-mask > span,
     .lp-hero .lp-mask > span {
       translate: none;
     }
