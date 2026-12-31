@@ -26,6 +26,13 @@ export function swipeStep(dx: number, dy: number, elapsed: number): -1 | 0 | 1 {
 export const ROW_SLOP = 8;
 
 /**
+ * True when a press moved far enough to be a drag, not a click. A mouse drag
+ * across a Saved row must not use that look.
+ */
+export const dragged = (dx: number, dy: number) =>
+  Math.hypot(dx, dy) >= ROW_SLOP;
+
+/**
  * Which Saved row stays open after the finger lifts from `seed`'s row, moved
  * by dx and drawn at shift (px, <= 0). A tap keeps what was open.
  */

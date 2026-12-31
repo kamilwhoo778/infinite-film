@@ -914,7 +914,8 @@ html:has(.editor) body {
     display: none;
   }
 }
-@media (max-width: 359px) {
+/* Below 375 px "Export" needs the icon's room (USABILITY.md #9). */
+@media (max-width: 374px) {
   .save .icon {
     display: none;
   }
@@ -1387,18 +1388,22 @@ dialog.crop-editor {
     font-size: 13px;
   }
   .editor:not(.touch) :is(.filled, .tinted, .gray, .plain, .bar-button),
-  .editor:not(.touch) :is(.row, .slider.inline, .text, .hud, .toast, .alert p, .export p),
+  .editor:not(.touch)
+    :is(.row, .slider.inline, .text, .hud, .toast, .alert p, .export p),
   .editor:not(.touch) .rolls button,
   .editor:not(.touch) .start button {
     font-size: 13px;
   }
-  .editor:not(.touch) :is(.kind, .facts, .shot, .hint, .group h3, .names small, .footnote),
-  .editor:not(.touch) :is(.zoom-label, .film-choices button, .shape-choices button),
+  .editor:not(.touch)
+    :is(.kind, .facts, .shot, .hint, .group h3, .names small, .footnote),
+  .editor:not(.touch)
+    :is(.zoom-label, .film-choices button, .shape-choices button),
   .editor:not(.touch) .dials button,
   .editor:not(.touch) .bar .title small {
     font-size: 11px;
   }
-  .editor:not(.touch) :is(.about h2, .sheet h2, .alert h2, .export h2, .bar h1) {
+  .editor:not(.touch)
+    :is(.about h2, .sheet h2, .alert h2, .export h2, .bar h1) {
     font-size: 13px;
     font-weight: 600;
   }
@@ -1463,7 +1468,8 @@ dialog.crop-editor {
     color: var(--label);
     font-weight: 500;
   }
-  .editor:not(.touch) :is(.rolls button, .tools .gray:not(.holding)):hover:not(:disabled) {
+  .editor:not(.touch)
+    :is(.rolls button, .tools .gray:not(.holding)):hover:not(:disabled) {
     background: var(--gray);
   }
   .editor:not(.touch) .tools {
@@ -1574,5 +1580,103 @@ dialog.crop-editor {
   .editor dialog::backdrop,
   dialog.crop-editor {
     animation: none !important;
+  }
+}
+
+/*
+ * Usability pass (USABILITY.md, 2026-12-31): every touch target 44 px, every
+ * pointer target 24 px, 8 px between neighbours, nothing cut at 360 px.
+ */
+.leading {
+  gap: 8px;
+  margin-right: 8px;
+}
+.home {
+  justify-content: center;
+  min-width: 44px;
+}
+.shape-choices {
+  gap: 8px;
+}
+.desk > .rolls {
+  margin-top: 1px;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.card-head h3 {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--label2);
+}
+.editor .reset {
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 15px;
+}
+.editor .reset:disabled {
+  opacity: 0.4;
+}
+.slider.inline .reset {
+  flex: none;
+}
+.shortcuts-link {
+  justify-self: start;
+  min-height: 44px;
+  font-size: 15px;
+}
+.editor.touch .segmented button {
+  height: 44px;
+}
+.editor.touch .segmented button::after {
+  inset: 0;
+}
+.editor.touch input[type="range"] {
+  height: 44px;
+}
+@media (max-width: 559px) {
+  /* The title takes what the buttons leave, so Undo and Redo always fit. */
+  .editor .bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .editor .bar h1.brand {
+    justify-self: center;
+    max-width: 100%;
+  }
+  /* The last slider clears the floating toolbar. */
+  .control {
+    padding-bottom: 16px;
+  }
+  /* Crop & Border: the shape row and Position Crop fit under the photo. */
+  .editor.pane-border .control {
+    flex-basis: 168px;
+  }
+}
+/* iPad held upright: More Like This and New Roll above the prints, in view. */
+@media (min-width: 560px) and (orientation: portrait) {
+  .desk > .rolls {
+    order: -1;
+  }
+  .desk > .segmented {
+    order: -2;
+  }
+}
+@media (min-width: 1024px) and (pointer: fine) and (hover: hover) {
+  .editor:not(.touch) .home {
+    min-width: 28px;
+  }
+  .editor:not(.touch) .card-head {
+    min-height: 32px;
+  }
+  .editor:not(.touch) .reset,
+  .editor:not(.touch) .shortcuts-link {
+    min-height: 24px;
+    font-size: 13px;
+  }
+  .editor:not(.touch) .card-head h3 {
+    font-size: 11px;
   }
 }

@@ -43,9 +43,22 @@ describe("editor keys", () => {
       expect(press("o", mod)).toBe("open");
       expect(press("o", mod, { ready: false })).toBe("open");
       expect(press("s", mod)).toBe("save");
-      expect(press("z", mod)).toBe("previousLook");
-      expect(press("z", { ...mod, shiftKey: true })).toBeUndefined();
+      expect(press("z", mod)).toBe("undo");
+      expect(press("z", { ...mod, shiftKey: true })).toBe("redo");
+      expect(press("z", { ...mod, shiftKey: true }, { ready: false })).toBe(
+        undefined,
+      );
+      expect(press("o", { ...mod, shiftKey: true })).toBeUndefined();
     }
+    expect(press("y", { ctrlKey: true })).toBe("redo");
+    // ⌘Y is the browser's history on a Mac.
+    expect(press("y", { metaKey: true })).toBeUndefined();
+  });
+
+  it("? opens the shortcut list, with or without a photo", () => {
+    expect(press("?", { shiftKey: true })).toBe("help");
+    expect(press("?", { shiftKey: true }, { ready: false })).toBe("help");
+    expect(press("?", {}, { focus: "input" })).toBeUndefined();
   });
 
   it("leaves browser shortcuts alone", () => {
