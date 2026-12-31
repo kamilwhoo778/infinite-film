@@ -11,6 +11,48 @@
   const reduced =
     typeof matchMedia !== "undefined" &&
     matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** Browsers that link animation to scrolling in CSS need no script for it. */
+  const timeline =
+    typeof CSS !== "undefined" && CSS.supports("animation-timeline: view()");
+  /** Scroll-linked pictures move only once the page is up and motion is welcome. */
+  let live = $state(false);
+  /** The film sweeps across the first photo once, until someone takes the handle. */
+  let intro = $state(true);
+
+  /*
+   * Where CSS scroll timelines are missing (Firefox, older Safari), the script
+   * gives each tracked section `--p`: 0 as its top enters at the bottom of the
+   * screen, 1 as its bottom leaves at the top. Only sections on screen are read.
+   */
+  // Read by the scroll handler only; nothing on the page renders from it.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  const tracked = new Set<HTMLElement>();
+  let frame = 0;
+  function measure() {
+    frame = 0;
+    const vh = innerHeight;
+    for (const n of tracked) {
+      const r = n.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, (vh - r.top) / (vh + r.height)));
+      n.style.setProperty("--p", p.toFixed(4));
+    }
+  }
+  const schedule = () => (frame ||= requestAnimationFrame(measure));
+  function scrub(node: HTMLElement) {
+    if (reduced || timeline || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) tracked.add(node);
+      else tracked.delete(node);
+      schedule();
+    });
+    io.observe(node);
+    return {
+      destroy() {
+        io.disconnect();
+        tracked.delete(node);
+      },
+    };
+  }
 
   const S = "/showcase/";
   const sizes = [900, 1536];
@@ -49,19 +91,36 @@
   /** The clip downloads and plays only when someone asks for it. */
   let clip: HTMLVideoElement,
     playing = $state(false);
-  function toggleClip() {
-    if (!clip.paused) {
-      clip.pause();
-      return;
-    }
+  /** Someone paused it: it stays paused until they play it again. */
+  let held = false;
+  function playClip() {
     if (!clip.src) clip.src = S + "waves.mp4";
     clip.play().catch(() => (playing = false));
   }
-  /** Out of sight, the clip rests. */
+  function toggleClip() {
+    if (!clip.paused) {
+      held = true;
+      clip.pause();
+      return;
+    }
+    held = false;
+    playClip();
+  }
+  /**
+   * Half in view, the clip plays by itself to show the grain moving, unless
+   * motion is reduced or the connection asks to save data. Out of sight, it rests.
+   */
   function rest(node: HTMLElement) {
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) clip.pause();
-    });
+    const saveData = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection?.saveData;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.intersectionRatio < 0.5) clip.pause();
+        else if (!reduced && !saveData && !held) playClip();
+      },
+      { threshold: [0, 0.5] },
+    );
     io.observe(node);
     return { destroy: () => io.disconnect() };
   }
@@ -97,6 +156,7 @@
     )
       return;
     cancelAnimationFrame(raf);
+    intro = false;
     dragging_ = true;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     at(e);
@@ -164,10 +224,16 @@
   onMount(() => {
     const top = () => (nav = page.scrollTop > 40);
     top();
+    live = !reduced && (timeline || "IntersectionObserver" in window);
     page.addEventListener("scroll", top, { passive: true });
+    page.addEventListener("scroll", schedule, { passive: true });
+    addEventListener("resize", schedule);
     addEventListener("keydown", keys);
     return () => {
+      cancelAnimationFrame(frame);
       page.removeEventListener("scroll", top);
+      page.removeEventListener("scroll", schedule);
+      removeEventListener("resize", schedule);
       removeEventListener("keydown", keys);
     };
   });
@@ -219,7 +285,7 @@
   </a>
 {/snippet}
 
-<div class="landing" class:dragging bind:this={page}>
+<div class="landing" class:dragging class:lp-live={live} bind:this={page}>
   <nav class:lp-solid={nav} aria-label="Main">
     <span class="lp-brand">
       <svg aria-hidden="true" width="28" height="18" viewBox="0 0 42 26">
@@ -232,6 +298,7 @@
       </svg>
       Infinite Film
     </span>
+    <a class="lp-link" href="#looks">Looks</a>
     <a class="lp-link" href="#grain">Grain and video</a>
     <a class="lp-link" href="#borders">Borders</a>
     <a class="lp-link" href="#export">Export</a>
@@ -270,7 +337,11 @@
         <!-- svelte-ignore a11y_no_static_element_interactions (the range input inside is the accessible control) -->
         <div
           class="lp-wipe"
+          class:lp-intro={intro}
           style:--split="{split}%"
+          onanimationend={(e) => {
+            if (e.target === e.currentTarget) intro = false;
+          }}
           onpointerenter={() => (warmed = true)}
           onpointerdown={dragStart}
           onpointermove={dragMove}
@@ -317,6 +388,7 @@
             max="100"
             step="1"
             bind:value={split}
+            oninput={() => (intro = false)}
             aria-label="Compare film and original"
             aria-valuetext="{Math.round(split)}% film, {look.film}"
           />
@@ -331,6 +403,7 @@
               aria-checked={i === chosen}
               onclick={() => {
                 warmed = true;
+                intro = false;
                 chosen = i;
                 if (split < 5) animateSplit(50);
               }}
@@ -343,7 +416,60 @@
     </div>
   </header>
 
-  <section id="grain" class="lp-grain">
+  <!-- The same frame on each film, developed one by one as the roll passes. -->
+  <section id="looks" class="lp-sheet lp-scrub" use:scrub>
+    <div class="lp-pin">
+      <div class="lp-side" use:reveal>
+        <h2>One photo. Every film.</h2>
+        <p>
+          Each look is its own film, with its own color, grain and light. Save
+          the one you like and it comes back exactly the same.
+        </p>
+      </div>
+      <div class="lp-track">
+        <ol class="lp-roll">
+          {#each [{ id: "original", label: "Straight from the camera", film: "Original" }, ...looks] as l, i (l.id)}
+            <li class="lp-frame" style:--i={i}>
+              <p class="lp-edge" aria-hidden="true">
+                <span>{l.film}</span><span>{i * 2 + 12}</span><span>
+                  {i * 2 + 12}A
+                </span>
+              </p>
+              <div class="lp-shot">
+                <img
+                  src="{S}plaza-original-900.webp"
+                  srcset={files("plaza-original")}
+                  sizes="(max-width: 860px) 78vw, 40vw"
+                  width="1536"
+                  height="1024"
+                  alt={i ? "" : "The square straight from the camera"}
+                  loading="lazy"
+                  draggable="false"
+                />
+                {#if i}
+                  <img
+                    class="lp-dev"
+                    src="{S}plaza-{l.id}-900.webp"
+                    srcset={files("plaza-" + l.id)}
+                    sizes="(max-width: 860px) 78vw, 40vw"
+                    width="1536"
+                    height="1024"
+                    alt="The same square on {l.film}"
+                    loading="lazy"
+                    draggable="false"
+                  />
+                  <span class="lp-front" aria-hidden="true"></span>
+                {/if}
+              </div>
+              <p class="lp-cap"><strong>{l.film}</strong> {l.label}</p>
+            </li>
+          {/each}
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="grain" class="lp-grain lp-scrub" use:scrub>
     <figure class="lp-close">
       <img
         src="{S}grain.webp"
@@ -394,7 +520,7 @@
     </div>
   </section>
 
-  <section id="borders" class="lp-borders">
+  <section id="borders" class="lp-borders lp-scrub" use:scrub>
     <div class="lp-side" use:reveal>
       <h2>Print it with its border.</h2>
       <p>
@@ -421,20 +547,78 @@
   <section id="export" class="lp-final">
     <div use:reveal>
       <h2>Your photo stays yours.</h2>
+      <!-- Each fact plays once as a short scene when the tiles come into view. -->
       <dl>
-        <div>
+        <div class="lp-tile">
           <dt>On your device</dt>
+          <dd class="lp-viz lp-viz-device" aria-hidden="true">
+            <img
+              src="{S}plaza-original-900.webp"
+              width="900"
+              height="600"
+              alt=""
+              loading="lazy"
+            />
+            <img
+              class="lp-dev"
+              src="{S}plaza-warm-900.webp"
+              width="900"
+              height="600"
+              alt=""
+              loading="lazy"
+            />
+            <span class="lp-scan"></span>
+            <span class="lp-chip lp-chip-a">Developing on this device</span>
+            <span class="lp-chip lp-chip-b">Nothing uploaded</span>
+          </dd>
           <dd>No account and no upload. It works offline once it’s loaded.</dd>
         </div>
-        <div>
+        <div class="lp-tile">
           <dt>Full size</dt>
+          <dd class="lp-viz lp-viz-crop" aria-hidden="true">
+            <img
+              src="{S}plaza-mono-900.webp"
+              width="900"
+              height="600"
+              alt=""
+              loading="lazy"
+            />
+            {#each ["4:5", "1:1", "9:16", "Cinema"] as c, i (c)}
+              <span class="lp-crop lp-crop-{i}" style:--i={i}>
+                <span>{c}</span>
+              </span>
+            {/each}
+          </dd>
           <dd>
             Photos keep their resolution and camera data, videos their sound.
             Crop to 4:5, 1:1, 9:16 or Cinema.
           </dd>
         </div>
-        <div>
+        <div class="lp-tile">
           <dt>The same look again</dt>
+          <dd class="lp-viz lp-viz-saved" aria-hidden="true">
+            <span class="lp-pair">
+              <img
+                src="{S}plaza-night-900.webp"
+                width="900"
+                height="600"
+                alt=""
+                loading="lazy"
+              />
+              <span>Photo</span>
+            </span>
+            <span class="lp-pair lp-next">
+              <img
+                src="{S}waves.webp"
+                width="1280"
+                height="720"
+                alt=""
+                loading="lazy"
+              />
+              <span>Next clip</span>
+            </span>
+            <span class="lp-chip lp-chip-saved">Saved look</span>
+          </dd>
           <dd>Save a look you like and use it on the next photo or clip.</dd>
         </div>
       </dl>
@@ -710,6 +894,42 @@
     opacity: 0;
     transition: opacity 260ms ease-out;
   }
+  /*
+   * First load: the film sweeps over the plain photo from the left edge to the
+   * middle while the frame settles from slightly close (M3 emphasized
+   * decelerate). The handle and its labels arrive after. One pass only.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    .lp-wipe.lp-intro {
+      animation: lp-develop 1700ms cubic-bezier(0.2, 0, 0, 1) 450ms backwards;
+    }
+    .lp-wipe.lp-intro img {
+      animation: lp-settle 2200ms cubic-bezier(0.05, 0.7, 0.1, 1) backwards;
+    }
+    .lp-wipe.lp-intro .lp-tag,
+    .lp-wipe.lp-intro .lp-divider {
+      animation: lp-arrive 350ms cubic-bezier(0.05, 0.7, 0.1, 1) 1900ms
+        backwards;
+    }
+  }
+  @keyframes lp-develop {
+    from {
+      --split: 0%;
+    }
+    to {
+      --split: 50%;
+    }
+  }
+  @keyframes lp-settle {
+    from {
+      transform: scale(1.07);
+    }
+  }
+  @keyframes lp-arrive {
+    from {
+      opacity: 0;
+    }
+  }
   .lp-wipe .lp-after.lp-on {
     opacity: 1;
   }
@@ -823,6 +1043,178 @@
     transform: none;
   }
 
+  /*
+   * Scroll-linked scenes. `--p` runs 0 -> 1 while a section crosses the screen:
+   * a CSS view timeline drives it where browsers have one, the script elsewhere.
+   * Everything driven by it lives under `.lp-live`, so reduced motion and a
+   * page without its script show the finished, still version.
+   */
+  @property --p {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+  @property --split {
+    syntax: "<percentage>";
+    inherits: true;
+    initial-value: 50%;
+  }
+  .landing.lp-live .lp-scrub {
+    --p: 0;
+  }
+  @supports (animation-timeline: view()) {
+    .landing.lp-live .lp-scrub {
+      animation: lp-scrub linear both;
+      animation-timeline: view();
+    }
+  }
+  @keyframes lp-scrub {
+    from {
+      --p: 0;
+    }
+    to {
+      --p: 1;
+    }
+  }
+
+  /* Looks: a roll of the same frame on each film, a sticky scene. */
+  .lp-sheet {
+    --fw: min(44vw, calc((100svh - 330px) * 1.5));
+    background: var(--bg);
+  }
+  .lp-pin {
+    box-sizing: border-box;
+    display: grid;
+    align-content: center;
+    gap: clamp(24px, 5svh, 48px);
+    min-height: 100svh;
+    padding: 88px 0 48px;
+  }
+  .lp-sheet .lp-side {
+    padding: 0 max(var(--edge), env(safe-area-inset-left));
+  }
+  .lp-track {
+    container-type: inline-size;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .lp-roll {
+    display: flex;
+    gap: 14px;
+    width: max-content;
+    margin: 0;
+    padding: 0 max(var(--edge), env(safe-area-inset-right)) 0
+      max(var(--edge), env(safe-area-inset-left));
+    list-style: none;
+    background: var(--film);
+    background-clip: content-box;
+  }
+  .lp-frame {
+    width: var(--fw);
+    scroll-snap-align: center;
+    background: var(--film);
+  }
+  .lp-frame:first-child {
+    padding-left: 14px;
+    margin-left: -14px;
+  }
+  .lp-frame:last-child {
+    padding-right: 14px;
+    margin-right: -14px;
+  }
+  .lp-frame .lp-edge {
+    padding: 0 6%;
+  }
+  .lp-frame::before {
+    content: "";
+    display: block;
+    height: 22px;
+    background: repeating-linear-gradient(
+        90deg,
+        transparent 0 9px,
+        var(--bg) 9px 19px,
+        transparent 19px 28px
+      )
+      0 100% / 100% 11px no-repeat;
+  }
+  .lp-shot {
+    position: relative;
+    container-type: inline-size;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+  }
+  .lp-shot img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .lp-front {
+    display: none;
+  }
+  .lp-cap {
+    padding: 10px 6% 14px;
+    color: var(--dim);
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .lp-cap strong {
+    display: block;
+    color: var(--fg);
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .lp-frame:first-child .lp-cap strong {
+    color: var(--dim);
+  }
+  /*
+   * Live: the section is tall and the roll is pinned. Scrolling pulls the roll
+   * sideways (`--q`) and each film develops over the plain frame in turn
+   * (`--d`), its leading edge a thin line, as in the editor's compare view.
+   * Frames waiting their turn sit back a little and come forward as they develop.
+   */
+  .lp-live .lp-sheet {
+    --q: clamp(0, calc((var(--p) - 0.3) / 0.4), 1);
+    height: 240svh;
+  }
+  .lp-live .lp-pin {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+  }
+  .lp-live .lp-track {
+    overflow: visible;
+  }
+  .lp-live .lp-roll {
+    transform: translate3d(calc((100cqw - 100%) * var(--q)), 0, 0);
+    will-change: transform;
+  }
+  .lp-live .lp-frame {
+    --d: clamp(0, calc((var(--q) - 0.06 - (var(--i) - 1) * 0.3) / 0.26), 1);
+  }
+  .lp-live .lp-frame:not(:first-child) .lp-shot {
+    transform: scale(calc(0.9 + var(--d) * 0.1));
+    opacity: calc(0.55 + var(--d) * 0.45);
+  }
+  .lp-live .lp-dev {
+    clip-path: inset(0 calc(100% - var(--d) * 100%) 0 0);
+  }
+  .lp-live .lp-front {
+    display: block;
+    position: absolute;
+    inset: 0 auto 0 -1px;
+    width: 2px;
+    background: var(--fg);
+    transform: translate3d(calc(var(--d) * 100cqw), 0, 0);
+    opacity: clamp(0, calc(min(var(--d), calc(1 - var(--d))) * 14), 1);
+  }
+  .lp-live .lp-frame:not(:first-child) .lp-cap {
+    opacity: calc(0.35 + var(--d) * 0.65);
+  }
+
   /* Grain: the close-up fills its half of the screen. */
   .lp-grain {
     display: grid;
@@ -841,6 +1233,17 @@
     height: 100%;
     object-fit: cover;
     object-position: 60% 40%;
+  }
+  .lp-close {
+    overflow: hidden;
+  }
+  /* Scrolling moves the lens in: the grain holds up close, as it does at full size. */
+  .lp-live .lp-close img {
+    transform: scale(
+      calc(1 + clamp(0, calc((var(--p) - 0.12) * 1.7), 1) * 0.85)
+    );
+    transform-origin: 60% 38%;
+    will-change: transform;
   }
   .lp-side {
     align-self: center;
@@ -913,6 +1316,24 @@
     z-index: 1;
     transform: rotate(-1deg);
   }
+  /*
+   * The three prints arrive as one stack and are dealt out to either side as
+   * the section scrolls up, so each border is seen on its own.
+   */
+  .lp-live .lp-borders {
+    --f: clamp(0, calc((var(--p) - 0.1) * 3.2), 1);
+  }
+  .lp-live .lp-print-120 {
+    transform: translate3d(calc((1 - var(--f)) * 62%), calc(4% * var(--f)), 0)
+      rotate(calc(-5deg * var(--f)));
+  }
+  .lp-live .lp-print-35mm {
+    transform: translate3d(calc((var(--f) - 1) * 62%), calc(-3% * var(--f)), 0)
+      rotate(calc(4deg * var(--f)));
+  }
+  .lp-live .lp-print-instant {
+    transform: scale(calc(1.06 - 0.06 * var(--f))) rotate(-1deg);
+  }
 
   /* What happens to the photo, and the way in */
   .lp-final {
@@ -928,8 +1349,8 @@
   dl {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: clamp(24px, 4vw, 64px);
-    margin: clamp(32px, 6vh, 64px) 0 0;
+    gap: clamp(12px, 1.4vw, 20px);
+    margin: clamp(28px, 5vh, 56px) 0 0;
   }
   dt {
     font-size: 20px;
@@ -942,6 +1363,291 @@
     color: var(--dim);
     font-size: 17px;
     line-height: 1.45;
+  }
+
+  /* Each fact as a tile: a short scene on top, the words under it. */
+  .lp-tile {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 24px;
+    border-radius: 22px;
+    background: #14110f;
+    overflow: hidden;
+  }
+  .lp-tile dt,
+  .lp-tile dd {
+    padding: 0 24px;
+  }
+  .lp-tile dt {
+    order: 2;
+  }
+  .lp-tile dd {
+    order: 3;
+  }
+  .lp-tile .lp-viz {
+    order: 1;
+    position: relative;
+    container-type: inline-size;
+    aspect-ratio: 3 / 2;
+    max-width: none;
+    margin: 0 0 20px;
+    padding: 0;
+    overflow: hidden;
+    background: var(--film);
+  }
+  .lp-viz img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .lp-chip {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgb(5 4 3 / 0.74);
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .lp-chip::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--amber);
+  }
+  /* Still version: each scene's last frame. */
+  .lp-scan,
+  .lp-chip-a {
+    opacity: 0;
+  }
+  .lp-scan {
+    position: absolute;
+    inset: 0;
+    border-top: 2px solid var(--fg);
+  }
+  .lp-crop {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    border: 2px solid var(--fg);
+    border-radius: 3px;
+    box-shadow: 0 0 0 100vmax rgb(5 4 3 / 0.62);
+    opacity: 0;
+  }
+  .lp-crop span {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--fg);
+    color: #20170d;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .lp-crop-0 {
+    width: 45.9%;
+    height: 86%;
+  }
+  .lp-crop-1 {
+    width: 57.3%;
+    height: 86%;
+  }
+  .lp-crop-2 {
+    width: 32.3%;
+    height: 86%;
+  }
+  .lp-crop-3 {
+    width: 86%;
+    height: 54%;
+    opacity: 1;
+  }
+  .lp-pair {
+    position: absolute;
+    top: 18%;
+    left: 5%;
+    width: 42%;
+  }
+  .lp-pair.lp-next {
+    left: auto;
+    right: 5%;
+  }
+  .lp-pair img {
+    position: static;
+    display: block;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    border-radius: 6px;
+  }
+  .lp-pair > span {
+    display: block;
+    margin-top: 8px;
+    color: var(--dim);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+  }
+  /* Sits under a picture's label; the two pictures' centres are 48% apart. */
+  .lp-chip-saved {
+    left: 26%;
+    bottom: 16%;
+    background: var(--fg);
+    color: #20170d;
+    transform: translate3d(calc(-50% + 48cqw), 0, 0);
+  }
+  /*
+   * Scenes play once, 4-5 s, when the tiles arrive, then rest on their last
+   * frame. M3 emphasized easing; opacity, transform and clip only.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.lp-in) .lp-tile {
+      --t: calc(var(--n, 0) * 180ms + 350ms);
+    }
+    :global(.lp-in) .lp-viz-device .lp-dev {
+      animation: lp-develop-down 4600ms linear var(--t) both;
+    }
+    :global(.lp-in) .lp-scan {
+      animation: lp-scan 4600ms linear var(--t) both;
+    }
+    :global(.lp-in) .lp-chip-a {
+      animation: lp-chip-a 4600ms linear var(--t) both;
+    }
+    :global(.lp-in) .lp-chip-b {
+      animation: lp-chip-b 4600ms linear var(--t) both;
+    }
+    :global(.lp-in) .lp-crop {
+      animation: lp-crop 1200ms cubic-bezier(0.2, 0, 0, 1)
+        calc(var(--t) + var(--i) * 1100ms) both;
+    }
+    :global(.lp-in) .lp-crop-3 {
+      animation-name: lp-crop-last;
+    }
+    :global(.lp-in) .lp-chip-saved {
+      animation: lp-carry 4000ms cubic-bezier(0.2, 0, 0, 1) var(--t) both;
+    }
+    :global(.lp-in) .lp-next img {
+      animation: lp-take 4000ms linear var(--t) both;
+    }
+  }
+  .lp-tile:nth-child(2) {
+    --n: 1;
+  }
+  .lp-tile:nth-child(3) {
+    --n: 2;
+  }
+  @keyframes lp-develop-down {
+    0%,
+    18% {
+      clip-path: inset(0 0 100% 0);
+    }
+    62%,
+    100% {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes lp-scan {
+    0%,
+    18% {
+      opacity: 0;
+      transform: translate3d(0, 0, 0);
+    }
+    24%,
+    56% {
+      opacity: 1;
+    }
+    62%,
+    100% {
+      opacity: 0;
+      transform: translate3d(0, 100%, 0);
+    }
+  }
+  @keyframes lp-chip-a {
+    0%,
+    10% {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0);
+    }
+    20%,
+    60% {
+      opacity: 1;
+      transform: none;
+    }
+    68%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes lp-chip-b {
+    0%,
+    66% {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0);
+    }
+    76%,
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes lp-crop {
+    0% {
+      opacity: 0;
+      transform: scale(1.06);
+    }
+    25%,
+    78% {
+      opacity: 1;
+      transform: none;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes lp-crop-last {
+    0% {
+      opacity: 0;
+      transform: scale(1.06);
+    }
+    25%,
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes lp-carry {
+    0% {
+      opacity: 0;
+      transform: translate3d(-50%, 0, 0) scale(0.85);
+    }
+    14%,
+    38% {
+      opacity: 1;
+      transform: translate3d(-50%, 0, 0);
+    }
+    70%,
+    100% {
+      opacity: 1;
+      transform: translate3d(calc(-50% + 48cqw), 0, 0);
+    }
+  }
+  @keyframes lp-take {
+    0%,
+    58% {
+      opacity: 0.2;
+    }
+    78%,
+    100% {
+      opacity: 1;
+    }
   }
   .lp-final .lp-ctas {
     margin-top: clamp(32px, 7vh, 72px);
@@ -960,10 +1666,10 @@
   .lp-prints,
   .lp-final > div {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(24px);
     transition:
-      opacity 250ms ease-out,
-      transform 250ms ease-out;
+      opacity 300ms cubic-bezier(0.2, 0, 0, 1),
+      transform 500ms cubic-bezier(0.05, 0.7, 0.1, 1);
   }
   /* Reveal: content arrives as it scrolls in, fast enough to read at once. */
   .landing :global(.lp-in) {
@@ -1039,11 +1745,23 @@
     }
     dl {
       grid-template-columns: minmax(0, 1fr);
-      gap: 22px;
+      gap: 14px;
     }
     dd {
       margin-top: 4px;
       max-width: 48ch;
+    }
+    .lp-sheet {
+      --fw: 78vw;
+    }
+    .lp-pin {
+      padding: 72px 0 32px;
+    }
+    .lp-live .lp-sheet {
+      height: 300svh;
+    }
+    .lp-live .lp-sheet {
+      --q: clamp(0, calc((var(--p) - 0.25) / 0.5), 1);
     }
   }
   /* Phones held sideways and other short windows. */
@@ -1117,6 +1835,17 @@
     }
     .lp-final .lp-ctas {
       margin-top: 18px;
+    }
+    .lp-sheet {
+      --fw: calc((100svh - 120px) * 1.1);
+    }
+    .lp-sheet .lp-side p,
+    .lp-cap {
+      display: none;
+    }
+    .lp-pin {
+      gap: 14px;
+      padding: 52px 0 12px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
