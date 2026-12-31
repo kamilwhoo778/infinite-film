@@ -126,7 +126,7 @@
     format: Format;
     point: CropPoint;
   };
-  const history = new History<Edit>();
+  const edits = new History<Edit>();
   /** A slider drag in progress: it becomes one step when it ends. */
   let sliding = false;
   let canUndo = $state(false),
@@ -534,7 +534,7 @@
           undoing = false;
           // A new picture starts a new history.
           if (d.first) {
-            history.clear();
+            edits.clear();
             syncHistory();
           }
           stock = d.name;
@@ -949,15 +949,15 @@
     };
   }
   function syncHistory() {
-    canUndo = history.canUndo;
-    canRedo = history.canRedo;
+    canUndo = edits.canUndo;
+    canRedo = edits.canRedo;
   }
   /** Remembers the picture as it is, just before an edit changes it. */
   function checkpoint() {
     sliding = false;
     const now = snapshot();
     if (!now) return;
-    history.record(now);
+    edits.record(now);
     syncHistory();
   }
   /** Puts an earlier (or undone) state back, through the same messages the controls send. */
@@ -990,7 +990,7 @@
   function undo() {
     const now = snapshot();
     if (busy || fatal || !now) return;
-    const s = history.undo(now);
+    const s = edits.undo(now);
     syncHistory();
     if (!s) return;
     tap();
@@ -999,7 +999,7 @@
   function redo() {
     const now = snapshot();
     if (busy || fatal || !now) return;
-    const s = history.redo(now);
+    const s = edits.redo(now);
     syncHistory();
     if (!s) return;
     tap();
@@ -1225,7 +1225,7 @@
     exposure = favorite.exposure ?? 100;
     warmth = favorite.warmth ?? 100;
     send("opacity", { value: amount });
-    sendFrame(frameEnabled, favorite.border);
+    sendFrame(frameEnabled, favorite.border as Look["frame"] | undefined);
     tune();
     if (favorite.format && favorite.format !== format) {
       format = favorite.format as Format;
