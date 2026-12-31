@@ -22,7 +22,7 @@ for ob in list(bpy.data.objects):
 
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
-scene.cycles.samples = 48
+scene.cycles.samples = 32
 scene.cycles.use_denoising = True
 scene.cycles.max_bounces = 4
 scene.render.resolution_x, scene.render.resolution_y = W, H
@@ -59,7 +59,7 @@ def grain_bump(tree, bsdf, scale, strength):
 
 # The table: a dark linen cloth in the landing's warm near-black.
 table_m, b, t = principled("table")
-b.inputs["Base Color"].default_value = (0.022, 0.018, 0.015, 1)
+b.inputs["Base Color"].default_value = (0.010, 0.008, 0.007, 1)
 b.inputs["Roughness"].default_value = 0.85
 grain_bump(t, b, 180, 0.25)
 bpy.ops.mesh.primitive_plane_add(size=40)
@@ -82,9 +82,9 @@ def face(name):
     tex.image = bpy.data.images.load(os.path.join(ROOT, "public", "showcase", name + ".webp"))
     tex.interpolation = "Cubic"
     t.links.new(tex.outputs["Color"], b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = 0.42
-    b.inputs["Coat Weight"].default_value = 0.35
-    b.inputs["Coat Roughness"].default_value = 0.28
+    b.inputs["Roughness"].default_value = 0.5
+    b.inputs["Coat Weight"].default_value = 0.15
+    b.inputs["Coat Roughness"].default_value = 0.4
     grain_bump(t, b, 700, 0.05)
     return m
 
@@ -92,8 +92,8 @@ def face(name):
 HEIGHT, THICK = 3.0, 0.009
 # name, width/height of the image, fanned (x, y, z-turn in degrees), stacked z-turn.
 PRINTS = [
-    ("road-120", 1013 / 1586, (-1.7, 0.1, -6), 2.0),
-    ("road-35mm", 975 / 1544, (1.7, -0.05, 5), -1.5),
+    ("road-120", 1013 / 1586, (-1.55, 0.1, -6), 2.0),
+    ("road-35mm", 975 / 1544, (1.55, -0.05, 5), -1.5),
     ("road-instant", 1013 / 1586, (0.0, 0.0, -1), 0.5),
 ]
 GAP = 0.03  # Lowest print first; the instant print lies on top.
@@ -146,15 +146,14 @@ for i, (name, aspect, (x, y, turn), stack_turn) in enumerate(PRINTS):
     key(ob, GATHER[1] - lag, stack, stack_turn)
     key(ob, STACK, stack, stack_turn)
 
-# Soft window light from the upper left, long enough to give each print a soft shadow.
-bpy.ops.object.light_add(type="AREA", location=(-5.5, 4.0, 6.5))
+# Soft window light from the left, on the camera's side so the satin coat throws
+# no glare into the lens; large enough to give each print a soft shadow.
+bpy.ops.object.light_add(type="AREA", location=(-6.5, -2.5, 5.5))
 k = bpy.context.object
 k.data.shape = "RECTANGLE"
 k.data.size, k.data.size_y = 5.0, 3.0
 k.data.energy = 1600
 k.data.color = (1.0, 0.91, 0.8)
-k.rotation_euler = (math.radians(-35), math.radians(-42), 0)
-k.rotation_mode = "XYZ"
 c = k.constraints.new("TRACK_TO")
 target = bpy.data.objects.new("target", None)
 scene.collection.objects.link(target)
@@ -171,7 +170,7 @@ f.constraints.new("TRACK_TO").target = target
 
 # Camera: a three-quarter view down at the table, shallow focus on the top print,
 # and a slow sway that returns to its start so the loop has no seam.
-bpy.ops.object.camera_add(location=(0, -6.2, 6.4))
+bpy.ops.object.camera_add(location=(0, -4.4, 7.4))
 cam = bpy.context.object
 cam.data.lens = 46
 cam.data.dof.use_dof = True
