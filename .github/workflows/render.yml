@@ -1,0 +1,110 @@
+name: Render
+# Runs Blender scripts headless on the runner and encodes the frames to MP4 (H.264) and WebM (VP9).
+# Each script builds or loads its scene; the workflow then renders the scene's frame range.
+# Run by hand only: Actions > Render > Run workflow, or `gh workflow run render.yml -f script=3d/hero.py`.
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: Script path or glob, relative to the repo root
+        default: 3d/*.py
+      engine:
+        description: Render engine (Eevee may fail without a GPU; Cycles CPU always works)
+        type: choice
+        options: [CYCLES, BLENDER_EEVEE]
+        default: CYCLES
+      frames:
+        description: Frame range like 1-120 (empty = the scene's own range)
+        default: ""
+      fps:
+        description: Video frame rate
+        default: "30"
+      smoke:
+        description: Ignore the script and render 24 frames of Blender's default cube (pipeline check)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BLENDER_VERSION: 5.3.1
+      BLENDER_SERIES: "5.3"
+      SCRIPT_GLOB: ${{ inputs.script }}
+      ENGINE: ${{ inputs.engine }}
+      FRAMES: ${{ inputs.frames }}
+      FPS: ${{ inputs.fps }}
+      SMOKE: ${{ inputs.smoke }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: System libraries and ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg libegl1 libgl1 libglx-mesa0 libxi6 libxkbcommon0 libsm6 libxrender1 libxxf86vm1 libxfixes3
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: blender-cache
+        with:
+          path: ~/blender
+          key: blender-${{ env.BLENDER_VERSION }}-linux-x64
+      - name: Install Blender (official tarball, checked against its sha256)
+        if: steps.blender-cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://download.blender.org/release/Blender${BLENDER_SERIES}"
+          file="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o "$file" "$base/$file"
+          curl -fsSL -o sums "$base/blender-${BLENDER_VERSION}.sha256"
+          grep " $file\$" sums | sha256sum -c -
+          mkdir -p ~/blender
+          tar -xJf "$file" -C ~/blender --strip-components=1
+          rm "$file"
+      - name: Render frames
+        run: |
+          set -euo pipefail
+          blender="$HOME/blender/blender"
+          "$blender" --version | head -1
+          range=()
+          if [ -n "$FRAMES" ]; then range=(-s "${FRAMES%-*}" -e "${FRAMES#*-}"); fi
+          mkdir -p out
+          if [ "$SMOKE" = "true" ]; then
+            "$blender" -b --factory-startup \
+              --python-expr "import bpy; s=bpy.context.scene; s.render.resolution_percentage=50; s.cycles.samples=16; s.cycles.device='CPU'" \
+              -E CYCLES -o "$PWD/out/smoke/frame_####" -F PNG -s 1 -e 24 -a
+            exit 0
+          fi
+          shopt -s nullglob globstar
+          scripts=($SCRIPT_GLOB)
+          if [ ${#scripts[@]} -eq 0 ]; then echo "::error::No script matches '$SCRIPT_GLOB'"; exit 1; fi
+          for s in "${scripts[@]}"; do
+            name="$(basename "$s" .py)"
+            echo "::group::$s"
+            "$blender" -b --factory-startup -P "$s" -E "$ENGINE" -o "$PWD/out/$name/frame_####" -F PNG "${range[@]}" -a -- --cycles-device CPU
+            echo "::endgroup::"
+          done
+      - name: Encode MP4 and WebM
+        run: |
+          set -euo pipefail
+          mkdir -p videos
+          for d in out/*/; do
+            name="$(basename "$d")"
+            first="$(ls "$d" | grep -m1 -E '^frame_[0-9]{4}\.png$')"
+            start="${first#frame_}"; start="$((10#${start%.png}))"
+            pad="pad=ceil(iw/2)*2:ceil(ih/2)*2"
+            ffmpeg -hide_banner -loglevel error -y -framerate "$FPS" -start_number "$start" -i "$d/frame_%04d.png" \
+              -vf "$pad" -c:v libx264 -pix_fmt yuv420p -crf 18 -movflags +faststart "videos/$name.mp4"
+            ffmpeg -hide_banner -loglevel error -y -framerate "$FPS" -start_number "$start" -i "$d/frame_%04d.png" \
+              -vf "$pad" -c:v libvpx-vp9 -pix_fmt yuv420p -b:v 0 -crf 32 -row-mt 1 "videos/$name.webm"
+            echo "$name: $(ls "$d" | wc -l) frames"
+          done
+          ls -la videos
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: render-videos
+          path: videos/
+          retention-days: 14
+          if-no-files-found: error

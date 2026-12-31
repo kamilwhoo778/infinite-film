@@ -1,15 +1,13 @@
-// Usability audit of the Infinite Film editor (USABILITY.md). Drives BASE, by default `vite preview`.
-import { chromium } from "playwright-core";
+// Usability audit of the Infinite Film editor. Read-only. Env: BASE_URL (default the live site), OUT_DIR, PHOTO, VIDEO, CHROMIUM_PATH.
+// Run by .github/workflows/usability.yml.
+import { chromium } from "playwright";
 import fs from "node:fs";
 
-const BASE = process.env.BASE ?? "http://localhost:4173";
-const OUT = process.env.OUT ?? "usability-out/shots/";
-const DATA = process.env.DATA ?? "usability-out/";
-const PHOTO = process.env.PHOTO ?? ".github/usability/test.jpg";
-const VIDEO = process.env.VIDEO ?? ".github/usability/test.mp4";
-/** Screenshots at one size only (owner, 2026-12-31): the rest are measured. */
-const SHOTS = (process.env.SHOTS ?? "d1440").split(",");
-fs.mkdirSync(DATA, { recursive: true });
+const BASE = (process.env.BASE_URL || "https://filmm.pages.dev").replace(/\/+$/, "");
+const OUT = (process.env.OUT_DIR || "audit-out") + "/shots/";
+const DATA = (process.env.OUT_DIR || "audit-out") + "/";
+const PHOTO = process.env.PHOTO || "fixtures/test.jpg";
+const VIDEO = process.env.VIDEO || "fixtures/test.mp4";
 fs.mkdirSync(OUT, { recursive: true });
 const only = process.argv[2];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -146,7 +144,7 @@ async function run(cfg, browser) {
   let n = 0;
   const snap = async (state) => {
     n++; const file = `${OUT}${cfg.id}-${String(n).padStart(2, "0")}-${state}.png`;
-    try { if (SHOTS.includes(cfg.id)) await page.screenshot({ path: file }); } catch (e) { L("shotfail", state, e.message.split("\n")[0]); }
+    try { await page.screenshot({ path: file }); } catch (e) { L("shotfail", state, e.message.split("\n")[0]); }
     try { const m = await page.evaluate(measure); res.states.push({ state, shot: file, ...m }); } catch (e) { L("measurefail", state, e.message.split("\n")[0]); }
   };
   const step = async (label, fn) => { try { await fn(); } catch (e) { L("SKIP", label, e.message.split("\n")[0]); } };
@@ -291,7 +289,7 @@ async function run(cfg, browser) {
 }
 
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME ?? "/usr/bin/google-chrome",
+  executablePath: process.env.CHROMIUM_PATH || undefined,
   headless: true,
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-dev-shm-usage", "--js-flags=--max-old-space-size=256"],
 });

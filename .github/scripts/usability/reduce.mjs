@@ -1,6 +1,6 @@
 // Compact view: one line per config + control kind + issue kind.
 import fs from "node:fs";
-const DIR = process.env.DATA ?? "usability-out/";
+const DIR = (process.env.OUT_DIR || "audit-out") + "/";
 const files = fs.readdirSync(DIR).filter((f) => /^results-.*\.json$/.test(f));
 const g = new Map();
 const add = (k, o) => { if (!g.has(k)) g.set(k, { ...o, names: new Set(), states: new Set(), n: 0 }); const v = g.get(k); v.n++; v.names.add(o.name); v.states.add(o.state); if (o.val < v.val) { v.val = o.val; v.ex = o.ex; v.shot = o.shot; } };
