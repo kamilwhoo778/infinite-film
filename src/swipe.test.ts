@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rubberBand, swipeStep } from "./swipe";
+import { rowRelease, rubberBand, swipeStep } from "./swipe";
 
 describe("swipeStep", () => {
   it("moves left to the next look and right to the one before", () => {
@@ -15,12 +15,30 @@ describe("swipeStep", () => {
     expect(swipeStep(30, 0, 90)).toBe(-1);
     expect(swipeStep(30, 0, 100)).toBe(0);
   });
+  it("ignores a quick tap jitter that is too short to be a flick", () => {
+    expect(swipeStep(-9, 0, 20)).toBe(0);
+    expect(swipeStep(24, 0, 10)).toBe(0);
+    expect(swipeStep(-25, 0, 10)).toBe(1);
+  });
   it("ignores mostly vertical swipes", () => {
     expect(swipeStep(-100, 120, 1000)).toBe(0);
     expect(swipeStep(80, -80, 50)).toBe(0);
   });
   it("does not divide by zero", () => {
     expect(swipeStep(-20, 0, 0)).toBe(0);
+  });
+});
+
+describe("rowRelease", () => {
+  it("a tap keeps whichever row was open", () => {
+    expect(rowRelease(3, -3, 7, undefined)).toBeUndefined();
+    expect(rowRelease(-7, -87, 7, 7)).toBe(7);
+    expect(rowRelease(5, 0, 7, 9)).toBe(9);
+  });
+  it("a drag past 40 px opens the row, a shorter one closes it", () => {
+    expect(rowRelease(-50, -50, 7, undefined)).toBe(7);
+    expect(rowRelease(-30, -30, 7, 7)).toBeUndefined();
+    expect(rowRelease(60, -20, 7, 7)).toBeUndefined();
   });
 });
 

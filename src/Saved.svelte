@@ -1,6 +1,7 @@
 <script lang="ts">
   import { saved, toggle } from "./favorites.svelte";
   import { code as shortCode, type Favorite } from "./favorites";
+  import { ROW_SLOP, rowRelease } from "./swipe";
   let {
     current,
     onuse,
@@ -32,21 +33,25 @@
   function rowDown(e: PointerEvent, seed: number) {
     if (editing || e.pointerType === "mouse") return;
     from = { x: e.clientX, y: e.clientY, seed };
+    shift = 0;
   }
   function rowMove(e: PointerEvent) {
     if (!from) return;
     const dx = e.clientX - from.x;
     if (Math.abs(e.clientY - from.y) > Math.abs(dx)) return;
+    // Once it is a drag, keep the finger's events even outside the row. Not
+    // on pointerdown: a captured tap would no longer click the row's buttons.
+    const row = e.currentTarget as Element;
+    if (Math.abs(dx) >= ROW_SLOP && !row.hasPointerCapture(e.pointerId))
+      row.setPointerCapture(e.pointerId);
     const base = swiped === from.seed ? -80 : 0;
     shift = Math.max(-96, Math.min(0, base + dx));
   }
   function rowUp(e: PointerEvent) {
     if (!from) return;
-    const dx = e.clientX - from.x,
-      seed = from.seed;
+    const dx = e.clientX - from.x;
+    swiped = rowRelease(dx, shift, from.seed, swiped);
     from = undefined;
-    if (Math.abs(dx) < 8) return;
-    swiped = shift < -40 ? seed : undefined;
     shift = 0;
   }
   /**
@@ -122,6 +127,7 @@
             {#if swiped === favorite.seed || (from?.seed === favorite.seed && shift < 0)}
               <button
                 class="swipe-delete"
+                aria-label="Delete {favorite.name}"
                 onclick={() => {
                   swiped = undefined;
                   toggle(favorite);

@@ -1106,7 +1106,13 @@
       warmth,
       format,
     });
+    // Screen readers hear the result; cleared first so a repeat is read again.
+    const note = isSaved(current) ? "Saved" : "Removed";
+    savedNote = "";
+    tick().then(() => (savedNote = note));
   }
+  /** Read out by screen readers after the heart: "Saved" or "Removed". */
+  let savedNote = $state("");
   let comparing = $state(false);
   /** While held, shows the untouched photo for a before and after. */
   function compare(on: boolean) {
@@ -1127,13 +1133,26 @@
   /** The modifier shown in shortcut hints: ⌘ on Apple devices, Ctrl elsewhere. */
   const mod = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl+";
   function keyboard(e: KeyboardEvent) {
-    if (document.querySelector("dialog[open]")) return;
+    if (document.querySelector("dialog[open]")) {
+      // Keep ⌘S / ⌘O from opening the browser's own dialogs over a sheet.
+      const key = e.key.toLowerCase();
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.altKey &&
+        !e.shiftKey &&
+        (key === "s" || key === "o")
+      )
+        e.preventDefault();
+      return;
+    }
     const action = keyAction(e, {
       ready: !!stock,
       zoomed: !!zoom,
       focus:
         e.target instanceof HTMLInputElement
-          ? "input"
+          ? e.target.type === "range"
+            ? "range"
+            : "input"
           : e.target instanceof HTMLButtonElement
             ? "button"
             : "other",
@@ -1245,8 +1264,7 @@
     {#if !clip && aspectOf(format)}
       <button
         type="button"
-        class="plain"
-        style:margin-top="8px"
+        class="plain position-crop"
         disabled={!!busy || !!fatal}
         onclick={positionCrop}
       >
@@ -1734,4 +1752,5 @@
       {toast}
     </div>
   {/if}
+  <p class="sr-only" aria-live="polite">{savedNote}</p>
 </main>

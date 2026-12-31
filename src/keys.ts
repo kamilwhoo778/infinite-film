@@ -25,8 +25,11 @@ export interface KeyContext {
   ready: boolean;
   /** The 100% view is open. */
   zoomed: boolean;
-  /** What has focus: a text or range input, a button, or anything else. */
-  focus: "input" | "button" | "other";
+  /**
+   * What has focus: a text input, a slider (range input), a button, or
+   * anything else. A slider keeps its arrow keys; every other key still works.
+   */
+  focus: "input" | "range" | "button" | "other";
 }
 
 /**
@@ -48,6 +51,7 @@ export function keyAction(e: KeyPress, at: KeyContext): KeyAction | undefined {
   if (at.zoomed && (key === "escape" || key === "0")) return "fit";
   if ((key === " " || key === "enter") && at.focus !== "button") return "next";
   if (!at.ready) return;
+  if (at.focus === "range" && key.startsWith("arrow")) return;
   if (key === "arrowright") return "next";
   if (key === "arrowleft") return "previous";
   if (key === "r") return "newRoll";
