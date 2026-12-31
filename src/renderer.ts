@@ -129,7 +129,8 @@ void main(){
   const out = (t: number) => 1 - (1 - clamp(t)) ** 3;
   const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
   let seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  let framePreference: boolean | undefined;
+  /** Film borders start off; Crop & Border (or a saved look) turns them on. */
+  let framePreference: boolean | undefined = false;
   /** The full, upright photo or first video frame. Formats are cut from it. */
   let master: ImageBitmap | undefined,
     exif: Uint8Array | undefined,

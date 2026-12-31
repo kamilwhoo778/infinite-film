@@ -781,6 +781,9 @@ html:has(.editor) body {
   font-weight: 600;
   min-height: 36px;
 }
+.editor.touch .bar-button.open-cta {
+  min-height: 44px;
+}
 .editor .bar-button.open-cta::after {
   content: "";
   position: absolute;
@@ -1099,11 +1102,12 @@ dialog.crop-editor {
   background: rgb(0 0 0 / 0.2);
   animation: dim 220ms ease-out both;
 }
+/* Like a macOS sheet: as tall as its rows, up to the window. */
 .editor .sheet {
   width: min(540px, calc(100vw - 48px));
-  height: min(620px, calc(100dvh - 48px));
+  height: auto;
   max-width: none;
-  max-height: none;
+  max-height: min(620px, calc(100dvh - 48px));
   border-radius: 26px;
   overflow: hidden;
 }
@@ -1115,6 +1119,7 @@ dialog.crop-editor {
 }
 .sheet-body {
   height: 100%;
+  max-height: inherit;
   display: flex;
   flex-direction: column;
 }
@@ -1200,6 +1205,7 @@ dialog.crop-editor {
     margin: auto 0 0;
     width: 100%;
     height: min(76dvh, 620px);
+    max-height: none;
     border-radius: 30px 30px 0 0;
   }
   .editor .sheet[open] {
@@ -1647,9 +1653,28 @@ dialog.crop-editor {
     justify-self: center;
     max-width: 100%;
   }
-  /* The last slider clears the floating toolbar. */
+  /*
+   * The last slider clears the floating toolbar, and the bottom edge fades
+   * while more sliders wait below, so the pane reads as one that scrolls.
+   */
   .control {
-    padding-bottom: 16px;
+    padding-bottom: 28px;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  }
+  /* The look's name may take two lines, so it is never cut; its kind is in the panel. */
+  .editor .bar .title > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 15px;
+    line-height: 1.1;
+    text-align: center;
+  }
+  .editor .bar .title small {
+    display: none;
   }
   /* Crop & Border: the shape row and Position Crop fit under the photo. */
   .editor.pane-border .control {
