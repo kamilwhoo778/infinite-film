@@ -1,11 +1,31 @@
 <script lang="ts">
   import { saved, toggle } from "./favorites.svelte";
   import { code as shortCode, type Favorite } from "./favorites";
-  import { ROW_SLOP, rowRelease } from "./swipe";
+  import { dragged, ROW_SLOP, rowRelease } from "./swipe";
   let {
     current,
     onuse,
-  }: { current?: number; onuse: (favorite: Favorite) => void } = $props();
+    prints,
+    onopen,
+  }: {
+    current?: number;
+    onuse: (favorite: Favorite) => void;
+    /** Small prints of the saved looks on the open photo, by seed. */
+    prints?: Map<number, ImageData>;
+    onopen?: () => void;
+  } = $props();
+  function print(canvas: HTMLCanvasElement, image?: ImageData) {
+    const draw = (image?: ImageData) => {
+      if (!image) return;
+      canvas.width = image.width;
+      canvas.height = image.height;
+      canvas.getContext("2d")?.putImageData(image, 0, 0);
+    };
+    draw(image);
+    return { update: draw };
+  }
+  /** Where the last press on a row started: a drag there is not a click. */
+  let pressed: { x: number; y: number } | undefined;
   let dialog = $state<HTMLDialogElement>()!;
   let editing = $state(false);
   function use(favorite: Favorite) {
@@ -31,6 +51,7 @@
     from = $state<{ x: number; y: number; seed: number }>(),
     shift = $state(0);
   function rowDown(e: PointerEvent, seed: number) {
+    pressed = { x: e.clientX, y: e.clientY };
     if (editing || e.pointerType === "mouse") return;
     from = { x: e.clientX, y: e.clientY, seed };
     shift = 0;
@@ -77,6 +98,7 @@
       editing = false;
       swiped = undefined;
       dialog.showModal();
+      onopen?.();
     }}
   >
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -161,18 +183,32 @@
             <button
               class="use"
               class:dragging={from?.seed === favorite.seed}
-              style:transform={from?.seed === favorite.seed && shift
-                ? `translateX(${shift}px)`
+              style:clip-path={from?.seed === favorite.seed && shift
+                ? `inset(0 ${-shift}px 0 0)`
                 : swiped === favorite.seed
-                  ? "translateX(-80px)"
+                  ? "inset(0 80px 0 0)"
                   : undefined}
               disabled={editing}
               aria-current={favorite.seed === current}
-              onclick={() => {
+              onclick={(e) => {
+                const at = pressed;
+                pressed = undefined;
+                // A mouse drag ends in a click here; it must not use the look.
+                if (
+                  e.detail &&
+                  at &&
+                  dragged(e.clientX - at.x, e.clientY - at.y)
+                )
+                  return;
                 if (swiped !== undefined) swiped = undefined;
                 else use(favorite);
               }}
             >
+              <canvas
+                class="thumb"
+                aria-hidden="true"
+                use:print={prints?.get(favorite.seed)}
+              ></canvas>
               <span class="names">
                 <span>{favorite.name}</span>
                 <small>{detail(favorite)}</small>
@@ -203,8 +239,25 @@
     position: relative;
     z-index: 1;
     background: var(--surface);
-    /* Settle open or closed after the finger lifts: shows the row's state. */
-    transition: transform 200ms cubic-bezier(0.2, 0.9, 0.3, 1);
+    /*
+     * Delete is uncovered from the right, so the look's name stays readable.
+     * Settles open or closed after the finger lifts: shows the row's state.
+     */
+    clip-path: inset(0 0 0 0);
+    transition: clip-path 200ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .thumb {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-right: 12px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: var(--gray2);
+  }
+  .use .names {
+    flex: 1;
+    min-width: 0;
   }
   .row-swipe .use.dragging {
     transition: none;

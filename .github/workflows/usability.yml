@@ -1,0 +1,64 @@
+# Measures the editor against the USABILITY.md rules: touch targets 44 px,
+# pointer targets 24 px, 8 px gaps, nothing clipped at 360 px. Screenshots at
+# 1440x900 only; every other size is measured without them.
+name: Usability
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - ".github/usability/**"
+      - ".github/workflows/usability.yml"
+  workflow_dispatch:
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [d1440, d1920, t768, t1024, p390, p360, probe]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build
+      - run: npm i --no-save playwright-core@1.49.1
+      - name: Serve the build
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/app > /dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Measure
+        run: |
+          mkdir -p usability-out/shots
+          if [ "${{ matrix.size }}" = probe ]; then
+            node .github/usability/probe.mjs | tee usability-out/log-probe.txt
+          else
+            node .github/usability/audit.mjs ${{ matrix.size }} | tee usability-out/log-${{ matrix.size }}.txt
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: usability-${{ matrix.size }}
+          path: usability-out/
+  report:
+    needs: measure
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: usability-out
+          pattern: usability-*
+          merge-multiple: true
+      - run: node .github/usability/reduce.mjs
+        env:
+          DATA: usability-out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: usability-report
+          path: usability-out/

@@ -32,7 +32,9 @@
   import { endsBefore, keyAction } from "./keys";
   import { parseLook } from "./look";
   import Saved from "./Saved.svelte";
-  import { isSaved, toggle } from "./favorites.svelte";
+  import Shortcuts from "./Shortcuts.svelte";
+  import { History } from "./history";
+  import { isSaved, saved, toggle } from "./favorites.svelte";
   import type { Favorite } from "./favorites";
   import { onMount, tick } from "svelte";
   import type { Reason } from "./renderer";
@@ -108,7 +110,33 @@
   /** Looks seen so far, for undo and swiping back. */
   let past: number[] = [],
     undoing = false;
-  let canUndo = $state(false);
+  /**
+   * Every edit to the picture, for Undo and Redo as in Lightroom and Canva:
+   * the look, the sliders, the border and the shape.
+   */
+  type Edit = {
+    seed: number;
+    amount: number;
+    grain: number;
+    damage: number;
+    exposure: number;
+    warmth: number;
+    frameEnabled: boolean;
+    style: Look["frame"] | undefined;
+    format: Format;
+    point: CropPoint;
+  };
+  const history = new History<Edit>();
+  /** A slider drag in progress: it becomes one step when it ends. */
+  let sliding = false;
+  let canUndo = $state(false),
+    canRedo = $state(false);
+  /** The border style last sent to the renderer; none keeps the look's own. */
+  let frameStyle: Look["frame"] | undefined;
+  function sendFrame(enabled: boolean, style?: Look["frame"]) {
+    frameStyle = style;
+    send("frame", { enabled, style });
+  }
   /** A saved look waiting for the next photo. `/app?look=<code>` starts with one. */
   const shared = parseLook(new URLSearchParams(location.search).get("look"));
   let queued: Pick<Favorite, "seed"> | undefined =
@@ -125,7 +153,7 @@
   const panes = [
     { id: "film", label: "Film" },
     { id: "adjust", label: "Adjust" },
-    { id: "border", label: "Border" },
+    { id: "border", label: "Crop & Border" },
   ] as const;
   const valueOf = (id: Slider["id"]) =>
     ({ strength: amount, exposure, warmth, grain, damage })[id];
@@ -154,12 +182,22 @@
     prints.clear();
     send("sheet", { id: ++sheetId, seeds: $state.snapshot(roll), edge: 200 });
   }
+  /** Prints for the Saved sheet too, on the open picture, as preset previews. */
+  function printSaved() {
+    if (!stock) return;
+    const seeds = [...roll, ...saved.list.slice(0, 30).map((f) => f.seed)];
+    const missing = [...new Set(seeds)].filter((s) => !prints.has(s));
+    if (missing.length)
+      send("sheet", { id: ++sheetId, seeds: missing, edge: 200 });
+  }
+  let shortcuts = $state<HTMLDialogElement>();
   function fill(seeds: number[]) {
     roll = seeds;
     printSheet();
   }
   function pick(seed: number) {
     if (busy || fatal || seed === current) return;
+    checkpoint();
     tap();
     send("apply", { seed });
     compareTip();
@@ -184,7 +222,7 @@
     const i = roll.indexOf(current ?? -1) + by;
     if (i >= roll.length) loadRoll();
     else if (i >= 0) pick(roll[i]);
-    else undo();
+    else previousLook();
   }
   function leave(e: MouseEvent) {
     if (!onhome) return;
@@ -200,7 +238,7 @@
     if (Number(asked)) {
       // The same picture as on the landing page, so without a border too.
       queued = { seed: Number(asked) };
-      send("frame", { enabled: false });
+      sendFrame(false);
     }
     busy = "Loading…";
     try {
@@ -494,7 +532,11 @@
           else if (!undoing && current !== undefined && current !== d.seed)
             past = [...past.slice(-49), current];
           undoing = false;
-          canUndo = past.length > 0;
+          // A new picture starts a new history.
+          if (d.first) {
+            history.clear();
+            syncHistory();
+          }
           stock = d.name;
           about = d.about;
           code = d.code;
@@ -677,7 +719,7 @@
       clipFile = file;
       // Film borders are for prints; videos keep their own edges.
       frameEnabled = false;
-      send("frame", { enabled: false });
+      sendFrame(false);
       worker?.postMessage({ type: "load", bitmap: first, seed: opening() }, [
         first,
       ]);
@@ -794,6 +836,7 @@
     }
   }
   function applyFormat(id: Format, position: CropPoint) {
+    checkpoint();
     point = position;
     format = id;
     tap();
@@ -837,6 +880,21 @@
     clearTimeout(sheetTimer);
     sheetTimer = setTimeout(printSheet, 350);
   }
+  /** A slider moves: the whole drag, until it lets go, is one undo step. */
+  function slide(id: Slider["id"], v: number) {
+    if (!sliding) {
+      checkpoint();
+      sliding = true;
+    }
+    setValue(id, v);
+  }
+  /** Double-click (or double-tap) puts one slider back at its start. */
+  function resetSlider(id: Slider["id"]) {
+    sliding = false;
+    if (valueOf(id) === 100) return;
+    checkpoint();
+    setValue(id, 100);
+  }
   /** Draws a print from the contact sheet into a small canvas. */
   function paint(canvas: HTMLCanvasElement, image?: ImageData) {
     const draw = (image?: ImageData) => {
@@ -850,13 +908,11 @@
   }
   function chooseFrame(style: Look["frame"]) {
     if (!negative || clip || busy || fatal) return;
+    if (style !== borderId) checkpoint();
     frameEnabled = style !== "clean";
     negative = { ...negative, frame: style };
     hitArea();
-    send("frame", {
-      enabled: frameEnabled,
-      style: frameEnabled ? style : undefined,
-    });
+    sendFrame(frameEnabled, frameEnabled ? style : undefined);
     tap();
   }
   function tune() {
@@ -867,14 +923,107 @@
       warmth: (warmth - 100) / 100,
     });
   }
-  function undo() {
+  /** Swiping back past the first frame: the look seen before this one. */
+  function previousLook() {
     if (busy || fatal || !past.length) return;
     const seed = past[past.length - 1];
     past = past.slice(0, -1);
-    canUndo = past.length > 0;
     undoing = true;
+    checkpoint();
     tap();
     send("apply", { seed });
+  }
+  function snapshot(): Edit | undefined {
+    if (current === undefined || !stock) return;
+    return {
+      seed: current,
+      amount,
+      grain,
+      damage,
+      exposure,
+      warmth,
+      frameEnabled,
+      style: frameStyle,
+      format,
+      point,
+    };
+  }
+  function syncHistory() {
+    canUndo = history.canUndo;
+    canRedo = history.canRedo;
+  }
+  /** Remembers the picture as it is, just before an edit changes it. */
+  function checkpoint() {
+    sliding = false;
+    const now = snapshot();
+    if (!now) return;
+    history.record(now);
+    syncHistory();
+  }
+  /** Puts an earlier (or undone) state back, through the same messages the controls send. */
+  function restore(s: Edit) {
+    sliding = false;
+    amount = s.amount;
+    grain = s.grain;
+    damage = s.damage;
+    exposure = s.exposure;
+    warmth = s.warmth;
+    send("opacity", { value: comparing ? 0 : amount });
+    tune();
+    if (!clip) {
+      frameEnabled = s.frameEnabled;
+      if (negative && s.frameEnabled && s.style)
+        negative = { ...negative, frame: s.style };
+      sendFrame(s.frameEnabled, s.style);
+    }
+    hitArea();
+    if (s.format !== format || s.point !== point) {
+      format = s.format;
+      point = s.point;
+      busy = "Cropping…";
+      send("format", { aspect: aspectOf(format), point, seed: s.seed });
+    } else if (s.seed !== current) send("apply", { seed: s.seed });
+    clearTimeout(sheetTimer);
+    sheetTimer = setTimeout(printSheet, 350);
+    refreshZoom();
+  }
+  function undo() {
+    const now = snapshot();
+    if (busy || fatal || !now) return;
+    const s = history.undo(now);
+    syncHistory();
+    if (!s) return;
+    tap();
+    restore(s);
+  }
+  function redo() {
+    const now = snapshot();
+    if (busy || fatal || !now) return;
+    const s = history.redo(now);
+    syncHistory();
+    if (!s) return;
+    tap();
+    restore(s);
+  }
+  /** Back to the look as it was developed: every slider at its start. */
+  const adjusted = $derived(
+    amount !== 100 ||
+      grain !== 100 ||
+      damage !== 100 ||
+      exposure !== 100 ||
+      warmth !== 100,
+  );
+  function resetAdjustments() {
+    if (busy || fatal || !adjusted) return;
+    checkpoint();
+    amount = grain = damage = exposure = warmth = 100;
+    send("opacity", { value: comparing ? 0 : amount });
+    tune();
+    hitArea();
+    clearTimeout(sheetTimer);
+    sheetTimer = setTimeout(printSheet, 350);
+    refreshZoom();
+    tap();
   }
   /**
    * Swipe through the sheet like through Photos: left for the next frame, right
@@ -1068,6 +1217,7 @@
   /** Puts a saved look's settings in place, then replays it on the photo. */
   function use(favorite: Favorite) {
     if (fatal) return;
+    if (stock && !busy) checkpoint();
     amount = favorite.opacity;
     frameEnabled = favorite.frame;
     grain = favorite.grain ?? 100;
@@ -1075,7 +1225,7 @@
     exposure = favorite.exposure ?? 100;
     warmth = favorite.warmth ?? 100;
     send("opacity", { value: amount });
-    send("frame", { enabled: frameEnabled, style: favorite.border });
+    sendFrame(frameEnabled, favorite.border);
     tune();
     if (favorite.format && favorite.format !== format) {
       format = favorite.format as Format;
@@ -1161,7 +1311,9 @@
     e.preventDefault();
     if (action === "open") {
       if (!busy && !fatal) browse();
-    } else if (action === "previousLook") undo();
+    } else if (action === "undo") undo();
+    else if (action === "redo") redo();
+    else if (action === "help") shortcuts?.showModal();
     else if (action === "next") step(1);
     else if (action === "previous") step(-1);
     else if (action === "newRoll") loadRoll();
@@ -1209,6 +1361,10 @@
 {/snippet}
 {#snippet adjustments()}
   <section class="card" aria-label="Adjust">
+    <div class="card-head">
+      <h3>Adjustments</h3>
+      {@render resetButton()}
+    </div>
     {#each sliders as s (s.id)}
       {@const { id, label, max } = s}
       {@const value = valueOf(id)}
@@ -1225,20 +1381,26 @@
           style={track(s)}
           aria-valuetext={reading(id)}
           disabled={!!busy || !!fatal}
-          oninput={(e) => setValue(id, e.currentTarget.valueAsNumber)}
-          ondblclick={() => setValue(id, 100)}
+          oninput={(e) => slide(id, e.currentTarget.valueAsNumber)}
+          onchange={() => (sliding = false)}
+          ondblclick={() => resetSlider(id)}
         />
       </label>
     {/each}
   </section>
 {/snippet}
+{#snippet resetButton()}
+  <button
+    type="button"
+    class="plain reset"
+    disabled={!!busy || !!fatal || !adjusted}
+    onclick={resetAdjustments}
+    title="Put every slider back (double-click one slider to reset just it)"
+  >
+    Reset
+  </button>
+{/snippet}
 {#snippet framing()}
-  {#if !clip}
-    <section class="group">
-      <h3>Border</h3>
-      {@render borderChoices()}
-    </section>
-  {/if}
   <section class="group">
     <h3>Shape</h3>
     <div class="shape-choices" role="radiogroup" aria-label="Shape">
@@ -1272,6 +1434,12 @@
       </button>
     {/if}
   </section>
+  {#if !clip}
+    <section class="group">
+      <h3>Border</h3>
+      {@render borderChoices()}
+    </section>
+  {/if}
   {#if clip}
     <p class="hint">Borders are for photos. Videos keep their own edges.</p>
   {/if}
@@ -1346,6 +1514,7 @@
   class:loaded={!!stock && !sample}
   class:dragging
   class:exporting={progress !== undefined}
+  class:pane-border={pane === "border"}
   style:--tall={tall}
 >
   <input
@@ -1384,17 +1553,29 @@
             </span>Photo{:else}Open{/if}
         </button>
       {/if}
-      {#if canUndo}
+      {#if canUndo || canRedo}
         <button
           class="bar-button round"
-          disabled={!!busy || !!fatal}
+          disabled={!!busy || !!fatal || !canUndo}
           onclick={undo}
-          aria-label="Previous Look"
-          title="Previous Look ({mod}Z)"
+          aria-label="Undo"
+          title="Undo ({mod}Z)"
           aria-keyshortcuts="Meta+Z Control+Z"
         >
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8.5 13.5 4 9l4.5-4.5M4 9h10.5a5.5 5.5 0 0 1 0 11H9" />
+          </svg>
+        </button>
+        <button
+          class="bar-button round"
+          disabled={!!busy || !!fatal || !canRedo}
+          onclick={redo}
+          aria-label="Redo"
+          title="Redo ({mod === '⌘' ? '⇧⌘Z' : 'Ctrl+Shift+Z'})"
+          aria-keyshortcuts="Shift+Meta+Z Shift+Control+Z Control+Y"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15.5 13.5 20 9l-4.5-4.5M20 9H9.5a5.5 5.5 0 0 0 0 11H15" />
           </svg>
         </button>
       {/if}
@@ -1423,7 +1604,7 @@
         </span>
       {/if}
     </h1>
-    <Saved {current} onuse={use} />
+    <Saved {current} onuse={use} {prints} onopen={printSaved} />
   </header>
   <div class="studio">
     {#if fatal}
@@ -1577,6 +1758,16 @@
             {/key}
           </section>
         {/if}
+        {#if !touchDevice}
+          <button
+            type="button"
+            class="plain shortcuts-link"
+            onclick={() => shortcuts?.showModal()}
+            aria-keyshortcuts="?"
+          >
+            Keyboard Shortcuts
+          </button>
+        {/if}
         <div class="mob">
           <Segmented
             items={panes}
@@ -1609,7 +1800,7 @@
                 {/each}
               </div>
               {@render adjustments()}
-              <label class="slider inline">
+              <div class="slider inline">
                 <input
                   type="range"
                   aria-label={s.label}
@@ -1619,11 +1810,13 @@
                   {value}
                   style={track(s)}
                   aria-valuetext={reading(s.id)}
-                  oninput={(e) => setValue(s.id, e.currentTarget.valueAsNumber)}
-                  ondblclick={() => setValue(s.id, 100)}
+                  oninput={(e) => slide(s.id, e.currentTarget.valueAsNumber)}
+                  onchange={() => (sliding = false)}
+                  ondblclick={() => resetSlider(s.id)}
                   disabled={!!busy || !!fatal}
                 />
-              </label>
+                {@render resetButton()}
+              </div>
             {:else}
               {@render framing()}
             {/if}
@@ -1753,4 +1946,5 @@
     </div>
   {/if}
   <p class="sr-only" aria-live="polite">{savedNote}</p>
+  <Shortcuts bind:dialog={shortcuts} {mod} />
 </main>

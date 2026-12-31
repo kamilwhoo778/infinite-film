@@ -2,7 +2,9 @@
 export type KeyAction =
   | "next"
   | "previous"
-  | "previousLook"
+  | "undo"
+  | "redo"
+  | "help"
   | "newRoll"
   | "save"
   | "heart"
@@ -35,20 +37,28 @@ export interface KeyContext {
 /**
  * Maps a key press to an editor action, or undefined to leave it to the
  * browser. ⌘ and Ctrl are treated alike. Browser keys stay free: ⌘1–⌘9
- * (tabs), ⌘0 / ⌘+ / ⌘− (page zoom) and ⇧⌘Z are never taken.
+ * (tabs), ⌘0 / ⌘+ / ⌘− (page zoom) are never taken.
  */
 export function keyAction(e: KeyPress, at: KeyContext): KeyAction | undefined {
   const key = e.key.toLowerCase();
   if (e.metaKey || e.ctrlKey) {
-    if (e.altKey || e.shiftKey) return;
+    if (e.altKey) return;
+    // ⇧⌘Z and Ctrl+Y redo, as in Lightroom and Canva.
+    if (e.shiftKey)
+      return at.ready && key === "z" && at.focus !== "input"
+        ? "redo"
+        : undefined;
     if (key === "o") return "open";
     if (!at.ready) return;
-    if (key === "z") return "previousLook";
+    if (key === "z") return "undo";
+    if (key === "y" && e.ctrlKey && !e.metaKey && at.focus !== "input")
+      return "redo";
     if (key === "s" && !e.repeat) return "save";
     return;
   }
   if (e.altKey || e.repeat || at.focus === "input") return;
   if (at.zoomed && (key === "escape" || key === "0")) return "fit";
+  if (key === "?") return "help";
   if ((key === " " || key === "enter") && at.focus !== "button") return "next";
   if (!at.ready) return;
   if (at.focus === "range" && key.startsWith("arrow")) return;

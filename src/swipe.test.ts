@@ -1,5 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { rowRelease, rubberBand, swipeStep } from "./swipe";
+import { dragged, rowRelease, rubberBand, swipeStep } from "./swipe";
+
+describe("dragged", () => {
+  it("a mouse drag across a Saved row is not a click on it", () => {
+    // USABILITY.md #1: 85% to 35% of a 492 px row.
+    expect(dragged(-246, 0)).toBe(true);
+    expect(dragged(0, 12)).toBe(true);
+    expect(dragged(8, 0)).toBe(true);
+  });
+  it("a click that wobbles a few pixels still counts", () => {
+    expect(dragged(0, 0)).toBe(false);
+    expect(dragged(3, -4)).toBe(false);
+    expect(dragged(-7, 0)).toBe(false);
+  });
+});
 
 describe("swipeStep", () => {
   it("moves left to the next look and right to the one before", () => {
