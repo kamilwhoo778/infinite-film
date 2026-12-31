@@ -60,6 +60,18 @@ describe("editor keys", () => {
       expect(press(key, {}, { focus: "input" })).toBeUndefined();
   });
 
+  it("a focused slider keeps its arrows; letter keys still work", () => {
+    const range = { focus: "range" as const };
+    expect(press("ArrowLeft", {}, range)).toBeUndefined();
+    expect(press("ArrowRight", {}, range)).toBeUndefined();
+    expect(press("b", {}, range)).toBe("before");
+    expect(press("z", {}, range)).toBe("zoom");
+    expect(press("s", {}, range)).toBe("save");
+    expect(press("l", {}, range)).toBe("heart");
+    expect(press("r", {}, range)).toBe("newRoll");
+    expect(press("0", {}, { ...range, zoomed: true })).toBe("fit");
+  });
+
   it("needs a loaded photo for photo actions", () => {
     const empty = { ready: false };
     for (const key of ["ArrowRight", "r", "s", "l", "b", "z"])

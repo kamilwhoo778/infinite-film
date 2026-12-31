@@ -189,6 +189,18 @@ html:has(.editor) body {
   font-size: 12px;
   font-weight: 400;
 }
+.position-crop {
+  margin-top: 8px;
+}
+/* Read by screen readers, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .home {
   display: flex;
   align-items: center;
@@ -1382,7 +1394,8 @@ dialog.crop-editor {
   }
   .editor:not(.touch) :is(.kind, .facts, .shot, .hint, .group h3, .names small, .footnote),
   .editor:not(.touch) :is(.zoom-label, .film-choices button, .shape-choices button),
-  .editor:not(.touch) .dials button {
+  .editor:not(.touch) .dials button,
+  .editor:not(.touch) .bar .title small {
     font-size: 11px;
   }
   .editor:not(.touch) :is(.about h2, .sheet h2, .alert h2, .export h2, .bar h1) {

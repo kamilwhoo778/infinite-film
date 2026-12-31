@@ -2,6 +2,8 @@
 export const COMMIT_DISTANCE = 60;
 /** A shorter release still moves when it is this fast, in px/ms. */
 export const FLICK_SPEED = 0.3;
+/** A flick must still travel this far, so a quick tap jitter never moves. */
+export const FLICK_DISTANCE = 24;
 /** The photo follows the finger 1:1 up to here, then resists. */
 export const FOLLOW_LIMIT = 120;
 
@@ -12,9 +14,29 @@ export const FOLLOW_LIMIT = 120;
 export function swipeStep(dx: number, dy: number, elapsed: number): -1 | 0 | 1 {
   if (Math.abs(dx) <= Math.abs(dy)) return 0;
   const far = Math.abs(dx) > COMMIT_DISTANCE;
-  const flick = elapsed > 0 && Math.abs(dx) / elapsed > FLICK_SPEED;
+  const flick =
+    elapsed > 0 &&
+    Math.abs(dx) > FLICK_DISTANCE &&
+    Math.abs(dx) / elapsed > FLICK_SPEED;
   if (!far && !flick) return 0;
   return dx < 0 ? 1 : -1;
+}
+
+/** A Saved row moves only after this many pixels; less is a tap. */
+export const ROW_SLOP = 8;
+
+/**
+ * Which Saved row stays open after the finger lifts from `seed`'s row, moved
+ * by dx and drawn at shift (px, <= 0). A tap keeps what was open.
+ */
+export function rowRelease(
+  dx: number,
+  shift: number,
+  seed: number,
+  open: number | undefined,
+): number | undefined {
+  if (Math.abs(dx) < ROW_SLOP) return open;
+  return shift < -40 ? seed : undefined;
 }
 
 /** Where the photo sits for a finger at dx: 1:1, then a rubber band past the limit. */
