@@ -713,9 +713,16 @@
     overscroll-behavior: none;
     scroll-snap-type: y proximity;
   }
+  /*
+   * Snap only to sections that are one screen tall, so a rest point never cuts
+   * a heading or a label. The pinned Looks roll is taller than the window and
+   * scrolls freely; a section whose content outgrows a short window scrolls
+   * freely inside itself (a snap area taller than the window allows any stop).
+   */
   .landing > :global(header),
-  .landing > :global(section),
-  .landing > :global(footer) {
+  .landing > :global(.lp-grain),
+  .landing > :global(.lp-borders),
+  .landing > :global(.lp-final) {
     scroll-snap-align: start;
   }
   .landing.dragging::after {
@@ -743,8 +750,8 @@
   h2 {
     margin: 0;
     font-weight: 900;
-    letter-spacing: -0.045em;
-    word-spacing: 0.12em;
+    letter-spacing: 0.005em;
+    word-spacing: 0.06em;
     line-height: 0.92;
     text-transform: uppercase;
     text-wrap: balance;
@@ -765,7 +772,7 @@
     font-size: clamp(12px, 0.86vw, 14px);
     line-height: 1.2;
     font-weight: 600;
-    letter-spacing: 0.26em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
     white-space: nowrap;
   }
@@ -853,7 +860,7 @@
     color: inherit;
     font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.16em;
     text-decoration: none;
     text-transform: uppercase;
     white-space: nowrap;
@@ -934,7 +941,7 @@
     margin-right: auto;
     font-weight: 900;
     font-size: 19px;
-    letter-spacing: -0.04em;
+    letter-spacing: 0;
   }
   .lp-link {
     display: grid;
@@ -1099,7 +1106,7 @@
     font-size: 12px;
     font-weight: 600;
     line-height: 26px;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
     font-variant-numeric: tabular-nums;
   }
   .lp-holes {
@@ -1320,7 +1327,7 @@
 
   /* Looks: a roll of the same frame on each film, a sticky scene. */
   .lp-sheet {
-    --fw: min(44vw, calc((100svh - 330px) * 1.5));
+    --fw: min(44vw, max(240px, calc((100svh - 540px) * 1.5)));
     background: var(--bg);
   }
   .lp-pin {
@@ -1596,7 +1603,7 @@
   dt {
     font-size: 20px;
     font-weight: 600;
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
   }
   dd {
     margin: 8px 0 0;
