@@ -1,5 +1,6 @@
 // Serves the built site and takes screenshots at 1440x900, light and dark.
 // Env: SITE_ROOT (folder to serve), PAGES (comma list of paths), OUT_DIR, FULL_PAGE ("true" for full height).
+// SERVE_ONLY=true with PORT=<n> only serves the folder (used by usability.yml).
 // Run by .github/workflows/shots.yml; needs the `playwright` package and its Chromium.
 import http from "node:http";
 import fs from "node:fs";
@@ -38,8 +39,9 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { "content-type": types[path.extname(f).toLowerCase()] || "application/octet-stream" });
   fs.createReadStream(f).pipe(res);
 });
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
+await new Promise((r) => server.listen(Number(process.env.PORT) || 0, "127.0.0.1", r));
 const origin = `http://127.0.0.1:${server.address().port}`;
+if (process.env.SERVE_ONLY === "true") { console.log("serving", root, "at", origin); await new Promise(() => {}); }
 fs.mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch();
