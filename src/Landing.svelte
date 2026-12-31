@@ -73,6 +73,66 @@
    * Adds `in` as the element scrolls into view and drops it once it is fully
    * out, so it plays again in either direction.
    */
+  /*
+   * Splits a heading into its rendered lines, each in its own mask, so the
+   * lines rise one after another (--l is the line's place). It measures the
+   * words where the browser broke them, and again when the width changes or
+   * the web font arrives. The copies keep Svelte's scoped class names.
+   */
+  function lines(node: HTMLElement) {
+    const mask = node.querySelector<HTMLElement>(".lp-mask");
+    const inner = mask?.firstElementChild as HTMLElement | null;
+    if (!mask || !inner) return;
+    const words = (inner.textContent ?? "").trim().split(/\s+/);
+    const born = performance.now();
+    let width = -1;
+    function build(force = false) {
+      if (!mask || !inner) return;
+      const w = node.clientWidth;
+      if (!force && w === width) return;
+      width = w;
+      const probe = inner.cloneNode(false) as HTMLElement;
+      const spans = words.map((word) => {
+        const s = document.createElement("span");
+        s.textContent = word + " ";
+        return s;
+      });
+      probe.append(...spans);
+      const m = mask.cloneNode(false) as HTMLElement;
+      m.append(probe);
+      node.replaceChildren(m);
+      const rows: string[][] = [];
+      let row: string[] = [];
+      let top = spans[0]?.offsetTop;
+      for (const [i, s] of spans.entries()) {
+        if (s.offsetTop !== top && row.length) {
+          rows.push(row);
+          row = [];
+        }
+        top = s.offsetTop;
+        row.push(words[i]);
+      }
+      if (row.length) rows.push(row);
+      // A rebuild after the first rise must not play the hero's entrance again.
+      const still = performance.now() - born > 1000;
+      node.replaceChildren(
+        ...rows.map((row, i) => {
+          const box = mask.cloneNode(false) as HTMLElement;
+          const line = inner.cloneNode(false) as HTMLElement;
+          line.textContent = row.join(" ");
+          line.style.setProperty("--l", String(i));
+          if (still) line.style.animation = "none";
+          box.append(line);
+          return box;
+        }),
+      );
+    }
+    build();
+    document.fonts?.ready.then(() => build(true));
+    const watch = new ResizeObserver(() => build());
+    watch.observe(node);
+    return { destroy: () => watch.disconnect() };
+  }
   function reveal(node: HTMLElement) {
     if (reduced || !("IntersectionObserver" in window)) {
       node.classList.add("lp-in");
@@ -354,7 +414,7 @@
   <header id="top" class="lp-hero lp-scrub" use:scrub>
     <div class="lp-hero-copy">
       <p class="lp-eye"><b>01</b><i aria-hidden="true"></i>Infinite Film</p>
-      <h1>
+      <h1 use:lines>
         <span class="lp-mask"><span>Give your photos a film look.</span></span>
       </h1>
       <p class="lp-lede">
@@ -470,7 +530,7 @@
     <div class="lp-pin">
       <div class="lp-side" use:reveal>
         <p class="lp-eye"><b>02</b><i aria-hidden="true"></i>Looks</p>
-        <h2>
+        <h2 use:lines>
           <span class="lp-mask"><span>One photo. Every film.</span></span>
         </h2>
         <p>
@@ -535,7 +595,7 @@
     </figure>
     <div class="lp-side" use:reveal>
       <p class="lp-eye"><b>03</b><i aria-hidden="true"></i>Grain and video</p>
-      <h2>
+      <h2 use:lines>
         <span class="lp-mask"><span>Grain you can zoom into.</span></span>
       </h2>
       <p>
@@ -578,7 +638,7 @@
   <section id="borders" class="lp-borders lp-scrub" use:scrub>
     <div class="lp-side" use:reveal>
       <p class="lp-eye"><b>04</b><i aria-hidden="true"></i>Borders</p>
-      <h2>
+      <h2 use:lines>
         <span class="lp-mask"><span>Print it with its border.</span></span>
       </h2>
       <p>
@@ -605,7 +665,7 @@
   <section id="export" class="lp-final">
     <div use:reveal>
       <p class="lp-eye"><b>05</b><i aria-hidden="true"></i>Export</p>
-      <h2>
+      <h2 use:lines>
         <span class="lp-mask"><span>Your photo stays yours.</span></span>
       </h2>
       <!-- Each fact plays once as a short scene when the tiles come into view. -->
@@ -817,14 +877,16 @@
   @media (prefers-reduced-motion: no-preference) {
     .lp-mask > span {
       translate: 0 110%;
-      transition: translate 650ms cubic-bezier(0.22, 0.61, 0.36, 1) 80ms;
+      transition: translate 650ms cubic-bezier(0.22, 0.61, 0.36, 1)
+        calc(80ms + var(--l, 0) * 90ms);
     }
     :global(.lp-in) .lp-mask > span,
     .lp-hero .lp-mask > span {
       translate: none;
     }
     .lp-hero .lp-mask > span {
-      animation: lp-rise 650ms cubic-bezier(0.22, 0.61, 0.36, 1) 120ms both;
+      animation: lp-rise 650ms cubic-bezier(0.22, 0.61, 0.36, 1)
+        calc(120ms + var(--l, 0) * 90ms) both;
     }
   }
   @keyframes lp-rise {

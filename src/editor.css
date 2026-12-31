@@ -2,28 +2,31 @@
  * The editor, styled after iPadOS: system colours, type sizes and spacing,
  * 44 pt touch targets, inset cards and sheets. The landing page has its own.
  */
+/* The landing page's catalogue palette: warm paper, ink, amber; chosen = an ink ring. */
 .editor {
-  --bg: #f2f2f7;
-  --surface: #fff;
-  --label: #000;
-  --label2: rgb(60 60 67 / 0.72);
-  --sep: rgb(60 60 67 / 0.2);
-  --gray: rgb(120 120 128 / 0.16);
-  --gray2: rgb(120 120 128 / 0.12);
+  --bg: #f4ede3;
+  --surface: #fbf8f3;
+  --label: #15120f;
+  --label2: rgb(21 18 15 / 0.66);
+  --sep: rgb(21 18 15 / 0.16);
+  --gray: rgb(21 18 15 / 0.09);
+  --gray2: rgb(21 18 15 / 0.06);
   --thumb: #fff;
-  --accent: #985800;
+  --accent: #a4500c;
+  --ring: #15120f;
   --fill: #f5b55f;
   --on-fill: #20170d;
   --green: #34c759;
   --red: #ff3b30;
   --pink: #ff2d55;
-  --material: rgb(249 249 251 / 0.78);
+  --material: rgb(244 237 227 / 0.8);
 }
 /* Dark: the landing page's warm darkroom palette, not a neutral black. */
 @media (prefers-color-scheme: dark) {
   .editor {
-    --bg: #171412;
+    --bg: #15120f;
     --surface: #221d19;
+    --ring: #f6f0e7;
     --label: #f6f0e7;
     --label2: rgb(246 240 231 / 0.64);
     --sep: rgb(246 240 231 / 0.14);
@@ -35,7 +38,7 @@
     --green: #30d158;
     --red: #ff453a;
     --pink: #ff375f;
-    --material: rgb(23 20 18 / 0.72);
+    --material: rgb(21 18 15 / 0.74);
   }
 }
 /* It is an app screen, not a document: no page bounce, selection or callouts. */
@@ -44,12 +47,12 @@ html:has(.editor) body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  background: #f2f2f7;
+  background: #f4ede3;
 }
 @media (prefers-color-scheme: dark) {
   html:has(.editor),
   html:has(.editor) body {
-    background: #171412;
+    background: #15120f;
   }
 }
 .editor {
@@ -492,7 +495,7 @@ html:has(.editor) body {
   color: inherit;
 }
 .dials button[aria-checked="true"] {
-  color: var(--accent);
+  color: var(--label);
   font-weight: 600;
 }
 .card {
@@ -654,8 +657,8 @@ html:has(.editor) body {
   inset: 0;
   border-radius: 8px;
   box-shadow:
-    inset 0 0 0 3px var(--accent),
-    inset 0 0 0 4.5px #fff;
+    inset 0 0 0 3px var(--ring),
+    inset 0 0 0 4.5px var(--bg);
 }
 .print svg {
   position: absolute;
@@ -693,9 +696,9 @@ html:has(.editor) body {
   white-space: nowrap;
 }
 .film-choices button[aria-checked="true"] {
-  color: var(--accent);
+  color: var(--label);
   font-weight: 600;
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: inset 0 0 0 2px var(--ring);
 }
 .film-choices button:active:not(:disabled) {
   transform: scale(0.97);
@@ -762,9 +765,9 @@ html:has(.editor) body {
   border-radius: 3px;
 }
 .shape-choices button[aria-checked="true"] {
-  color: var(--accent);
+  color: var(--label);
   font-weight: 600;
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: inset 0 0 0 2px var(--ring);
 }
 .hint {
   padding: 0 16px;
