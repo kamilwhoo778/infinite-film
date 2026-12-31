@@ -36,6 +36,7 @@ jobs:
       # Rests at each section at 1440 wide and 900, 768 and 1080 tall, motion on and reduced,
       # and fails if a heading or label is cut by the window. One shot per section at 1440x900.
       - name: Rest at each section, nothing cut
+        if: always()
         run: |
           SITE_ROOT=dist SERVE_ONLY=true PORT=4174 node .github/scripts/shots.mjs &
           for i in $(seq 30); do curl -fs http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
@@ -49,6 +50,7 @@ jobs:
           exit $fail
       # One wheel notch, swipe or key press moves exactly one section, both ways.
       - name: One gesture, one section
+        if: always()
         run: |
           SITE_ROOT=dist SERVE_ONLY=true PORT=4175 node .github/scripts/shots.mjs &
           for i in $(seq 30); do curl -fs http://127.0.0.1:4175/ >/dev/null && break; sleep 1; done
