@@ -753,12 +753,17 @@
     font-size: clamp(34px, 4.4vw, 76px);
   }
   /* Section number, a short rule, then the section's name. */
-  .lp-eye {
+  .lp-eye,
+  .lp-side .lp-eye {
+    max-width: none;
+    margin-top: 0;
+    color: inherit;
     display: flex;
     align-items: center;
     gap: 14px;
     margin-bottom: clamp(14px, 2.4vh, 24px);
     font-size: clamp(12px, 0.86vw, 14px);
+    line-height: 1.2;
     font-weight: 600;
     letter-spacing: 0.26em;
     text-transform: uppercase;
@@ -808,6 +813,7 @@
 
   /* Film-black scenes keep light words, like the dark pages of a catalogue. */
   .lp-grain,
+  .lp-roll,
   .lp-tile {
     --fg: var(--on);
     --dim: var(--on-dim);
