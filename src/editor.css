@@ -250,7 +250,7 @@ html:has(.editor) body {
 .hero h2 {
   font-size: clamp(28px, 4vw, 34px);
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
   line-height: 1.12;
   text-wrap: balance;
 }
