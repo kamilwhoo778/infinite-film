@@ -1,0 +1,83 @@
+name: Usability audit
+# Runs .github/scripts/usability/{audit,probe,reduce}.mjs in headless Chromium against the live site
+# or a fresh build of this branch, and uploads results-*.json, reduced.txt, logs and screenshots.
+# Run by hand only: `gh workflow run usability.yml -f target=dist`.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: live = the URL below; dist = build this ref and serve dist/
+        type: choice
+        options: [live, dist]
+        default: live
+      url:
+        description: Site to audit when target is live
+        default: https://filmm.pages.dev
+      configs:
+        description: Comma list of audit configs (d1440,d1920,t768,t1024,p390,p360); empty = all
+        default: ""
+      probe:
+        description: Also run probe.mjs (phone toolbar and double-tap checks)
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PLAYWRIGHT_VERSION: 1.66.1
+      TARGET: ${{ inputs.target }}
+      LIVE_URL: ${{ inputs.url }}
+      CONFIGS: ${{ inputs.configs }}
+      OUT_DIR: ${{ github.workspace }}/audit-out
+      PHOTO: ${{ github.workspace }}/fixtures/test.jpg
+      VIDEO: ${{ github.workspace }}/fixtures/test.mp4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build
+        if: inputs.target == 'dist'
+        run: npm run build
+      - name: Install Playwright Chromium and ffmpeg
+        run: |
+          npm install --no-save "playwright@${PLAYWRIGHT_VERSION}"
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+      - name: Test photo and video
+        run: |
+          mkdir -p fixtures "$OUT_DIR"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=3000x2000 -frames:v 1 -q:v 3 fixtures/test.jpg
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -t 5 -c:v libx264 -pix_fmt yuv420p -movflags +faststart fixtures/test.mp4
+      - name: Serve dist
+        if: inputs.target == 'dist'
+        run: |
+          SITE_ROOT=dist SERVE_ONLY=true PORT=4173 nohup node .github/scripts/shots.mjs > "$OUT_DIR/server.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:4173/app > /dev/null && exit 0; sleep 1; done
+          echo "::error::server did not start"; cat "$OUT_DIR/server.log"; exit 1
+      - name: Audit
+        run: |
+          if [ "$TARGET" = "dist" ]; then export BASE_URL=http://127.0.0.1:4173; else export BASE_URL="$LIVE_URL"; fi
+          node .github/scripts/usability/audit.mjs "$CONFIGS" 2>&1 | tee "$OUT_DIR/log-audit.txt"
+      - name: Probe
+        if: inputs.probe
+        run: |
+          if [ "$TARGET" = "dist" ]; then export BASE_URL=http://127.0.0.1:4173; else export BASE_URL="$LIVE_URL"; fi
+          node .github/scripts/usability/probe.mjs 2>&1 | tee "$OUT_DIR/log-probe.txt"
+      - name: Reduce
+        run: node .github/scripts/usability/reduce.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: usability
+          path: audit-out/
+          retention-days: 14
+          if-no-files-found: error
